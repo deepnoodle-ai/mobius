@@ -716,7 +716,7 @@ export interface paths {
         };
         /**
          * List agent members
-         * @description Returns the members of a group (`restricted`) or personal (`private`) assistant to everyone who can reach it. `can_manage` says whether the caller may change them: an Admin, or a manager of a group assistant whose role can build. An `organization` agent has no members and returns zero.
+         * @description Returns the members of a group (`restricted`) or personal (`private`) assistant to everyone who can reach it. An Admin, or a manager of a group assistant whose role can build, may change them. An `organization` agent has no members and returns zero.
          */
         get: operations["listAgentMembers"];
         put?: never;
@@ -2797,7 +2797,7 @@ export interface paths {
         };
         /**
          * List library files
-         * @description Returns the files in the places the caller can read: the company's, plus their own. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed.
+         * @description Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed.
          */
         get: operations["listLibraryFiles"];
         put?: never;
