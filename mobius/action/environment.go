@@ -473,12 +473,6 @@ func NewEnvironmentGitCloneAction() mobius.Action {
 			result, err = updateExistingCheckout(ctx, in, target, func(args []string) (any, error) {
 				return runGitWithCredential(ctx, in.RepoFullName, "fetch", target, args)
 			})
-			// A reused checkout's remote-tracking branches date from whenever it
-			// was cloned. Refresh them so a pull request diff against origin/main
-			// is current, as a fresh immutable checkout's would be.
-			if err == nil && (strings.TrimSpace(in.Commit) != "" || strings.TrimSpace(in.FetchRef) != "") {
-				fetchRemoteBranches(ctx, in, target)
-			}
 		} else if strings.TrimSpace(in.Commit) != "" || strings.TrimSpace(in.FetchRef) != "" {
 			// Immutable checkout: fetch and check out an exact commit so a branch
 			// that vanished between the trigger event and this clone does not fail

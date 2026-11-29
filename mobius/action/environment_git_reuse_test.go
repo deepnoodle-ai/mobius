@@ -163,10 +163,16 @@ func TestUpdateExistingCheckoutFastForwardsBranchAndKeepsLocalChanges(t *testing
 	writeFile(t, f.checkout, "scratch.txt", "untracked\n")
 	before := gitOutput(t, f.checkout, "rev-parse", "HEAD")
 	tip := f.push(t, "feature", "README.md", "two\n")
+	// main moves too; the update must refresh origin/main, not only the
+	// named branch.
+	mainTip := f.push(t, "main", "OTHER.md", "landed\n")
 
 	res, err := f.update(t, GitCloneInput{Branch: "feature"})
 	if err != nil {
 		t.Fatalf("update: %v", err)
+	}
+	if got := gitOutput(t, f.checkout, "rev-parse", "origin/main"); got != mainTip {
+		t.Fatalf("origin/main = %s, want the current main %s", got, mainTip)
 	}
 	if got := gitOutput(t, f.checkout, "rev-parse", "HEAD"); got != tip {
 		t.Fatalf("HEAD = %s, want remote tip %s", got, tip)
@@ -196,6 +202,26 @@ func TestUpdateExistingCheckoutRefusesToDropUnpushedCommits(t *testing.T) {
 	}
 	if got := gitOutput(t, f.checkout, "rev-parse", "feature"); got != local {
 		t.Fatalf("branch moved to %s; the local commit %s must stay", got, local)
+	}
+}
+
+// A checkout pinned to a commit is detached. A local commit made there must
+// survive a later update that names a branch, even though the branch tip
+// itself is safe to move.
+func TestUpdateExistingCheckoutRefusesToLeaveUnpushedDetachedCommits(t *testing.T) {
+	f := newReuseFixture(t)
+	runGit(t, f.checkout, "checkout", "-q", "--detach")
+	writeFile(t, f.checkout, "fix.txt", "local fix\n")
+	runGit(t, f.checkout, "add", ".")
+	runGit(t, f.checkout, "commit", "-qm", "local fix on a detached HEAD")
+	local := gitOutput(t, f.checkout, "rev-parse", "HEAD")
+
+	_, err := f.update(t, GitCloneInput{Branch: "feature"})
+	if err == nil || !strings.Contains(err.Error(), "detached HEAD") {
+		t.Fatalf("want a refusal naming the detached HEAD, got %v", err)
+	}
+	if got := gitOutput(t, f.checkout, "rev-parse", "HEAD"); got != local {
+		t.Fatalf("HEAD moved to %s; the local commit %s must stay checked out", got, local)
 	}
 }
 

@@ -153,7 +153,7 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 		return result, err
 	}
 
-	var want, moving string
+	var want string
 	switch {
 	case commit != "" || fetchRef != "":
 		want = commit
@@ -181,19 +181,24 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 		return result, fmt.Errorf("update %s: %s is not a commit after fetching", target, want)
 	}
 
-	// The commits at risk are the tip of the branch being reset, or a detached
-	// HEAD that is about to be left.
+	// The commits at risk are the tip of the branch being reset and a detached
+	// HEAD that is about to be left. Both can apply at once: a checkout pinned
+	// to a pull request commit is detached, and a later update may name a
+	// branch.
+	type atRisk struct{ label, sha string }
+	var risks []atRisk
 	if branch != "" {
-		moving, _ = gitTrimmedOutput(ctx, target, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch)
-	} else if _, err := gitCurrentBranch(ctx, target); err != nil {
-		moving = previousHead
-	}
-	if moving != "" && !commitIsSafeToLeave(ctx, target, moving, wantSHA) {
-		label := "detached HEAD"
-		if branch != "" {
-			label = "branch " + branch
+		if tip, _ := gitTrimmedOutput(ctx, target, "rev-parse", "--verify", "--quiet", "refs/heads/"+branch); tip != "" {
+			risks = append(risks, atRisk{"branch " + branch, tip})
 		}
-		return result, fmt.Errorf("update %s: %s is at %s, which has commits not on the remote; push them or use another dest before checking out %s", target, label, shortSHA(moving), shortSHA(wantSHA))
+	}
+	if _, err := gitCurrentBranch(ctx, target); err != nil && previousHead != "" {
+		risks = append(risks, atRisk{"detached HEAD", previousHead})
+	}
+	for _, r := range risks {
+		if !commitIsSafeToLeave(ctx, target, r.sha, wantSHA) {
+			return result, fmt.Errorf("update %s: %s is at %s, which has commits not on the remote; push them or use another dest before checking out %s", target, r.label, shortSHA(r.sha), shortSHA(wantSHA))
+		}
 	}
 
 	coArgs := []string{"checkout", "--detach", wantSHA}
@@ -207,7 +212,32 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 	if code, _ := gitResultExitCode(res); code != 0 {
 		return res, fmt.Errorf("update %s: could not check out %s over local changes, which were kept; commit or discard them, or use another dest: %s", target, shortSHA(wantSHA), lastLine(gitResultStderr(res)))
 	}
+	refreshRemoteBranches(ctx, in, target, fetch)
 	return reusedCheckoutResult(result, previousHead), nil
+}
+
+// refreshRemoteBranches updates every remote-tracking branch after a named
+// commit, ref, or branch was fetched on its own. Without it a reused
+// checkout keeps the origin/main it was first cloned with, and a pull request
+// diff against it is stale. Best effort, like fetchRemoteBranches: the
+// checkout is already where it was asked to be.
+func refreshRemoteBranches(ctx mobius.Context, in GitCloneInput, target string, fetch func(args []string) (any, error)) {
+	args := []string{"fetch"}
+	if in.Depth > 0 {
+		args = append(args, "--depth", fmt.Sprint(in.Depth))
+	}
+	args = append(args, "--", "origin")
+	result, err := fetch(args)
+	if code, ok := gitResultExitCode(result); err == nil && ok && code == 0 {
+		return
+	}
+	if lg := ctx.Logger(); lg != nil {
+		lg.Warn("git clone: refreshing remote branches of a reused checkout failed",
+			"repo_full_name", in.RepoFullName,
+			"path", target,
+			"stderr", lastNonEmptyLines(gitResultStderr(result), 3),
+			"error", err)
+	}
 }
 
 // commitIsSafeToLeave reports whether moving off sha loses nothing: the target
