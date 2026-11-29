@@ -52,6 +52,8 @@ the caller may do in `viewer_actions` (`view`, `work_with`, `manage`,
   checkout in place instead of deleting it on retry, which discarded
   uncommitted and unpushed work. It refuses a destination holding anything
   else.
+- The spec no longer lists `can_edit` as a required `Agent` field. The
+  property was removed earlier, so strict validators rejected every agent.
 
 ## [0.10.0] - 2026-11-25
 
