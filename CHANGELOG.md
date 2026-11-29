@@ -46,6 +46,13 @@ the caller may do in `viewer_actions` (`view`, `work_with`, `manage`,
   `library delete-folder` does not refuse a non-empty folder: it moves every
   file in it, subfolders included, to the trash. Preview with `--dry-run`.
 
+### Fixed
+
+- `environment.git.clone` into a reused workspace updates the existing
+  checkout in place instead of deleting it on retry, which discarded
+  uncommitted and unpushed work. It refuses a destination holding anything
+  else.
+
 ## [0.10.0] - 2026-11-25
 
 Breaking: syncs the next round of the API reshape in mobius-cloud
