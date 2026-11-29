@@ -1177,7 +1177,7 @@ func TestImmutableCheckoutAlsoFetchesRemoteBranches(t *testing.T) {
 		RepoFullName: "o/r",
 		Commit:       prHead,
 		FetchRef:     "refs/pull/7/head",
-	}, target)
+	}, target, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1208,7 +1208,7 @@ func TestImmutableCheckoutSucceedsWhenBranchFetchFails(t *testing.T) {
 		RepoFullName: "o/r",
 		Commit:       prHead,
 		FetchRef:     "refs/pull/7/head",
-	}, target)
+	}, target, false)
 	if err != nil {
 		t.Fatalf("a failed branch fetch failed the clone: %v", err)
 	}

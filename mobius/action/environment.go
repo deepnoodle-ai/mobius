@@ -460,12 +460,24 @@ func NewEnvironmentGitCloneAction() mobius.Action {
 			return nil, err
 		}
 		remoteURL := gitHubRemoteURL(in.RepoFullName)
+		// A reused workspace can already hold this checkout. Update it in place
+		// rather than deleting it, and refuse a destination holding anything
+		// else: this action only ever deletes what it created itself.
+		state, err := inspectCloneTarget(ctx, target, in.RepoFullName)
+		if err != nil {
+			return decorateGitCloneResult(ctx, nil, in, dest, target, remoteURL, false), err
+		}
+		preexisting := state == cloneTargetEmpty
 		var result any
-		if strings.TrimSpace(in.Commit) != "" || strings.TrimSpace(in.FetchRef) != "" {
+		if state == cloneTargetSameRepo {
+			result, err = updateExistingCheckout(ctx, in, target, func(args []string) (any, error) {
+				return runGitWithCredential(ctx, in.RepoFullName, "fetch", target, args)
+			})
+		} else if strings.TrimSpace(in.Commit) != "" || strings.TrimSpace(in.FetchRef) != "" {
 			// Immutable checkout: fetch and check out an exact commit so a branch
 			// that vanished between the trigger event and this clone does not fail
 			// the run. See prepareImmutableCheckout.
-			result, err = prepareImmutableCheckout(ctx, in, target)
+			result, err = prepareImmutableCheckout(ctx, in, target, preexisting)
 		} else {
 			args := []string{"clone"}
 			if in.Depth > 0 {
@@ -475,11 +487,12 @@ func NewEnvironmentGitCloneAction() mobius.Action {
 				args = append(args, "--branch", in.Branch)
 			}
 			args = append(args, "--", remoteURL, target)
-			result, err = cloneWithRetry(ctx, in.RepoFullName, target, args)
+			result, err = cloneWithRetry(ctx, in.RepoFullName, target, args, preexisting)
 		}
 		if err != nil {
 			return decorateGitCloneResult(ctx, result, in, dest, target, remoteURL, false), err
 		}
+		recordCheckoutHead(ctx, target)
 		// Attribute commits made later in the environment to the Mobius bot.
 		// The credential helper those commands use is configured by the
 		// worker at startup (ConfigureEnvironmentGitCredentials).
@@ -563,8 +576,11 @@ func decorateGitCloneResult(ctx context.Context, result any, in GitCloneInput, d
 // and, before a retry, clears any partial destination so git does not refuse a
 // non-empty directory. Infrastructure errors (credential broker, non-exit git
 // failure) are surfaced immediately — retrying will not help them.
-func cloneWithRetry(ctx mobius.Context, repoFullName, target string, args []string) (any, error) {
-	return cloneWithRetryFunc(ctx, repoFullName, target, func() (any, error) {
+//
+// preexisting marks a destination that existed, empty, before this call: a
+// retry then clears only what the failed attempt wrote and keeps the directory.
+func cloneWithRetry(ctx mobius.Context, repoFullName, target string, args []string, preexisting bool) (any, error) {
+	return retryGitAttempts(ctx, repoFullName, func() { _ = resetCloneTarget(target, preexisting) }, func() (any, error) {
 		return runGitWithCredential(ctx, repoFullName, "clone", "", args)
 	})
 }
@@ -577,9 +593,11 @@ func cloneWithRetry(ctx mobius.Context, repoFullName, target string, args []stri
 // renamed, or force-pushed — the failure a `git clone --branch <name>` cannot
 // survive. The whole sequence runs under the same bounded retry as a clone (so a
 // transient credential 404 still recovers), and each attempt rebuilds from a
-// clean directory.
-func prepareImmutableCheckout(ctx mobius.Context, in GitCloneInput, target string) (any, error) {
-	result, err := checkoutImmutableTarget(ctx, in, target)
+// clean directory. The caller has already established that target is absent or
+// an empty directory (preexisting), so a reset only ever removes this call's
+// own work.
+func prepareImmutableCheckout(ctx mobius.Context, in GitCloneInput, target string, preexisting bool) (any, error) {
+	result, err := checkoutImmutableTarget(ctx, in, target, preexisting)
 	if err != nil {
 		return result, err
 	}
@@ -617,16 +635,16 @@ func fetchRemoteBranches(ctx mobius.Context, in GitCloneInput, target string) {
 	}
 }
 
-func checkoutImmutableTarget(ctx mobius.Context, in GitCloneInput, target string) (any, error) {
+func checkoutImmutableTarget(ctx mobius.Context, in GitCloneInput, target string, preexisting bool) (any, error) {
 	url := gitHubRemoteURL(in.RepoFullName)
 	fetchTarget := strings.TrimSpace(in.FetchRef)
 	if fetchTarget == "" {
 		fetchTarget = strings.TrimSpace(in.Commit)
 	}
-	return cloneWithRetryFunc(ctx, in.RepoFullName, target, func() (any, error) {
+	return retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) {
 		// Every attempt starts clean so `git init`/`remote add` never trip over a
 		// partial prior attempt.
-		if err := os.RemoveAll(target); err != nil {
+		if err := resetCloneTarget(target, preexisting); err != nil {
 			return nil, err
 		}
 		if err := os.MkdirAll(target, 0o755); err != nil {
@@ -709,16 +727,24 @@ func isPermanentRefError(stderr string) bool {
 		strings.Contains(s, "could not find remote ref")
 }
 
-// cloneWithRetryFunc is the retry state machine, with the single-attempt clone
-// injected so it can be exercised without a live credential broker. `run`
-// re-mints a fresh credential on each call.
+// cloneWithRetryFunc is the retry state machine for a fresh clone into a
+// destination this call created, with the single-attempt clone injected so it
+// can be exercised without a live credential broker. `run` re-mints a fresh
+// credential on each call.
 func cloneWithRetryFunc(ctx mobius.Context, repoFullName, target string, run func() (any, error)) (any, error) {
+	return retryGitAttempts(ctx, repoFullName, func() { _ = resetCloneTarget(target, false) }, run)
+}
+
+// retryGitAttempts runs a remote git operation under the bounded clone retry
+// policy. beforeRetry, when set, clears a failed attempt's partial output; an
+// update of an existing checkout passes nil so nothing it found is touched.
+func retryGitAttempts(ctx mobius.Context, repoFullName string, beforeRetry func(), run func() (any, error)) (any, error) {
 	var result any
 	for attempt := 1; ; attempt++ {
-		if attempt > 1 {
+		if attempt > 1 && beforeRetry != nil {
 			// A failed clone can leave a partial destination behind; git refuses
 			// to clone into a non-empty directory, so clear it before retrying.
-			_ = os.RemoveAll(target)
+			beforeRetry()
 		}
 		var err error
 		result, err = run()
@@ -1456,6 +1482,9 @@ func repoFullNameFromOrigin(dir string) string {
 		return ""
 	}
 	remote := strings.TrimSpace(string(out))
+	// gitHubOrigin first: it is what gitHubRemoteURL wrote, and differs from
+	// github.com only in tests.
+	remote = strings.TrimPrefix(remote, gitHubOrigin+"/")
 	remote = strings.TrimPrefix(remote, "https://github.com/")
 	remote = strings.TrimPrefix(remote, "git@github.com:")
 	remote = strings.TrimSuffix(remote, ".git")
