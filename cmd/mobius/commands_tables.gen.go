@@ -63,7 +63,8 @@ func registerTablesCommands(app *cli.App) {
 			cli.String("description", "").Help("Optional human-readable description of the table."),
 			cli.String("instructions", "").Help("Optional author guidance for how this table should be used (e.g. surfaced to agents). Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Table name (lowercase, snake_case); unique within the org."),
-			cli.String("owner", "").Help("The human, team, or group responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("owner", "").Help("The human, team, or Library space responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("project-id", "").Help("Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature."),
 			cli.String("schema", "").Help("[required] Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column. Accepts JSON, @file, or @-."),
 			cli.String("visibility", "").Help("Who the custodian chose to share the resource with."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -98,6 +99,10 @@ func registerTablesCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "owner", ctx.String("owner"), &body.Owner); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("schema") {
 				if err := decodeFlagJSON(ctx, "schema", ctx.String("schema"), &body.Schema); err != nil {
@@ -262,6 +267,7 @@ func registerTablesCommands(app *cli.App) {
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 			cli.String("name", "").Help("Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations."),
+			cli.String("project-id", "").Help("List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -282,6 +288,10 @@ func registerTablesCommands(app *cli.App) {
 			if ctx.IsSet("name") {
 				v := api.TableNameQueryParam(ctx.String("name"))
 				params.Name = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
 			}
 			resp, err := client.ListTablesWithResponse(ctx.Context(), params)
 			if err != nil {

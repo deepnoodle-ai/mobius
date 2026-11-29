@@ -274,7 +274,7 @@ func TestRequiredStringEmptyOKChecksPresence(t *testing.T) {
 	var b bytes.Buffer
 	err := renderCommand(&b, "library", PlannedCommand{
 		OperationID: "moveLibraryFolder",
-		Command:     "move-library-folder",
+		Command:     "move-folder",
 		Description: "Move library folder",
 		Method:      &Method{Name: "MoveLibraryFolder", Params: []Param{{Name: "body", Type: "MoveLibraryFolderJSONRequestBody"}}},
 		Body: &BodyArg{GoName: "body", TypeName: "MoveLibraryFolderJSONRequestBody", Required: true, Fields: []BodyField{

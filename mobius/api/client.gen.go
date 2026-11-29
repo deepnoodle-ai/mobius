@@ -2131,17 +2131,20 @@ func (e InteractionUpsertFrameEventType) Valid() bool {
 
 // Defines values for LibraryPlaceKind.
 const (
-	LibraryPlaceKindGroup  LibraryPlaceKind = "group"
-	LibraryPlaceKindPerson LibraryPlaceKind = "person"
-	LibraryPlaceKindTeam   LibraryPlaceKind = "team"
+	LibraryPlaceKindPerson  LibraryPlaceKind = "person"
+	LibraryPlaceKindProject LibraryPlaceKind = "project"
+	LibraryPlaceKindSpace   LibraryPlaceKind = "space"
+	LibraryPlaceKindTeam    LibraryPlaceKind = "team"
 )
 
 // Valid indicates whether the value is a known member of the LibraryPlaceKind enum.
 func (e LibraryPlaceKind) Valid() bool {
 	switch e {
-	case LibraryPlaceKindGroup:
-		return true
 	case LibraryPlaceKindPerson:
+		return true
+	case LibraryPlaceKindProject:
+		return true
+	case LibraryPlaceKindSpace:
 		return true
 	case LibraryPlaceKindTeam:
 		return true
@@ -2647,17 +2650,17 @@ func (e ResourceContainerKind) Valid() bool {
 
 // Defines values for ResourceOwnerKind.
 const (
-	ResourceOwnerKindGroup  ResourceOwnerKind = "group"
 	ResourceOwnerKindPerson ResourceOwnerKind = "person"
+	ResourceOwnerKindSpace  ResourceOwnerKind = "space"
 	ResourceOwnerKindTeam   ResourceOwnerKind = "team"
 )
 
 // Valid indicates whether the value is a known member of the ResourceOwnerKind enum.
 func (e ResourceOwnerKind) Valid() bool {
 	switch e {
-	case ResourceOwnerKindGroup:
-		return true
 	case ResourceOwnerKindPerson:
+		return true
+	case ResourceOwnerKindSpace:
 		return true
 	case ResourceOwnerKindTeam:
 		return true
@@ -2896,14 +2899,17 @@ func (e RoutineOccurrenceTrigger) Valid() bool {
 
 // Defines values for RoutineOwnerKind.
 const (
-	RoutineOwnerKindPerson RoutineOwnerKind = "person"
-	RoutineOwnerKindTeam   RoutineOwnerKind = "team"
+	RoutineOwnerKindPerson  RoutineOwnerKind = "person"
+	RoutineOwnerKindProject RoutineOwnerKind = "project"
+	RoutineOwnerKindTeam    RoutineOwnerKind = "team"
 )
 
 // Valid indicates whether the value is a known member of the RoutineOwnerKind enum.
 func (e RoutineOwnerKind) Valid() bool {
 	switch e {
 	case RoutineOwnerKindPerson:
+		return true
+	case RoutineOwnerKindProject:
 		return true
 	case RoutineOwnerKindTeam:
 		return true
@@ -4187,8 +4193,8 @@ func (e WorkerSocketWorkerDrainingFrameType) Valid() bool {
 // Defines values for LibraryPlaceParam.
 const (
 	LibraryPlaceParamCompany  LibraryPlaceParam = "company"
-	LibraryPlaceParamGroup    LibraryPlaceParam = "group"
 	LibraryPlaceParamPersonal LibraryPlaceParam = "personal"
+	LibraryPlaceParamSpace    LibraryPlaceParam = "space"
 )
 
 // Valid indicates whether the value is a known member of the LibraryPlaceParam enum.
@@ -4196,9 +4202,9 @@ func (e LibraryPlaceParam) Valid() bool {
 	switch e {
 	case LibraryPlaceParamCompany:
 		return true
-	case LibraryPlaceParamGroup:
-		return true
 	case LibraryPlaceParamPersonal:
+		return true
+	case LibraryPlaceParamSpace:
 		return true
 	default:
 		return false
@@ -4268,8 +4274,8 @@ func (e ListAgentInboxMessagesParamsStatus) Valid() bool {
 // Defines values for ListArtifactsParamsPlace.
 const (
 	ListArtifactsParamsPlaceCompany  ListArtifactsParamsPlace = "company"
-	ListArtifactsParamsPlaceGroup    ListArtifactsParamsPlace = "group"
 	ListArtifactsParamsPlacePersonal ListArtifactsParamsPlace = "personal"
+	ListArtifactsParamsPlaceSpace    ListArtifactsParamsPlace = "space"
 )
 
 // Valid indicates whether the value is a known member of the ListArtifactsParamsPlace enum.
@@ -4277,9 +4283,9 @@ func (e ListArtifactsParamsPlace) Valid() bool {
 	switch e {
 	case ListArtifactsParamsPlaceCompany:
 		return true
-	case ListArtifactsParamsPlaceGroup:
-		return true
 	case ListArtifactsParamsPlacePersonal:
+		return true
+	case ListArtifactsParamsPlaceSpace:
 		return true
 	default:
 		return false
@@ -4546,10 +4552,10 @@ type Action struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// SigningSecret One-time `whsec_` plus raw-URL-base64 encoded 32-byte HMAC-SHA256 signing key. Only populated on create and rotate responses; absent on all other reads. Store this value securely on first receipt — it cannot be retrieved again.
@@ -4643,10 +4649,10 @@ type ActionCatalogEntry struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture *ResourcePosture `json:"posture,omitempty"`
 
 	// Readiness Whether a catalog capability — an action, an event source, or an integration provider — is usable right now. `ready` means it can be used as-is; `needs_setup` means it is known and supported but blocked by configuration, credentials, permissions, provider runtime availability, or implementation status. This is catalog *readiness*, and is deliberately separate from a resource's lifecycle state (such as integration `status` or artifact lifecycle).
@@ -4970,10 +4976,10 @@ type Agent struct {
 	// Name Mutable unique name within the org. Free-form human-readable label; use `id` for stable references and job targeting.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// PrincipalId The machine principal (principals.id, kind `agent`) this agent IS. Created atomically with the agent and immutable. It is an execution identity, never the human custodian of an ordinary resource.
@@ -5824,10 +5830,10 @@ type Artifact struct {
 	// Name Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// PreviousId Exact parent artifact ID; empty for version one. May point to a deleted version.
@@ -6056,6 +6062,9 @@ type BillingUsageEvent struct {
 	// OrgLlmKeyLabel Label of the credit key in `org_llm_key_id`, as it is now (or as last recorded if the key was deleted). Absent with `org_llm_key_id`.
 	OrgLlmKeyLabel *string   `json:"org_llm_key_label,omitempty"`
 	PeriodStart    time.Time `json:"period_start"`
+
+	// ProjectId The project the usage was spent in. Absent outside a project.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Provider Model provider that produced the usage. Empty string when not applicable.
 	Provider    string    `json:"provider"`
@@ -6889,7 +6898,7 @@ type CreateActionRequest struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
@@ -6982,9 +6991,6 @@ type CreateArtifactRequest struct {
 	// File File bytes to upload into artifact storage. Multipart parts may be sent in any order; Mobius reads metadata fields and temporarily spools the file part when needed before streaming bytes to artifact storage.
 	File openapi_types.File `json:"file"`
 
-	// GroupId Upload into this space. The caller must be a member who can change its files. `owner` and `visibility` must then be omitted.
-	GroupId *string `json:"group_id,omitempty"`
-
 	// Metadata Optional caller metadata JSON object. Encoded as JSON in the multipart field and limited to 64 KiB.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 
@@ -6994,14 +7000,20 @@ type CreateArtifactRequest struct {
 	// Name Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// PreviousArtifactId Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.
 	PreviousArtifactId *string `json:"previous_artifact_id,omitempty"`
 
+	// ProjectId Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner`, `visibility`, and `space_id` must then be omitted.
+	ProjectId *string `json:"project_id,omitempty"`
+
 	// SizeBytes Optional declared file size. When supplied, Mobius verifies the streamed byte count exactly matches this value.
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
+
+	// SpaceId Upload into this space. The caller must reach it and be able to change its files. `owner` and `visibility` must then be omitted.
+	SpaceId *string `json:"space_id,omitempty"`
 
 	// Visibility Who the custodian chose to share the resource with.
 	Visibility *ResourceVisibility `json:"visibility,omitempty"`
@@ -7106,7 +7118,7 @@ type CreateLibraryFolderRequest struct {
 	// Place Where the folder goes. `person` is always the caller's own files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId The space's group ID, when `place` is `group`.
+	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 }
 
@@ -7203,7 +7215,7 @@ type CreateSessionRequest struct {
 	// ModelOverride Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`.
 	ModelOverride *string `json:"model_override,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// ProjectId Start the chat in this project. The chat must be the caller's own private chat, and the caller must be a member of the project or invited to it. A closed project returns `409 conflict`. A `session_key` already used by a chat outside this project returns `409 conflict`. Requires the projects feature.
@@ -7241,8 +7253,11 @@ type CreateTableRequest struct {
 	// Name Table name (lowercase, snake_case); unique within the org.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
+
+	// ProjectId Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schema Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
 	Schema TableSchema `json:"schema"`
@@ -8010,10 +8025,10 @@ type Interaction struct {
 	// Outcome Free-form JSON payload. Used both for responder-supplied values and for policy-derived values (e.g. `Interaction.outcome`, `ResolutionPolicy.proposal`); each consumer documents which.
 	Outcome *InteractionValue `json:"outcome,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// Properties Free-form structured metadata attached to the interaction; null when no metadata is attached.
@@ -8396,10 +8411,10 @@ type InteractionUpsertFrame struct {
 	// Outcome Free-form JSON payload. Used both for responder-supplied values and for policy-derived values (e.g. `Interaction.outcome`, `ResolutionPolicy.proposal`); each consumer documents which.
 	Outcome *InteractionValue `json:"outcome,omitempty"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// Properties Free-form structured metadata attached to the interaction; null when no metadata is attached.
@@ -8625,17 +8640,17 @@ type LibraryPlace struct {
 	// DisplayPath The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.
 	DisplayPath *string `json:"display_path,omitempty"`
 
-	// Id The person whose files these are, for `person`, or the space's group ID, for `group`. Absent for `team`, which belongs to the organization rather than a person.
+	// Id The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person.
 	Id *string `json:"id,omitempty"`
 
-	// Kind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `group` is a space, which only its group's members can see. It is the same vocabulary as resource ownership, because it is the same distinction.
+	// Kind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
 	Kind LibraryPlaceKind `json:"kind"`
 
-	// Name The space's name, for `group`.
+	// Name The space's name, for `space`, or the project's, for `project`.
 	Name *string `json:"name,omitempty"`
 }
 
-// LibraryPlaceKind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `group` is a space, which only its group's members can see. It is the same vocabulary as resource ownership, because it is the same distinction.
+// LibraryPlaceKind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
 type LibraryPlaceKind string
 
 // MemoryContextMode Automatic memory delivery mode for agent turns.
@@ -8836,10 +8851,10 @@ type MoveLibraryFileRequest struct {
 	// Path An address in the destination. Defaults to the path it already has.
 	Path *string `json:"path,omitempty"`
 
-	// Place Where the file goes: `team` for the company's files, `person` for one person's own, `group` for a space.
+	// Place Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space's group ID when `place` is `group`.
+	// PlaceId Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 }
 
@@ -8857,13 +8872,13 @@ type MoveLibraryFolderRequest struct {
 	// Place Whose folder. `person` is always the caller's own files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId The space's group ID, when `place` is `group`.
+	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 
 	// ToPlace Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files.
 	ToPlace *LibraryPlaceKind `json:"to_place,omitempty"`
 
-	// ToPlaceId The space's group ID, when `to_place` is `group`.
+	// ToPlaceId The space ID, when `to_place` is `space`, or the project ID, when it is `project`.
 	ToPlaceId *string `json:"to_place_id,omitempty"`
 }
 
@@ -9181,19 +9196,19 @@ type ResourceControls struct {
 	CanEdit bool `json:"can_edit"`
 }
 
-// ResourceOwner The human, team, or group responsible for this resource.
+// ResourceOwner The human, team, or Library space responsible for this resource.
 type ResourceOwner struct {
-	// Id Human principal ID when kind is person, the group's ID when kind is group; null for the team.
+	// Id Human principal ID when kind is person, the space's ID when kind is space; null for the team.
 	Id *string `json:"id,omitempty"`
 
-	// Kind `group` is returned only for files in a Library space; no request may ask for it.
+	// Kind `space` is returned only for files in a Library space; no request may ask for it.
 	Kind ResourceOwnerKind `json:"kind"`
 }
 
-// ResourceOwnerKind `group` is returned only for files in a Library space; no request may ask for it.
+// ResourceOwnerKind `space` is returned only for files in a Library space; no request may ask for it.
 type ResourceOwnerKind string
 
-// ResourcePosture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+// ResourcePosture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 type ResourcePosture string
 
 // ResourceVisibility Who the custodian chose to share the resource with.
@@ -9376,13 +9391,18 @@ type Routine struct {
 	// OwnerId The custodian. Absent under team custody, which has no owner.
 	OwnerId *string `json:"owner_id,omitempty"`
 
-	// OwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on.
-	OwnerKind                 RoutineOwnerKind `json:"owner_kind"`
-	PauseReason               *string          `json:"pause_reason,omitempty"`
-	PerOccurrenceCeilingMilli int64            `json:"per_occurrence_ceiling_milli"`
+	// OwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
+	OwnerKind RoutineOwnerKind `json:"owner_kind"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// PauseReason Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project).
+	PauseReason               *string `json:"pause_reason,omitempty"`
+	PerOccurrenceCeilingMilli int64   `json:"per_occurrence_ceiling_milli"`
+
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture *ResourcePosture `json:"posture,omitempty"`
+
+	// ProjectId The project the routine works in. Absent outside a project.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Responsible The people this routine waits on. Non-empty under team custody, except on a routine installed from a blueprint that still waits for setup.
 	Responsible *[]RoutinePrincipal `json:"responsible,omitempty"`
@@ -9411,6 +9431,25 @@ type RoutineAttention string
 
 // RoutineAudience defines model for Routine.Audience.
 type RoutineAudience string
+
+// RoutineAcceptance What a person took on by accepting a project routine.
+type RoutineAcceptance struct {
+	// Accounts The connected accounts the routine's runs use.
+	Accounts []RoutineAcceptanceAccount `json:"accounts"`
+
+	// Audience Who sees a project routine's output, which is everyone in the project.
+	Audience RoutineOutputAudience `json:"audience"`
+	Routine  Routine               `json:"routine"`
+}
+
+// RoutineAcceptanceAccount defines model for RoutineAcceptanceAccount.
+type RoutineAcceptanceAccount struct {
+	ConnectionId string `json:"connection_id"`
+
+	// Name The account's name. Absent when the connection is gone.
+	Name     *string `json:"name,omitempty"`
+	Provider string  `json:"provider"`
+}
 
 // RoutineChange One recorded change to a routine, read from the audit trail.
 //
@@ -9495,6 +9534,9 @@ type RoutineCreateRequest struct {
 	// OwnerKind Defaults to `person`. `team` requires organization administration.
 	OwnerKind                 *RoutineOwnerKind `json:"owner_kind,omitempty"`
 	PerOccurrenceCeilingMilli int64             `json:"per_occurrence_ceiling_milli"`
+
+	// ProjectId Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// ResponsiblePrincipalIds The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person.
 	ResponsiblePrincipalIds *[]string `json:"responsible_principal_ids,omitempty"`
@@ -9625,12 +9667,23 @@ type RoutineOccurrenceList struct {
 	NextCursor *string             `json:"next_cursor,omitempty"`
 }
 
-// RoutineOwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on.
+// RoutineOutputAudience Who sees a project routine's output, which is everyone in the project.
+type RoutineOutputAudience struct {
+	// Everyone The Everyone group owns the project, so everyone in the organization sees the output.
+	Everyone bool `json:"everyone"`
+
+	// People How many people reach the project now.
+	People int `json:"people"`
+}
+
+// RoutineOwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
 type RoutineOwnerKind string
 
 // RoutinePrincipal defines model for RoutinePrincipal.
 type RoutinePrincipal struct {
-	AddedAt time.Time `json:"added_at"`
+	// AcceptedAt When a responsible person of a project routine accepted it. Absent until they accept; the routine runs only for someone who has. Absent on every other row.
+	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
+	AddedAt    time.Time  `json:"added_at"`
 
 	// AddedBy Principal who wrote this row.
 	AddedBy     *string `json:"added_by,omitempty"`
@@ -9920,10 +9973,10 @@ type Session struct {
 	// Origin Surface that created the session: `manual`, `api`, `interaction`, `routine`, or `assistant` (one of a person's assistants asking another of theirs a question).
 	Origin SessionOrigin `json:"origin"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// ProjectId Project the chat is in. Absent for a chat in no project. A chat in a project uses the project's instructions and stays in it.
@@ -10896,10 +10949,10 @@ type Skill struct {
 	// Name Human-readable skill name.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
 	// RecommendedActions Action selectors that improve this skill. Missing recommendations produce warnings only; they never select or present actions.
@@ -10998,7 +11051,7 @@ type SkillRequest struct {
 	// Name Human-readable skill name.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// RecommendedActions Optional action selectors that produce warnings when absent and never select actions.
@@ -11054,14 +11107,17 @@ type Table struct {
 	// Instructions Optional author guidance for how this table should be used (e.g. surfaced to agents).
 	Instructions *string `json:"instructions,omitempty"`
 
-	// Name Lowercase snake_case table name, unique within the org.
+	// Name Lowercase snake_case table name, unique within its project, or within the org for a table in no project.
 	Name string `json:"name"`
 
-	// Owner The human, team, or group responsible for this resource.
+	// Owner The human, team, or Library space responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
+
+	// ProjectId Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schema Column and index schema enforced for table rows.
 	Schema TableSchema `json:"schema"`
@@ -11951,11 +12007,11 @@ type LibraryFileIdParam = string
 // LibraryFolderPlaceIdParam defines model for LibraryFolderPlaceIdParam.
 type LibraryFolderPlaceIdParam = string
 
-// LibraryGroupParam defines model for LibraryGroupParam.
-type LibraryGroupParam = string
-
 // LibraryPlaceParam defines model for LibraryPlaceParam.
 type LibraryPlaceParam string
+
+// LibrarySpaceParam defines model for LibrarySpaceParam.
+type LibrarySpaceParam = string
 
 // LimitParam defines model for LimitParam.
 type LimitParam = int
@@ -12223,11 +12279,11 @@ type ListArtifactsParams struct {
 	// CreatedBy Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
 
-	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `group` is a space, named by `group_id`, which only its members can read. Omit it to list every section the caller can read.
+	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read.
 	Place *ListArtifactsParamsPlace `form:"place,omitempty" json:"place,omitempty"`
 
-	// GroupId The space's group ID, when `place` is `group`.
-	GroupId *LibraryGroupParam `form:"group_id,omitempty" json:"group_id,omitempty"`
+	// SpaceId The space ID, when `place` is `space`.
+	SpaceId *LibrarySpaceParam `form:"space_id,omitempty" json:"space_id,omitempty"`
 
 	// Cursor Cursor for pagination (opaque string from previous response)
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -12285,6 +12341,9 @@ type ListBillingUsageEventsParams struct {
 
 	// ChargedOnly Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage.
 	ChargedOnly *bool `form:"charged_only,omitempty" json:"charged_only,omitempty"`
+
+	// ProjectId Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
 	// Limit Maximum number of items to return
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
@@ -12400,7 +12459,7 @@ type ListLibraryFilesParams struct {
 	// Place Narrow to one place. Omit for every place the caller can read.
 	Place *LibraryPlaceKind `form:"place,omitempty" json:"place,omitempty"`
 
-	// PlaceId The space's group ID, when `place` is `group`.
+	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *string `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Folder Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root.
@@ -12412,11 +12471,20 @@ type ListLibraryFilesParams struct {
 	// Q Case-insensitive substring match on the file's path.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
+	// Trashed List the files in the trash instead of the active ones. Each carries `trashed_at`.
+	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
+
 	// Cursor Cursor for pagination (opaque string from previous response)
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// Limit Maximum number of items to return
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// DeleteLibraryFileParams defines parameters for DeleteLibraryFile.
+type DeleteLibraryFileParams struct {
+	// Permanent Delete a file in the trash for good. Administrators, or the person whose own files it is in.
+	Permanent *bool `form:"permanent,omitempty" json:"permanent,omitempty"`
 }
 
 // GetLibraryFileContentParams defines parameters for GetLibraryFileContent.
@@ -12433,7 +12501,7 @@ type DeleteLibraryFolderParams struct {
 	// Place Whose folder. `person` is always the caller's own.
 	Place LibraryPlaceKind `form:"place" json:"place"`
 
-	// PlaceId The space's group ID, when `place` is `group`.
+	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *LibraryFolderPlaceIdParam `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Path The folder to delete, as a relative path.
@@ -12448,7 +12516,7 @@ type ListLibraryFoldersParams struct {
 	// Place Whose folders. `person` is always the caller's own.
 	Place LibraryPlaceKind `form:"place" json:"place"`
 
-	// PlaceId The space's group ID, when `place` is `group`.
+	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *LibraryFolderPlaceIdParam `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Parent Folder whose children are listed. Omit for the top level.
@@ -12495,6 +12563,9 @@ type ListRoutinesParams struct {
 
 	// Attention Filter to persistent account-repair work assigned to the authenticated human.
 	Attention *ListRoutinesParamsAttention `form:"attention,omitempty" json:"attention,omitempty"`
+
+	// ProjectId List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
 	// Status Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named.
 	Status *[]RoutineStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -12723,6 +12794,9 @@ type ListTablesParams struct {
 
 	// Name Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations.
 	Name *TableNameQueryParam `form:"name,omitempty" json:"name,omitempty"`
+
+	// ProjectId List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 }
 
 // CreateActionJSONRequestBody defines body for CreateAction for application/json ContentType.
@@ -16079,7 +16153,7 @@ type ClientInterface interface {
 	CreateLibraryFile(ctx context.Context, body CreateLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteLibraryFile request
-	DeleteLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteLibraryFile(ctx context.Context, fileId LibraryFileIdParam, params *DeleteLibraryFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLibraryFile request
 	GetLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16096,6 +16170,9 @@ type ClientInterface interface {
 	MoveLibraryFileWithBody(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	MoveLibraryFile(ctx context.Context, fileId LibraryFileIdParam, body MoveLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreLibraryFile request
+	RestoreLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLibraryFileVersions request
 	ListLibraryFileVersions(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16227,6 +16304,9 @@ type ClientInterface interface {
 	UpdateRoutineWithBody(ctx context.Context, routineId RoutineID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateRoutine(ctx context.Context, routineId RoutineID, body UpdateRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRoutineResponsibility request
+	AcceptRoutineResponsibility(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRoutineChanges request
 	ListRoutineChanges(ctx context.Context, routineId RoutineID, params *ListRoutineChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17762,8 +17842,8 @@ func (c *Client) CreateLibraryFile(ctx context.Context, body CreateLibraryFileJS
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteLibraryFileRequest(c.Server, fileId)
+func (c *Client) DeleteLibraryFile(ctx context.Context, fileId LibraryFileIdParam, params *DeleteLibraryFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteLibraryFileRequest(c.Server, fileId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17836,6 +17916,18 @@ func (c *Client) MoveLibraryFileWithBody(ctx context.Context, fileId LibraryFile
 
 func (c *Client) MoveLibraryFile(ctx context.Context, fileId LibraryFileIdParam, body MoveLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveLibraryFileRequest(c.Server, fileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) RestoreLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreLibraryFileRequest(c.Server, fileId)
 	if err != nil {
 		return nil, err
 	}
@@ -18412,6 +18504,18 @@ func (c *Client) UpdateRoutineWithBody(ctx context.Context, routineId RoutineID,
 
 func (c *Client) UpdateRoutine(ctx context.Context, routineId RoutineID, body UpdateRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateRoutineRequest(c.Server, routineId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AcceptRoutineResponsibility(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRoutineResponsibilityRequest(c.Server, routineId)
 	if err != nil {
 		return nil, err
 	}
@@ -21782,9 +21886,9 @@ func NewListArtifactsRequest(server string, params *ListArtifactsParams) (*http.
 
 		}
 
-		if params.GroupId != nil {
+		if params.SpaceId != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "group_id", *params.GroupId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "space_id", *params.SpaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22211,6 +22315,18 @@ func NewListBillingUsageEventsRequest(server string, params *ListBillingUsageEve
 		if params.ChargedOnly != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "charged_only", *params.ChargedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23896,6 +24012,18 @@ func NewListLibraryFilesRequest(server string, params *ListLibraryFilesParams) (
 
 		}
 
+		if params.Trashed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "trashed", *params.Trashed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -23975,7 +24103,7 @@ func NewCreateLibraryFileRequestWithBody(server string, contentType string, body
 }
 
 // NewDeleteLibraryFileRequest generates requests for DeleteLibraryFile
-func NewDeleteLibraryFileRequest(server string, fileId LibraryFileIdParam) (*http.Request, error) {
+func NewDeleteLibraryFileRequest(server string, fileId LibraryFileIdParam, params *DeleteLibraryFileParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -23998,6 +24126,33 @@ func NewDeleteLibraryFileRequest(server string, fileId LibraryFileIdParam) (*htt
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Permanent != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "permanent", *params.Permanent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -24205,6 +24360,40 @@ func NewMoveLibraryFileRequestWithBody(server string, fileId LibraryFileIdParam,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestoreLibraryFileRequest generates requests for RestoreLibraryFile
+func NewRestoreLibraryFileRequest(server string, fileId LibraryFileIdParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "file_id", fileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/files/%s/restore", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -25372,6 +25561,18 @@ func NewListRoutinesRequest(server string, params *ListRoutinesParams) (*http.Re
 
 		}
 
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -25900,6 +26101,40 @@ func NewUpdateRoutineRequestWithBody(server string, routineId RoutineID, content
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAcceptRoutineResponsibilityRequest generates requests for AcceptRoutineResponsibility
+func NewAcceptRoutineResponsibilityRequest(server string, routineId RoutineID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "routine_id", routineId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/routines/%s/accept", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -28339,6 +28574,18 @@ func NewListTablesRequest(server string, params *ListTablesParams) (*http.Reques
 
 		}
 
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -29285,7 +29532,7 @@ type ClientWithResponsesInterface interface {
 	CreateLibraryFileWithResponse(ctx context.Context, body CreateLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLibraryFileResponse, error)
 
 	// DeleteLibraryFileWithResponse request
-	DeleteLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*DeleteLibraryFileResponse, error)
+	DeleteLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, params *DeleteLibraryFileParams, reqEditors ...RequestEditorFn) (*DeleteLibraryFileResponse, error)
 
 	// GetLibraryFileWithResponse request
 	GetLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*GetLibraryFileResponse, error)
@@ -29302,6 +29549,9 @@ type ClientWithResponsesInterface interface {
 	MoveLibraryFileWithBodyWithResponse(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveLibraryFileResponse, error)
 
 	MoveLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, body MoveLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveLibraryFileResponse, error)
+
+	// RestoreLibraryFileWithResponse request
+	RestoreLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*RestoreLibraryFileResponse, error)
 
 	// ListLibraryFileVersionsWithResponse request
 	ListLibraryFileVersionsWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*ListLibraryFileVersionsResponse, error)
@@ -29433,6 +29683,9 @@ type ClientWithResponsesInterface interface {
 	UpdateRoutineWithBodyWithResponse(ctx context.Context, routineId RoutineID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoutineResponse, error)
 
 	UpdateRoutineWithResponse(ctx context.Context, routineId RoutineID, body UpdateRoutineJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoutineResponse, error)
+
+	// AcceptRoutineResponsibilityWithResponse request
+	AcceptRoutineResponsibilityWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*AcceptRoutineResponsibilityResponse, error)
 
 	// ListRoutineChangesWithResponse request
 	ListRoutineChangesWithResponse(ctx context.Context, routineId RoutineID, params *ListRoutineChangesParams, reqEditors ...RequestEditorFn) (*ListRoutineChangesResponse, error)
@@ -32402,6 +32655,7 @@ type DeleteLibraryFileResponse struct {
 	HTTPResponse *http.Response
 	JSON403      *Forbidden
 	JSON404      *NotFound
+	JSON409      *Conflict
 }
 
 // Status returns HTTPResponse.Status
@@ -32555,6 +32809,38 @@ func (r MoveLibraryFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MoveLibraryFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreLibraryFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *LibraryFile
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreLibraryFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreLibraryFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreLibraryFileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33721,6 +34007,40 @@ func (r UpdateRoutineResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateRoutineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptRoutineResponsibilityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RoutineAcceptance
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptRoutineResponsibilityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptRoutineResponsibilityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptRoutineResponsibilityResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36695,8 +37015,8 @@ func (c *ClientWithResponses) CreateLibraryFileWithResponse(ctx context.Context,
 }
 
 // DeleteLibraryFileWithResponse request returning *DeleteLibraryFileResponse
-func (c *ClientWithResponses) DeleteLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*DeleteLibraryFileResponse, error) {
-	rsp, err := c.DeleteLibraryFile(ctx, fileId, reqEditors...)
+func (c *ClientWithResponses) DeleteLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, params *DeleteLibraryFileParams, reqEditors ...RequestEditorFn) (*DeleteLibraryFileResponse, error) {
+	rsp, err := c.DeleteLibraryFile(ctx, fileId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -36753,6 +37073,15 @@ func (c *ClientWithResponses) MoveLibraryFileWithResponse(ctx context.Context, f
 		return nil, err
 	}
 	return ParseMoveLibraryFileResponse(rsp)
+}
+
+// RestoreLibraryFileWithResponse request returning *RestoreLibraryFileResponse
+func (c *ClientWithResponses) RestoreLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*RestoreLibraryFileResponse, error) {
+	rsp, err := c.RestoreLibraryFile(ctx, fileId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreLibraryFileResponse(rsp)
 }
 
 // ListLibraryFileVersionsWithResponse request returning *ListLibraryFileVersionsResponse
@@ -37172,6 +37501,15 @@ func (c *ClientWithResponses) UpdateRoutineWithResponse(ctx context.Context, rou
 		return nil, err
 	}
 	return ParseUpdateRoutineResponse(rsp)
+}
+
+// AcceptRoutineResponsibilityWithResponse request returning *AcceptRoutineResponsibilityResponse
+func (c *ClientWithResponses) AcceptRoutineResponsibilityWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*AcceptRoutineResponsibilityResponse, error) {
+	rsp, err := c.AcceptRoutineResponsibility(ctx, routineId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRoutineResponsibilityResponse(rsp)
 }
 
 // ListRoutineChangesWithResponse request returning *ListRoutineChangesResponse
@@ -42216,6 +42554,13 @@ func ParseDeleteLibraryFileResponse(rsp *http.Response) (*DeleteLibraryFileRespo
 		}
 		response.JSON404 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
 	}
 
 	return response, nil
@@ -42413,6 +42758,46 @@ func ParseMoveLibraryFileResponse(rsp *http.Response) (*MoveLibraryFileResponse,
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreLibraryFileResponse parses an HTTP response from a RestoreLibraryFileWithResponse call
+func ParseRestoreLibraryFileResponse(rsp *http.Response) (*RestoreLibraryFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreLibraryFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LibraryFile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -44135,6 +44520,60 @@ func ParseUpdateRoutineResponse(rsp *http.Response) (*UpdateRoutineResponse, err
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptRoutineResponsibilityResponse parses an HTTP response from a AcceptRoutineResponsibilityWithResponse call
+func ParseAcceptRoutineResponsibilityResponse(rsp *http.Response) (*AcceptRoutineResponsibilityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptRoutineResponsibilityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineAcceptance
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

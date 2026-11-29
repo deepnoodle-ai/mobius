@@ -19,6 +19,24 @@ import (
 func registerRoutinesCommands(app *cli.App) {
 	routinesGrp := app.Group("routines").Description("Scheduled routines, occurrences, and rosters")
 	routinesGrp.Alias("routine")
+	routinesGrp.Command("accept").
+		Description("Accept responsibility for a project routine").
+		Args("routine-id").
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.RoutineID(ctx.Arg(0))
+			resp, err := client.AcceptRoutineResponsibilityWithResponse(ctx.Context(), p0)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "acceptRoutineResponsibility", resp.StatusCode(), resp.Body)
+		})
+
 	routinesGrp.Command("add-principal").
 		Description("Add a principal to a routine's roster").
 		Args("routine-id").
@@ -167,6 +185,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("name", "").Help("name"),
 			cli.String("owner-kind", "").Help("Defaults to `person`. `team` requires organization administration."),
 			cli.Int("per-occurrence-ceiling-milli", "").Help("[required] per-occurrence-ceiling-milli"),
+			cli.String("project-id", "").Help("Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404."),
 			cli.Strings("responsible-principal-ids", "").Help("The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person."),
 			cli.String("schedule", "").Help("Exactly one of at, interval, or cron is required. Accepts JSON, @file, or @-."),
 			cli.String("session-id", "").Help("Optional conversation this routine was proposed in, kept as provenance. Occurrences run in their own sessions, so this never affects where results are delivered. Omitted for a routine created from the form."),
@@ -258,6 +277,10 @@ func registerRoutinesCommands(app *cli.App) {
 			}
 			if ctx.IsSet("per-occurrence-ceiling-milli") {
 				body.PerOccurrenceCeilingMilli = int64(ctx.Int("per-occurrence-ceiling-milli"))
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("responsible-principal-ids") {
 				v := ctx.Strings("responsible-principal-ids")
@@ -395,6 +418,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("agent-id", "").Help("agent-id"),
 			cli.String("origin-session-id", "").Help("Filter to routines proposed in one conversation. Provenance only; it is not where they run."),
 			cli.String("attention", "").Help("Filter to persistent account-repair work assigned to the authenticated human."),
+			cli.String("project-id", "").Help("List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404."),
 			cli.Strings("status", "").Help("Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named."),
 			cli.Int("limit", "").Help("limit"),
 			cli.String("cursor", "").Help("next_cursor from the previous page."),
@@ -422,6 +446,10 @@ func registerRoutinesCommands(app *cli.App) {
 			if ctx.IsSet("attention") {
 				v := api.ListRoutinesParamsAttention(ctx.String("attention"))
 				params.Attention = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
 			}
 			if ctx.IsSet("status") {
 				raw := ctx.Strings("status")
