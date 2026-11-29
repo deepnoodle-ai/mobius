@@ -792,6 +792,17 @@ paths:
           such as accepted events and bring-your-own-key usage.
         schema:
           type: boolean
+      - name: project_id
+        in: query
+        required: false
+        description: 'Return only the events of this project, for a caller who may see its
+          usage (`getProjectUsage`''s rule): someone who does not reach it gets 404, and of
+          those who do, anyone but its managers and org admins gets 403. Without it, an org
+          admin''s list includes project events while the organization has projects, so its
+          totals match the usage summary; everyone else''s list leaves events in a project
+          out.'
+        schema:
+          type: string
       - $ref: '#/components/parameters/LimitParam'
       - $ref: '#/components/parameters/CursorParam'
       responses:
@@ -3729,6 +3740,13 @@ paths:
           type: string
           enum:
           - account_repair
+      - name: project_id
+        in: query
+        description: List one project's routines, after the member check. Without it the list
+          holds only routines in no project; no value mixes projects. A project the caller
+          does not reach answers 404.
+        schema:
+          type: string
       - name: status
         in: query
         schema:
@@ -4116,6 +4134,35 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/routines/{routine_id}/accept:
+    post:
+      operationId: acceptRoutineResponsibility
+      tags:
+      - routines
+      summary: Accept responsibility for a project routine
+      description: 'The caller takes on a project routine they were named responsible for.
+        Its runs then act for them. A routine that waited for someone to accept it resumes,
+        unless its project is closed or its assistant does not reach everyone in the project.
+        The response says what the caller took on: the connected accounts the routine uses,
+        and that its output goes to everyone in the project. Accepting twice changes nothing.
+        Only a person in the group that owns the project, named responsible, may accept.'
+      parameters:
+      - $ref: '#/components/parameters/RoutineID'
+      responses:
+        '200':
+          description: Accepted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RoutineAcceptance'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /v1/routines/{routine_id}/principals:
     get:
       operationId: listRoutinePrincipals
@@ -4873,6 +4920,13 @@ paths:
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
       - $ref: '#/components/parameters/TableNameQueryParam'
+      - name: project_id
+        in: query
+        description: List the tables in this project, after a check that the caller is a member
+          or invited. Without it the list holds only tables in no project. No value mixes
+          projects. Requires the projects feature.
+        schema:
+          type: string
       responses:
         '200':
           description: OK
@@ -6114,7 +6168,7 @@ paths:
         description: Only files created by this principal (for example, an assistant's `principal_id`).
           With `latest_only=true`, this matches the creator of the returned current version.
       - $ref: '#/components/parameters/LibraryPlaceParam'
-      - $ref: '#/components/parameters/LibraryGroupParam'
+      - $ref: '#/components/parameters/LibrarySpaceParam'
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -6376,7 +6430,8 @@ paths:
         required: false
         schema:
           type: string
-        description: The space's group ID, when `place` is `group`.
+        description: The space ID, when `place` is `space`, or the project ID, when it is
+          `project`.
       - name: folder
         in: query
         required: false
@@ -6401,6 +6456,14 @@ paths:
           type: string
           maxLength: 256
         description: Case-insensitive substring match on the file's path.
+      - name: trashed
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: List the files in the trash instead of the active ones. Each carries
+          `trashed_at`.
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -6475,10 +6538,9 @@ paths:
       tags:
       - library
       summary: Update library file
-      description: Renames a file within its own place. The audience does not change. Only
-        the person who shared the file can rename it; a file the company owns has no sharer,
-        so anyone who can build may rename it. A destination path that is already taken is
-        refused, naming the file that holds it.
+      description: Renames a file within its own place. The audience does not change. Anyone
+        who reaches the place and can build may rename any file in it. A destination path
+        that is already taken is refused, naming the file that holds it.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
       requestBody:
@@ -6507,14 +6569,47 @@ paths:
       tags:
       - library
       summary: Delete library file
-      description: 'Deletes the file: the address and every version behind it. Only the person
-        who shared it can delete it; a file the company owns has no sharer, so anyone who
-        can build may delete it.'
+      description: |-
+        Moves the file to the trash. It keeps its address and every version, and anyone who can change files in its section can restore it. Anyone who reaches the section and can build may delete any file in it: the section holds its files, not the person who added them. Trashed files are deleted for good after 30 days.
+
+        With `permanent=true`, deletes a file that is already in the trash for good: the address and every version behind it. Only an administrator, or the person whose own files it is in, can, and it cannot be undone.
+      parameters:
+      - $ref: '#/components/parameters/LibraryFileIdParam'
+      - name: permanent
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+        description: Delete a file in the trash for good. Administrators, or the person whose
+          own files it is in.
+      responses:
+        '204':
+          description: Moved to the trash, or deleted for good
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/library/files/{file_id}/restore:
+    post:
+      operationId: restoreLibraryFile
+      tags:
+      - library
+      summary: Restore library file
+      description: Takes a file out of the trash at the address it left, in the folder it
+        was last in. Anyone who can change files in its section can restore it. Restoring
+        a file that is not in the trash changes nothing.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
       responses:
-        '204':
-          description: Deleted
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFile'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -6548,12 +6643,10 @@ paths:
       tags:
       - library
       summary: Move library file
-      description: Moves a file between places, which is how it is shared or taken back. Moving
-        into the company's files makes the whole lineage readable by every member and detaches
-        the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`,
-        never organization administration. Moving a file the company owns into a person's
-        files takes an administrator, so a file nobody owns cannot be claimed by whoever gets
-        there first. A destination path that is already taken is always refused.
+      description: |-
+        Moves a file between places, which is how it is shared or taken back. Moving into the company's files makes the whole lineage readable by every member and detaches the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`, never organization administration. Moving a file the company owns into a person's files takes an administrator, so a file nobody owns cannot be claimed by whoever gets there first. A destination path that is already taken is always refused.
+
+        A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone owns the project. A move out of a project Everyone owns into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
       requestBody:
@@ -6692,8 +6785,8 @@ paths:
       - library
       summary: Delete library folder
       description: Deletes a folder by moving every file in it, subfolders included, to the
-        trash, where each can be restored. Refused, naming the files, when the caller may
-        not delete all of them. `dry_run` reports the count without changing anything.
+        trash, where each can be restored. Anyone who reaches the place and can build may
+        delete any folder in it. `dry_run` reports the count without changing anything.
       parameters:
       - name: place
         in: query
@@ -6738,9 +6831,9 @@ paths:
       - library
       summary: Move library folder
       description: |-
-        Renames a folder or moves it under another folder in the same place, or, with `to_place`, moves it to another place. Every file and subfolder in it moves together, or none do. Refused, naming the files, when the caller may not move all of them, and when the new path is already taken.
+        Renames a folder or moves it under another folder in the same place, or, with `to_place`, moves it to another place. Every file and subfolder in it moves together, files in the trash included, or none do. Refused when the new path is already a folder or a file, and when a moved file would land where a file in the trash still is; that refusal names the trashed file.
 
-        A move to another place follows the file move's rules for every file: the caller needs the right to change files in both places, a move that narrows who sees the files (out of the company's files into a space, or into the caller's own files) takes an administrator who is in the space, and a move that lets more people see the files needs `confirm_audience_expansion`.
+        A move to another place follows the file move's rules: the caller needs the right to change files in both places, a move that narrows who sees the files (out of the company's files into a space, or into the caller's own files) takes an administrator who is in the space, and a move that lets more people see the files needs `confirm_audience_expansion`. A move into or out of a project follows the file move's project rule and always needs `confirm_audience_expansion`.
       requestBody:
         required: true
         content:
@@ -7083,18 +7176,18 @@ components:
         enum:
         - company
         - personal
-        - group
+        - space
       description: Narrows the listing to one section of the Library. `company` is the company's
         files, which everyone in the organization can read. `personal` is the caller's own
-        files, which only the caller can read. `group` is a space, named by `group_id`, which
-        only its members can read. Omit it to list every section the caller can read.
-    LibraryGroupParam:
-      name: group_id
+        files, which only the caller can read. `space` is a space, named by `space_id`, which
+        only its people can read. Omit it to list every section the caller can read.
+    LibrarySpaceParam:
+      name: space_id
       in: query
       required: false
       schema:
         type: string
-      description: The space's group ID, when `place` is `group`.
+      description: The space ID, when `place` is `space`.
     DocumentTemplateFormatParam:
       name: format
       in: path
@@ -7118,7 +7211,7 @@ components:
       required: false
       schema:
         type: string
-      description: The space's group ID, when `place` is `group`.
+      description: The space ID, when `place` is `space`, or the project ID, when it is `project`.
     GroupID:
       name: group_id
       in: path
@@ -7131,6 +7224,27 @@ components:
       in: path
       required: true
       description: The person.
+      schema:
+        type: string
+    SpaceID:
+      name: space_id
+      in: path
+      required: true
+      description: The space's ID.
+      schema:
+        type: string
+    ProjectWorkflowID:
+      name: project_workflow_id
+      in: path
+      required: true
+      description: The attachment's ID.
+      schema:
+        type: string
+    ProjectMemoryEntryID:
+      name: entry_id
+      in: path
+      required: true
+      description: The project memory entry's ID.
       schema:
         type: string
     ProjectID:
@@ -7272,21 +7386,21 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: The human, team, or group responsible for this resource.
+      description: The human, team, or Library space responsible for this resource.
       properties:
         kind:
           type: string
           enum:
           - person
           - team
-          - group
-          description: '`group` is returned only for files in a Library space; no request
+          - space
+          description: '`space` is returned only for files in a Library space; no request
             may ask for it.'
         id:
           type: string
           nullable: true
-          description: Human principal ID when kind is person, the group's ID when kind is
-            group; null for the team.
+          description: Human principal ID when kind is person, the space's ID when kind is
+            space; null for the team.
     ResourceVisibility:
       type: string
       enum:
@@ -7322,7 +7436,7 @@ components:
         caller. `shared_with_everyone` is a person''s thing the whole organization can see,
         whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant,
         or a routine shown to named people. `space` is a file in a Library space, which only
-        the space''s members see.'
+        the people the space reaches see.'
     ResourceControls:
       type: object
       additionalProperties: false
@@ -10592,6 +10706,9 @@ components:
           type: string
           description: Agent turn the usage was attributed to. Empty string when the event
             has no agent-turn attribution.
+        project_id:
+          type: string
+          description: The project the usage was spent in. Absent outside a project.
         provider:
           type: string
           description: Model provider that produced the usage. Empty string when not applicable.
@@ -15661,11 +15778,15 @@ components:
       enum:
       - person
       - team
+      - project
       description: 'Whose the routine is. `person` pauses with its owner''s offboarding and
         runs on their connections. `team` belongs to the business: it has no `owner_id`, survives
         its creator''s departure, and must name at least one responsible person. A routine
         installed from a blueprint has none while it waits for setup, and naming one is part
-        of turning it on.'
+        of turning it on. `project` belongs to the project in `project_id`: everyone who reaches
+        the project sees it, and it runs as a responsible person from the project''s owning
+        group who accepted it. It is set by creating the routine with `project_id`, never
+        asked for.'
     RoutineManagedBy:
       type: string
       enum:
@@ -15722,6 +15843,59 @@ components:
         added_at:
           type: string
           format: date-time
+        accepted_at:
+          type: string
+          format: date-time
+          description: When a responsible person of a project routine accepted it. Absent
+            until they accept; the routine runs only for someone who has. Absent on every
+            other row.
+    RoutineAcceptance:
+      type: object
+      additionalProperties: false
+      required:
+      - routine
+      - accounts
+      - audience
+      description: What a person took on by accepting a project routine.
+      properties:
+        routine:
+          $ref: '#/components/schemas/Routine'
+        accounts:
+          type: array
+          description: The connected accounts the routine's runs use.
+          items:
+            $ref: '#/components/schemas/RoutineAcceptanceAccount'
+        audience:
+          $ref: '#/components/schemas/RoutineOutputAudience'
+    RoutineAcceptanceAccount:
+      type: object
+      additionalProperties: false
+      required:
+      - connection_id
+      - provider
+      properties:
+        connection_id:
+          type: string
+        provider:
+          type: string
+        name:
+          type: string
+          description: The account's name. Absent when the connection is gone.
+    RoutineOutputAudience:
+      type: object
+      additionalProperties: false
+      required:
+      - everyone
+      - people
+      description: Who sees a project routine's output, which is everyone in the project.
+      properties:
+        everyone:
+          type: boolean
+          description: The Everyone group owns the project, so everyone in the organization
+            sees the output.
+        people:
+          type: integer
+          description: How many people reach the project now.
     RoutinePrincipalList:
       type: object
       additionalProperties: false
@@ -15897,6 +16071,16 @@ components:
             type: string
           description: Principals who opt into the routine's results. The creator is added
             automatically.
+        project_id:
+          type: string
+          description: 'Creates the routine in this open project, as project work: it belongs
+            to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs''
+            chats and files are the project''s, and everyone in the project sees it. The creator
+            must be in the project''s owning group and becomes its first responsible person,
+            accepted; `responsible_principal_ids` may name only them. Followers must be in
+            the project. The assistant must be one everyone in the project can use: a team
+            assistant, or a group assistant whose members include all of them. A project the
+            caller does not reach answers 404.'
     RoutineUpdateRequest:
       type: object
       additionalProperties: false
@@ -16053,6 +16237,9 @@ components:
           description: The custodian. Absent under team custody, which has no owner.
         owner_kind:
           $ref: '#/components/schemas/RoutineOwnerKind'
+        project_id:
+          type: string
+          description: The project the routine works in. Absent outside a project.
         managed_by:
           $ref: '#/components/schemas/RoutineManagedBy'
         responsible:
@@ -16104,6 +16291,11 @@ components:
           $ref: '#/components/schemas/RoutineStatus'
         pause_reason:
           type: string
+          description: 'Why the routine is paused. For a project routine the project sets
+            four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left`
+            (the person who accepted it left the project''s owning group; name someone else),
+            `project_closed` (reopening the project resumes it), and `assistant_audience`
+            (its assistant no longer reaches everyone in the project).'
         attention:
           type: string
           enum:
@@ -17486,11 +17678,17 @@ components:
           $ref: '#/components/schemas/ResourcePosture'
         viewer_actions:
           $ref: '#/components/schemas/ViewerActions'
+        project_id:
+          type: string
+          description: 'Project the table belongs to. Absent for a table in no project. A
+            project''s table is the project''s: only people who reach the project see it,
+            and it never moves out.'
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
           maxLength: 64
-          description: Lowercase snake_case table name, unique within the org.
+          description: Lowercase snake_case table name, unique within its project, or within
+            the org for a table in no project.
         description:
           type: string
           description: Human-readable table description.
@@ -17646,6 +17844,12 @@ components:
           $ref: '#/components/schemas/ResourceOwner'
         visibility:
           $ref: '#/components/schemas/ResourceVisibility'
+        project_id:
+          type: string
+          description: Create the table in this project. The project owns it, so `owner` and
+            `visibility` must be left out. The caller must be a member of the project or invited
+            to it; a closed project returns `409 conflict`. The name need only be unique in
+            the project. Requires the projects feature.
         schema:
           $ref: '#/components/schemas/TableSchema'
           description: Column and index definition for the new table.
@@ -18936,10 +19140,15 @@ components:
         visibility:
           $ref: '#/components/schemas/ResourceVisibility'
           description: Optional audience. Omit to keep the upload private.
-        group_id:
+        space_id:
           type: string
-          description: Upload into this space. The caller must be a member who can change
+          description: Upload into this space. The caller must reach it and be able to change
             its files. `owner` and `visibility` must then be omitted.
+        project_id:
+          type: string
+          description: Upload into this project's files. The caller must be able to put work
+            into the project, and it must be open. `owner`, `visibility`, and `space_id` must
+            then be omitted.
         convert:
           type: string
           enum:
@@ -19027,11 +19236,14 @@ components:
       enum:
       - team
       - person
-      - group
+      - space
+      - project
       description: Which place a file is in. `team` is the company's files, identical for
-        every member; `person` is one person's own; `group` is a space, which only its group's
-        members can see. It is the same vocabulary as resource ownership, because it is the
-        same distinction.
+        every member; `person` is one person's own; `space` is a space, which only the people
+        on its access list can see (or, for a private space, only its person); `project` is
+        a project's files, which only the people who reach the project can see. A listing
+        or search names a project to reach its files. It is the same vocabulary as resource
+        ownership, because it is the same distinction.
     LibraryPlace:
       type: object
       additionalProperties: false
@@ -19042,12 +19254,12 @@ components:
           $ref: '#/components/schemas/LibraryPlaceKind'
         id:
           type: string
-          description: The person whose files these are, for `person`, or the space's group
-            ID, for `group`. Absent for `team`, which belongs to the organization rather than
-            a person.
+          description: The person whose files these are, for `person`, the space ID, for `space`,
+            or the project ID, for `project`. Absent for `team`, which belongs to the organization
+            rather than a person.
         name:
           type: string
-          description: The space's name, for `group`.
+          description: The space's name, for `space`, or the project's, for `project`.
         display_path:
           type: string
           description: 'The address as the Library shows it: `My files/reports/q3.md` for
@@ -19191,11 +19403,12 @@ components:
           allOf:
           - $ref: '#/components/schemas/LibraryPlaceKind'
           description: 'Where the file goes: `team` for the company''s files, `person` for
-            one person''s own, `group` for a space.'
+            one person''s own, `space` for a space, `project` for a project''s files.'
         place_id:
           type: string
           description: Whose files, when `place` is `person`. Defaults to the caller's own;
-            another person's is refused. The space's group ID when `place` is `group`.
+            another person's is refused. The space ID when `place` is `space`, the project
+            ID when it is `project`.
         path:
           type: string
           maxLength: 256
@@ -19274,7 +19487,8 @@ components:
           description: Where the folder goes. `person` is always the caller's own files.
         place_id:
           type: string
-          description: The space's group ID, when `place` is `group`.
+          description: The space ID, when `place` is `space`, or the project ID, when it is
+            `project`.
         path:
           type: string
           maxLength: 256
@@ -19297,7 +19511,8 @@ components:
           description: Whose folder. `person` is always the caller's own files.
         place_id:
           type: string
-          description: The space's group ID, when `place` is `group`.
+          description: The space ID, when `place` is `space`, or the project ID, when it is
+            `project`.
         path:
           type: string
           maxLength: 256
@@ -19316,7 +19531,8 @@ components:
             is always the caller's own files.
         to_place_id:
           type: string
-          description: The space's group ID, when `to_place` is `group`.
+          description: The space ID, when `to_place` is `space`, or the project ID, when it
+            is `project`.
         confirm_audience_expansion:
           type: boolean
           description: 'Required when a move to another place lets more people see the files:

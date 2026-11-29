@@ -27,6 +27,7 @@ func registerBillingCommands(app *cli.App) {
 			cli.String("job-id", "").Help("Filter to usage attributed to one job."),
 			cli.String("api-key-id", "").Help("Filter to usage recorded for one API key."),
 			cli.Bool("charged-only", "").Help("Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage."),
+			cli.String("project-id", "").Help("Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out."),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 		).
@@ -75,6 +76,10 @@ func registerBillingCommands(app *cli.App) {
 			if ctx.IsSet("charged-only") {
 				v := ctx.Bool("charged-only")
 				params.ChargedOnly = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
 			}
 			if ctx.IsSet("limit") {
 				v := api.LimitParam(ctx.Int("limit"))

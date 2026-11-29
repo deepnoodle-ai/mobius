@@ -49,17 +49,17 @@ class ErrorResponse(BaseModel):
 
 class Kind(StrEnum):
     """
-    `group` is returned only for files in a Library space; no request may ask for it.
+    `space` is returned only for files in a Library space; no request may ask for it.
     """
 
     person = 'person'
     team = 'team'
-    group = 'group'
+    space = 'space'
 
 
 class ResourceOwner(BaseModel):
     """
-    The human, team, or group responsible for this resource.
+    The human, team, or Library space responsible for this resource.
     """
 
     model_config = ConfigDict(
@@ -67,11 +67,11 @@ class ResourceOwner(BaseModel):
     )
     kind: Kind = Field(
         ...,
-        description='`group` is returned only for files in a Library space; no request may ask for it.',
+        description='`space` is returned only for files in a Library space; no request may ask for it.',
     )
     id: str | None = Field(
         None,
-        description="Human principal ID when kind is person, the group's ID when kind is group; null for the team.",
+        description="Human principal ID when kind is person, the space's ID when kind is space; null for the team.",
     )
 
 
@@ -102,7 +102,7 @@ class ResourceContainer(BaseModel):
 
 class ResourcePosture(StrEnum):
     """
-    Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+    Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
     """
 
     only_you = 'only_you'
@@ -2642,6 +2642,10 @@ class BillingUsageEvent(BaseModel):
     agent_turn_id: str = Field(
         ...,
         description='Agent turn the usage was attributed to. Empty string when the event has no agent-turn attribution.',
+    )
+    project_id: str | None = Field(
+        None,
+        description='The project the usage was spent in. Absent outside a project.',
     )
     provider: str = Field(
         ...,
@@ -5781,11 +5785,12 @@ class RoutineKind(StrEnum):
 
 class RoutineOwnerKind(StrEnum):
     """
-    Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on.
+    Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
     """
 
     person = 'person'
     team = 'team'
+    project = 'project'
 
 
 class RoutineManagedBy(StrEnum):
@@ -5840,6 +5845,36 @@ class RoutinePrincipal(BaseModel):
     display_name: str | None = None
     added_by: str | None = Field(None, description='Principal who wrote this row.')
     added_at: AwareDatetime
+    accepted_at: AwareDatetime | None = Field(
+        None,
+        description='When a responsible person of a project routine accepted it. Absent until they accept; the routine runs only for someone who has. Absent on every other row.',
+    )
+
+
+class RoutineAcceptanceAccount(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    connection_id: str
+    provider: str
+    name: str | None = Field(
+        None, description="The account's name. Absent when the connection is gone."
+    )
+
+
+class RoutineOutputAudience(BaseModel):
+    """
+    Who sees a project routine's output, which is everyone in the project.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    everyone: bool = Field(
+        ...,
+        description='The Everyone group owns the project, so everyone in the organization sees the output.',
+    )
+    people: int = Field(..., description='How many people reach the project now.')
 
 
 class RoutinePrincipalList(BaseModel):
@@ -6733,9 +6768,13 @@ class Table(BaseModel):
     visibility: ResourceVisibility
     posture: ResourcePosture
     viewer_actions: ViewerActions | None = None
+    project_id: str | None = Field(
+        None,
+        description="Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.",
+    )
     name: str = Field(
         ...,
-        description='Lowercase snake_case table name, unique within the org.',
+        description='Lowercase snake_case table name, unique within its project, or within the org for a table in no project.',
         max_length=64,
         pattern='^[a-z][a-z0-9_]*$',
     )
@@ -6842,6 +6881,10 @@ class CreateTableRequest(BaseModel):
     )
     owner: ResourceOwner | None = None
     visibility: ResourceVisibility | None = None
+    project_id: str | None = Field(
+        None,
+        description='Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature.',
+    )
     schema_: TableSchema = Field(
         ...,
         alias='schema',
@@ -7585,9 +7628,13 @@ class CreateArtifactRequest(BaseModel):
     visibility: ResourceVisibility | None = Field(
         None, description='Optional audience. Omit to keep the upload private.'
     )
-    group_id: str | None = Field(
+    space_id: str | None = Field(
         None,
-        description='Upload into this space. The caller must be a member who can change its files. `owner` and `visibility` must then be omitted.',
+        description='Upload into this space. The caller must reach it and be able to change its files. `owner` and `visibility` must then be omitted.',
+    )
+    project_id: str | None = Field(
+        None,
+        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner`, `visibility`, and `space_id` must then be omitted.",
     )
     convert: Convert | None = Field(
         None,
@@ -7664,12 +7711,13 @@ class ArtifactVersionList(BaseModel):
 
 class LibraryPlaceKind(StrEnum):
     """
-    Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `group` is a space, which only its group's members can see. It is the same vocabulary as resource ownership, because it is the same distinction.
+    Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
     """
 
     team = 'team'
     person = 'person'
-    group = 'group'
+    space = 'space'
+    project = 'project'
 
 
 class LibraryPlace(BaseModel):
@@ -7679,9 +7727,12 @@ class LibraryPlace(BaseModel):
     kind: LibraryPlaceKind
     id: str | None = Field(
         None,
-        description="The person whose files these are, for `person`, or the space's group ID, for `group`. Absent for `team`, which belongs to the organization rather than a person.",
+        description='The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person.',
     )
-    name: str | None = Field(None, description="The space's name, for `group`.")
+    name: str | None = Field(
+        None,
+        description="The space's name, for `space`, or the project's, for `project`.",
+    )
     display_path: str | None = Field(
         None,
         description='The address as the Library shows it: `My files/reports/q3.md` for a person\'s file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.',
@@ -7787,11 +7838,11 @@ class MoveLibraryFileRequest(BaseModel):
     )
     place: LibraryPlaceKind = Field(
         ...,
-        description="Where the file goes: `team` for the company's files, `person` for one person's own, `group` for a space.",
+        description="Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files.",
     )
     place_id: str | None = Field(
         None,
-        description="Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space's group ID when `place` is `group`.",
+        description="Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`.",
     )
     path: str | None = Field(
         None,
@@ -7850,7 +7901,8 @@ class CreateLibraryFolderRequest(BaseModel):
         description="Where the folder goes. `person` is always the caller's own files.",
     )
     place_id: str | None = Field(
-        None, description="The space's group ID, when `place` is `group`."
+        None,
+        description='The space ID, when `place` is `space`, or the project ID, when it is `project`.',
     )
     path: str = Field(
         ...,
@@ -7867,7 +7919,8 @@ class MoveLibraryFolderRequest(BaseModel):
         ..., description="Whose folder. `person` is always the caller's own files."
     )
     place_id: str | None = Field(
-        None, description="The space's group ID, when `place` is `group`."
+        None,
+        description='The space ID, when `place` is `space`, or the project ID, when it is `project`.',
     )
     path: str = Field(
         ..., description='The folder to move, as a relative path.', max_length=256
@@ -7882,7 +7935,8 @@ class MoveLibraryFolderRequest(BaseModel):
         description="Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files.",
     )
     to_place_id: str | None = Field(
-        None, description="The space's group ID, when `to_place` is `group`."
+        None,
+        description='The space ID, when `to_place` is `space`, or the project ID, when it is `project`.',
     )
     confirm_audience_expansion: bool | None = Field(
         None,
@@ -8758,6 +8812,10 @@ class RoutineCreateRequest(BaseModel):
         None,
         description="Principals who opt into the routine's results. The creator is added automatically.",
     )
+    project_id: str | None = Field(
+        None,
+        description="Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404.",
+    )
 
 
 class RoutineUpdateRequest(BaseModel):
@@ -8873,6 +8931,9 @@ class Routine(BaseModel):
         description='The custodian. Absent under team custody, which has no owner.',
     )
     owner_kind: RoutineOwnerKind
+    project_id: str | None = Field(
+        None, description='The project the routine works in. Absent outside a project.'
+    )
     managed_by: RoutineManagedBy
     responsible: list[RoutinePrincipal] | None = Field(
         None,
@@ -8911,7 +8972,10 @@ class Routine(BaseModel):
         description="Reasoning effort every run uses. Absent when runs use the assistant's.",
     )
     status: RoutineStatus
-    pause_reason: str | None = None
+    pause_reason: str | None = Field(
+        None,
+        description="Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project).",
+    )
     attention: Attention | None = Field(
         None,
         description='Caller-specific persistent attention state. Absence does not prove provider connectivity.',
@@ -9840,6 +9904,21 @@ class SessionToolUseBlock(BaseModel):
     )
     resolved_action: SessionResolvedAction | None = None
     display: SessionToolDisplay | None = None
+
+
+class RoutineAcceptance(BaseModel):
+    """
+    What a person took on by accepting a project routine.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    routine: Routine
+    accounts: list[RoutineAcceptanceAccount] = Field(
+        ..., description="The connected accounts the routine's runs use."
+    )
+    audience: RoutineOutputAudience
 
 
 class BlueprintResources(BaseModel):

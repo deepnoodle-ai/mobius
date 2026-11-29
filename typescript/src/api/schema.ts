@@ -1827,6 +1827,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/routines/{routine_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept responsibility for a project routine
+         * @description The caller takes on a project routine they were named responsible for. Its runs then act for them. A routine that waited for someone to accept it resumes, unless its project is closed or its assistant does not reach everyone in the project. The response says what the caller took on: the connected accounts the routine uses, and that its output goes to everyone in the project. Accepting twice changes nothing. Only a person in the group that owns the project, named responsible, may accept.
+         */
+        post: operations["acceptRoutineResponsibility"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/routines/{routine_id}/principals": {
         parameters: {
             query?: never;
@@ -2808,16 +2828,38 @@ export interface paths {
         post?: never;
         /**
          * Delete library file
-         * @description Deletes the file: the address and every version behind it. Only the person who shared it can delete it; a file the company owns has no sharer, so anyone who can build may delete it.
+         * @description Moves the file to the trash. It keeps its address and every version, and anyone who can change files in its section can restore it. Anyone who reaches the section and can build may delete any file in it: the section holds its files, not the person who added them. Trashed files are deleted for good after 30 days.
+         *
+         *     With `permanent=true`, deletes a file that is already in the trash for good: the address and every version behind it. Only an administrator, or the person whose own files it is in, can, and it cannot be undone.
          */
         delete: operations["deleteLibraryFile"];
         options?: never;
         head?: never;
         /**
          * Update library file
-         * @description Renames a file within its own place. The audience does not change. Only the person who shared the file can rename it; a file the company owns has no sharer, so anyone who can build may rename it. A destination path that is already taken is refused, naming the file that holds it.
+         * @description Renames a file within its own place. The audience does not change. Anyone who reaches the place and can build may rename any file in it. A destination path that is already taken is refused, naming the file that holds it.
          */
         patch: operations["updateLibraryFile"];
+        trace?: never;
+    };
+    "/v1/library/files/{file_id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore library file
+         * @description Takes a file out of the trash at the address it left, in the folder it was last in. Anyone who can change files in its section can restore it. Restoring a file that is not in the trash changes nothing.
+         */
+        post: operations["restoreLibraryFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/v1/library/files/{file_id}/versions": {
@@ -2852,6 +2894,8 @@ export interface paths {
         /**
          * Move library file
          * @description Moves a file between places, which is how it is shared or taken back. Moving into the company's files makes the whole lineage readable by every member and detaches the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`, never organization administration. Moving a file the company owns into a person's files takes an administrator, so a file nobody owns cannot be claimed by whoever gets there first. A destination path that is already taken is always refused.
+         *
+         *     A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone owns the project. A move out of a project Everyone owns into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
          */
         post: operations["moveLibraryFile"];
         delete?: never;
@@ -2900,7 +2944,7 @@ export interface paths {
         post: operations["createLibraryFolder"];
         /**
          * Delete library folder
-         * @description Deletes a folder by moving every file in it, subfolders included, to the trash, where each can be restored. Refused, naming the files, when the caller may not delete all of them. `dry_run` reports the count without changing anything.
+         * @description Deletes a folder by moving every file in it, subfolders included, to the trash, where each can be restored. Anyone who reaches the place and can build may delete any folder in it. `dry_run` reports the count without changing anything.
          */
         delete: operations["deleteLibraryFolder"];
         options?: never;
@@ -2919,9 +2963,9 @@ export interface paths {
         put?: never;
         /**
          * Move library folder
-         * @description Renames a folder or moves it under another folder in the same place, or, with `to_place`, moves it to another place. Every file and subfolder in it moves together, or none do. Refused, naming the files, when the caller may not move all of them, and when the new path is already taken.
+         * @description Renames a folder or moves it under another folder in the same place, or, with `to_place`, moves it to another place. Every file and subfolder in it moves together, files in the trash included, or none do. Refused when the new path is already a folder or a file, and when a moved file would land where a file in the trash still is; that refusal names the trashed file.
          *
-         *     A move to another place follows the file move's rules for every file: the caller needs the right to change files in both places, a move that narrows who sees the files (out of the company's files into a space, or into the caller's own files) takes an administrator who is in the space, and a move that lets more people see the files needs `confirm_audience_expansion`.
+         *     A move to another place follows the file move's rules: the caller needs the right to change files in both places, a move that narrows who sees the files (out of the company's files into a space, or into the caller's own files) takes an administrator who is in the space, and a move that lets more people see the files needs `confirm_audience_expansion`. A move into or out of a project follows the file move's project rule and always needs `confirm_audience_expansion`.
          */
         post: operations["moveLibraryFolder"];
         delete?: never;
@@ -2948,14 +2992,14 @@ export interface components {
                 };
             };
         };
-        /** @description The human, team, or group responsible for this resource. */
+        /** @description The human, team, or Library space responsible for this resource. */
         ResourceOwner: {
             /**
-             * @description `group` is returned only for files in a Library space; no request may ask for it.
+             * @description `space` is returned only for files in a Library space; no request may ask for it.
              * @enum {string}
              */
-            kind: "person" | "team" | "group";
-            /** @description Human principal ID when kind is person, the group's ID when kind is group; null for the team. */
+            kind: "person" | "team" | "space";
+            /** @description Human principal ID when kind is person, the space's ID when kind is space; null for the team. */
             id?: string | null;
         };
         /**
@@ -2970,7 +3014,7 @@ export interface components {
             id: string;
         } | null;
         /**
-         * @description Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the space's members see.
+         * @description Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
          * @enum {string}
          */
         ResourcePosture: "only_you" | "shared_with_everyone" | "shared_with_group" | "team" | "someone_else" | "space";
@@ -4745,6 +4789,8 @@ export interface components {
             job_id: string;
             /** @description Agent turn the usage was attributed to. Empty string when the event has no agent-turn attribution. */
             agent_turn_id: string;
+            /** @description The project the usage was spent in. Absent outside a project. */
+            project_id?: string;
             /** @description Model provider that produced the usage. Empty string when not applicable. */
             provider: string;
             /** @description Model that produced the usage. Empty string when not applicable. */
@@ -7361,10 +7407,10 @@ export interface components {
          */
         RoutineKind: "invoke" | "notify";
         /**
-         * @description Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on.
+         * @description Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
          * @enum {string}
          */
-        RoutineOwnerKind: "person" | "team";
+        RoutineOwnerKind: "person" | "team" | "project";
         /**
          * @description Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row plus organization administrators. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
          * @enum {string}
@@ -7394,6 +7440,31 @@ export interface components {
             added_by?: string;
             /** Format: date-time */
             added_at: string;
+            /**
+             * Format: date-time
+             * @description When a responsible person of a project routine accepted it. Absent until they accept; the routine runs only for someone who has. Absent on every other row.
+             */
+            accepted_at?: string;
+        };
+        /** @description What a person took on by accepting a project routine. */
+        RoutineAcceptance: {
+            routine: components["schemas"]["Routine"];
+            /** @description The connected accounts the routine's runs use. */
+            accounts: components["schemas"]["RoutineAcceptanceAccount"][];
+            audience: components["schemas"]["RoutineOutputAudience"];
+        };
+        RoutineAcceptanceAccount: {
+            connection_id: string;
+            provider: string;
+            /** @description The account's name. Absent when the connection is gone. */
+            name?: string;
+        };
+        /** @description Who sees a project routine's output, which is everyone in the project. */
+        RoutineOutputAudience: {
+            /** @description The Everyone group owns the project, so everyone in the organization sees the output. */
+            everyone: boolean;
+            /** @description How many people reach the project now. */
+            people: number;
         };
         RoutinePrincipalList: {
             items: components["schemas"]["RoutinePrincipal"][];
@@ -7475,6 +7546,8 @@ export interface components {
             responsible_principal_ids?: string[];
             /** @description Principals who opt into the routine's results. The creator is added automatically. */
             follower_principal_ids?: string[];
+            /** @description Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404. */
+            project_id?: string;
         };
         RoutineUpdateRequest: {
             /** @description Immutable follow target. May be omitted or echo the current value (null and event are the same value); changing it is rejected. Create a new routine to follow a different target. */
@@ -7552,6 +7625,8 @@ export interface components {
             /** @description The custodian. Absent under team custody, which has no owner. */
             owner_id?: string;
             owner_kind: components["schemas"]["RoutineOwnerKind"];
+            /** @description The project the routine works in. Absent outside a project. */
+            project_id?: string;
             managed_by: components["schemas"]["RoutineManagedBy"];
             /** @description The people this routine waits on. Non-empty under team custody, except on a routine installed from a blueprint that still waits for setup. */
             responsible?: components["schemas"]["RoutinePrincipal"][];
@@ -7576,6 +7651,7 @@ export interface components {
             /** @description Reasoning effort every run uses. Absent when runs use the assistant's. */
             thinking_effort?: components["schemas"]["ThinkingEffort"];
             status: components["schemas"]["RoutineStatus"];
+            /** @description Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project). */
             pause_reason?: string;
             /**
              * @description Caller-specific persistent attention state. Absence does not prove provider connectivity.
@@ -8272,7 +8348,9 @@ export interface components {
             visibility: components["schemas"]["ResourceVisibility"];
             posture: components["schemas"]["ResourcePosture"];
             viewer_actions?: components["schemas"]["ViewerActions"];
-            /** @description Lowercase snake_case table name, unique within the org. */
+            /** @description Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out. */
+            project_id?: string;
+            /** @description Lowercase snake_case table name, unique within its project, or within the org for a table in no project. */
             name: string;
             /** @description Human-readable table description. */
             description?: string;
@@ -8403,6 +8481,8 @@ export interface components {
             instructions?: string;
             owner?: components["schemas"]["ResourceOwner"];
             visibility?: components["schemas"]["ResourceVisibility"];
+            /** @description Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature. */
+            project_id?: string;
             /** @description Column and index definition for the new table. */
             schema: components["schemas"]["TableSchema"];
         };
@@ -9080,8 +9160,10 @@ export interface components {
             owner?: components["schemas"]["ResourceOwner"];
             /** @description Optional audience. Omit to keep the upload private. */
             visibility?: components["schemas"]["ResourceVisibility"];
-            /** @description Upload into this space. The caller must be a member who can change its files. `owner` and `visibility` must then be omitted. */
-            group_id?: string;
+            /** @description Upload into this space. The caller must reach it and be able to change its files. `owner` and `visibility` must then be omitted. */
+            space_id?: string;
+            /** @description Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner`, `visibility`, and `space_id` must then be omitted. */
+            project_id?: string;
             /**
              * @description When "true" and the uploaded file is DOCX, XLSX, or PPTX, extract a Markdown rendition asynchronously for model delivery. Ignored for other file types.
              * @enum {string}
@@ -9141,15 +9223,15 @@ export interface components {
             versions: components["schemas"]["Artifact"][];
         };
         /**
-         * @description Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `group` is a space, which only its group's members can see. It is the same vocabulary as resource ownership, because it is the same distinction.
+         * @description Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
          * @enum {string}
          */
-        LibraryPlaceKind: "team" | "person" | "group";
+        LibraryPlaceKind: "team" | "person" | "space" | "project";
         LibraryPlace: {
             kind: components["schemas"]["LibraryPlaceKind"];
-            /** @description The person whose files these are, for `person`, or the space's group ID, for `group`. Absent for `team`, which belongs to the organization rather than a person. */
+            /** @description The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person. */
             id?: string;
-            /** @description The space's name, for `group`. */
+            /** @description The space's name, for `space`, or the project's, for `project`. */
             name?: string;
             /** @description The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input. */
             display_path?: string;
@@ -9216,9 +9298,9 @@ export interface components {
             path: string;
         };
         MoveLibraryFileRequest: {
-            /** @description Where the file goes: `team` for the company's files, `person` for one person's own, `group` for a space. */
+            /** @description Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files. */
             place: components["schemas"]["LibraryPlaceKind"];
-            /** @description Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space's group ID when `place` is `group`. */
+            /** @description Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`. */
             place_id?: string;
             /** @description An address in the destination. Defaults to the path it already has. */
             path?: string;
@@ -9279,7 +9361,7 @@ export interface components {
         CreateLibraryFolderRequest: {
             /** @description Where the folder goes. `person` is always the caller's own files. */
             place: components["schemas"]["LibraryPlaceKind"];
-            /** @description The space's group ID, when `place` is `group`. */
+            /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
             place_id?: string;
             /** @description Folder path, relative and with no leading or trailing slash. Folders above it need no creating of their own. */
             path: string;
@@ -9294,7 +9376,7 @@ export interface components {
         MoveLibraryFolderRequest: {
             /** @description Whose folder. `person` is always the caller's own files. */
             place: components["schemas"]["LibraryPlaceKind"];
-            /** @description The space's group ID, when `place` is `group`. */
+            /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
             place_id?: string;
             /** @description The folder to move, as a relative path. */
             path: string;
@@ -9302,7 +9384,7 @@ export interface components {
             new_path: string;
             /** @description Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files. */
             to_place?: components["schemas"]["LibraryPlaceKind"];
-            /** @description The space's group ID, when `to_place` is `group`. */
+            /** @description The space ID, when `to_place` is `space`, or the project ID, when it is `project`. */
             to_place_id?: string;
             /** @description Required when a move to another place lets more people see the files: into the company's files, or into a space with someone who could not see them before. */
             confirm_audience_expansion?: boolean;
@@ -9484,20 +9566,26 @@ export interface components {
         ExternalAgentID: string;
         /** @description Channel message ID. */
         ChannelMessageID: string;
-        /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `group` is a space, named by `group_id`, which only its members can read. Omit it to list every section the caller can read. */
-        LibraryPlaceParam: "company" | "personal" | "group";
-        /** @description The space's group ID, when `place` is `group`. */
-        LibraryGroupParam: string;
+        /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read. */
+        LibraryPlaceParam: "company" | "personal" | "space";
+        /** @description The space ID, when `place` is `space`. */
+        LibrarySpaceParam: string;
         /** @description Authoring format the template applies to */
         DocumentTemplateFormatParam: "docx" | "pptx";
         /** @description Library file ID (`file_...`), which is not an artifact ID. */
         LibraryFileIdParam: string;
-        /** @description The space's group ID, when `place` is `group`. */
+        /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
         LibraryFolderPlaceIdParam: string;
         /** @description The group's ID. */
         GroupID: string;
         /** @description The person. */
         GroupPrincipalID: string;
+        /** @description The space's ID. */
+        SpaceID: string;
+        /** @description The attachment's ID. */
+        ProjectWorkflowID: string;
+        /** @description The project memory entry's ID. */
+        ProjectMemoryEntryID: string;
         /** @description The project's ID. */
         ProjectID: string;
         /** @description The invited person. */
@@ -10155,6 +10243,8 @@ export interface operations {
                 api_key_id?: string;
                 /** @description Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage. */
                 charged_only?: boolean;
+                /** @description Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out. */
+                project_id?: string;
                 /** @description Maximum number of items to return */
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Cursor for pagination (opaque string from previous response) */
@@ -12967,6 +13057,8 @@ export interface operations {
                 origin_session_id?: string;
                 /** @description Filter to persistent account-repair work assigned to the authenticated human. */
                 attention?: "account_repair";
+                /** @description List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404. */
+                project_id?: string;
                 /** @description Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named. */
                 status?: components["schemas"]["RoutineStatus"][];
                 limit?: number;
@@ -13308,6 +13400,32 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    acceptRoutineResponsibility: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                routine_id: components["parameters"]["RoutineID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoutineAcceptance"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listRoutinePrincipals: {
@@ -14047,6 +14165,8 @@ export interface operations {
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
                 name?: components["parameters"]["TableNameQueryParam"];
+                /** @description List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature. */
+                project_id?: string;
             };
             header?: never;
             path?: never;
@@ -15229,10 +15349,10 @@ export interface operations {
                 agent_id?: string;
                 /** @description Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version. */
                 created_by?: string;
-                /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `group` is a space, named by `group_id`, which only its members can read. Omit it to list every section the caller can read. */
+                /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read. */
                 place?: components["parameters"]["LibraryPlaceParam"];
-                /** @description The space's group ID, when `place` is `group`. */
-                group_id?: components["parameters"]["LibraryGroupParam"];
+                /** @description The space ID, when `place` is `space`. */
+                space_id?: components["parameters"]["LibrarySpaceParam"];
                 /** @description Cursor for pagination (opaque string from previous response) */
                 cursor?: components["parameters"]["CursorParam"];
                 /** @description Maximum number of items to return */
@@ -15482,7 +15602,7 @@ export interface operations {
             query?: {
                 /** @description Narrow to one place. Omit for every place the caller can read. */
                 place?: components["schemas"]["LibraryPlaceKind"];
-                /** @description The space's group ID, when `place` is `group`. */
+                /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
                 place_id?: string;
                 /** @description Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root. */
                 folder?: string;
@@ -15490,6 +15610,8 @@ export interface operations {
                 recursive?: boolean;
                 /** @description Case-insensitive substring match on the file's path. */
                 q?: string;
+                /** @description List the files in the trash instead of the active ones. Each carries `trashed_at`. */
+                trashed?: boolean;
                 /** @description Cursor for pagination (opaque string from previous response) */
                 cursor?: components["parameters"]["CursorParam"];
                 /** @description Maximum number of items to return */
@@ -15570,7 +15692,10 @@ export interface operations {
     };
     deleteLibraryFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Delete a file in the trash for good. Administrators, or the person whose own files it is in. */
+                permanent?: boolean;
+            };
             header?: never;
             path: {
                 /** @description Library file ID (`file_...`), which is not an artifact ID. */
@@ -15580,7 +15705,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Deleted */
+            /** @description Moved to the trash, or deleted for good */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -15589,6 +15714,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     updateLibraryFile: {
@@ -15620,6 +15746,31 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    restoreLibraryFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Library file ID (`file_...`), which is not an artifact ID. */
+                file_id: components["parameters"]["LibraryFileIdParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFile"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     listLibraryFileVersions: {
@@ -15714,7 +15865,7 @@ export interface operations {
             query: {
                 /** @description Whose folders. `person` is always the caller's own. */
                 place: components["schemas"]["LibraryPlaceKind"];
-                /** @description The space's group ID, when `place` is `group`. */
+                /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
                 place_id?: components["parameters"]["LibraryFolderPlaceIdParam"];
                 /** @description Folder whose children are listed. Omit for the top level. */
                 parent?: string;
@@ -15780,7 +15931,7 @@ export interface operations {
             query: {
                 /** @description Whose folder. `person` is always the caller's own. */
                 place: components["schemas"]["LibraryPlaceKind"];
-                /** @description The space's group ID, when `place` is `group`. */
+                /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
                 place_id?: components["parameters"]["LibraryFolderPlaceIdParam"];
                 /** @description The folder to delete, as a relative path. */
                 path: string;

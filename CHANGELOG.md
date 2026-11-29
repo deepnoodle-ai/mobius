@@ -19,14 +19,19 @@ the caller may do in `viewer_actions` (`view`, `work_with`, `manage`,
 - `viewer_actions` on resources, and the posture `shared_with_everyone`.
 - Library folder operations: `listLibraryFolders`, `createLibraryFolder`,
   `deleteLibraryFolder`, and `moveLibraryFolder`. CLI: `library list-folders`,
-  `create-folder`, `delete-folder`, and `move-library-folder`.
-- `project_id` on sessions (create, update, list filter) and on the
-  invocation list filter.
+  `create-folder`, `delete-folder`, and `move-folder`.
+- Library trash: `restoreLibraryFile` (`library restore`), `permanent` on
+  `deleteLibraryFile`, `trashed` on `listLibraryFiles`, and `project` places.
+- `project_id` on sessions (create, update, list filter), routines, tables,
+  and the invocation and billing usage event list filters.
+- `acceptRoutineResponsibility` (`routines accept`) and `RoutineAcceptance`.
 
 ### Changed
 
 - `IntegrationCategory` has new values (`Email and calendar`, `Files`,
   `Developer tools`, and others). The old values are gone.
+- Library spaces are addressed by space ID: `group` places become `space`,
+  and the `group_id` list filter becomes `space_id`.
 
 ### Removed
 

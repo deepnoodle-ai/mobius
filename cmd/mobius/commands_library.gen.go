@@ -64,7 +64,7 @@ func registerLibraryCommands(app *cli.App) {
 		Flags(
 			cli.String("path", "").Help("[required] Folder path, relative and with no leading or trailing slash. Folders above it need no creating of their own."),
 			cli.String("place", "").Help("[required] Where the folder goes. `person` is always the caller's own files."),
-			cli.String("place-id", "").Help("The space's group ID, when `place` is `group`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -108,6 +108,9 @@ func registerLibraryCommands(app *cli.App) {
 	libraryGrp.Command("delete-file").
 		Description("Delete library file").
 		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
+		Flags(
+			cli.Bool("permanent", "").Help("Delete a file in the trash for good. Administrators, or the person whose own files it is in."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -116,7 +119,12 @@ func registerLibraryCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.LibraryFileIdParam(ctx.Arg(0))
-			resp, err := client.DeleteLibraryFileWithResponse(ctx.Context(), p0)
+			params := &api.DeleteLibraryFileParams{}
+			if ctx.IsSet("permanent") {
+				v := ctx.Bool("permanent")
+				params.Permanent = &v
+			}
+			resp, err := client.DeleteLibraryFileWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -127,7 +135,7 @@ func registerLibraryCommands(app *cli.App) {
 		Description("Move a folder and every file under it to the trash (preview with --dry-run)").
 		Flags(
 			cli.String("place", "").Help("[required] Whose folder. `person` is always the caller's own.").Required(),
-			cli.String("place-id", "").Help("The space's group ID, when `place` is `group`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
 			cli.String("path", "").Help("[required] The folder to delete, as a relative path.").Required(),
 			cli.Bool("dry-run", "").Help("Make every check and report what would happen, changing nothing."),
 		).
@@ -227,11 +235,12 @@ func registerLibraryCommands(app *cli.App) {
 		Description("List library files").
 		Flags(
 			cli.String("place", "").Help("Narrow to one place. Omit for every place the caller can read."),
-			cli.String("place-id", "").Help("The space's group ID, when `place` is `group`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
 			cli.String("folder", "").Help("Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root."),
 			cli.Bool("recursive", "").Help("Include files in subfolders of `folder`. With `false`, only files whose folder is exactly `folder` are returned."),
 			cli.Bool("no-recursive", "").Help("Turn off --recursive, which the server applies by default."),
 			cli.String("q", "").Help("Case-insensitive substring match on the file's path."),
+			cli.Bool("trashed", "").Help("List the files in the trash instead of the active ones. Each carries `trashed_at`."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 		).
@@ -266,6 +275,10 @@ func registerLibraryCommands(app *cli.App) {
 				v := ctx.String("q")
 				params.Q = &v
 			}
+			if ctx.IsSet("trashed") {
+				v := ctx.Bool("trashed")
+				params.Trashed = &v
+			}
 			if ctx.IsSet("cursor") {
 				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
@@ -285,7 +298,7 @@ func registerLibraryCommands(app *cli.App) {
 		Description("List library folders").
 		Flags(
 			cli.String("place", "").Help("[required] Whose folders. `person` is always the caller's own.").Required(),
-			cli.String("place-id", "").Help("The space's group ID, when `place` is `group`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
 			cli.String("parent", "").Help("Folder whose children are listed. Omit for the top level."),
 		).
 		Use(requireAuth()).
@@ -318,8 +331,8 @@ func registerLibraryCommands(app *cli.App) {
 		Flags(
 			cli.Bool("confirm-audience-expansion", "").Help("Required when the move lets more people see the file: into the company's files, or into a space with someone who could not see it before."),
 			cli.String("path", "").Help("An address in the destination. Defaults to the path it already has."),
-			cli.String("place", "").Help("[required] Where the file goes: `team` for the company's files, `person` for one person's own, `group` for a space."),
-			cli.String("place-id", "").Help("Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space's group ID when `place` is `group`."),
+			cli.String("place", "").Help("[required] Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files."),
+			cli.String("place-id", "").Help("Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -363,16 +376,16 @@ func registerLibraryCommands(app *cli.App) {
 			return printResponse(ctx, "moveLibraryFile", resp.StatusCode(), resp.Body)
 		})
 
-	libraryGrp.Command("move-library-folder").
+	libraryGrp.Command("move-folder").
 		Description("Move library folder").
 		Flags(
 			cli.Bool("confirm-audience-expansion", "").Help("Required when a move to another place lets more people see the files: into the company's files, or into a space with someone who could not see them before."),
 			cli.String("new-path", "").Help("[required] Where it goes. In the same place, change the last segment to rename it, or the part before it to move it under another folder. With `to_place`, it is the folder in the destination that receives the contents; empty puts them at the top of that place."),
 			cli.String("path", "").Help("[required] The folder to move, as a relative path."),
 			cli.String("place", "").Help("[required] Whose folder. `person` is always the caller's own files."),
-			cli.String("place-id", "").Help("The space's group ID, when `place` is `group`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
 			cli.String("to-place", "").Help("Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files."),
-			cli.String("to-place-id", "").Help("The space's group ID, when `to_place` is `group`."),
+			cli.String("to-place-id", "").Help("The space ID, when `to_place` is `space`, or the project ID, when it is `project`."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -466,6 +479,24 @@ func registerLibraryCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "updateLibraryFile", resp.StatusCode(), resp.Body)
+		})
+
+	libraryGrp.Command("restore").
+		Description("Restore a file from the trash").
+		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.LibraryFileIdParam(ctx.Arg(0))
+			resp, err := client.RestoreLibraryFileWithResponse(ctx.Context(), p0)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "restoreLibraryFile", resp.StatusCode(), resp.Body)
 		})
 
 }

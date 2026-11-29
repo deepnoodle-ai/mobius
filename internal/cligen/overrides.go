@@ -118,15 +118,17 @@ var overrides = map[string]Override{
 	"deleteLibraryFolder": {Description: "Move a folder and every file under it to the trash (preview with --dry-run)"},
 	// An empty `new_path` with `to_place` moves the contents to the top of
 	// the destination place.
-	"moveLibraryFolder": {EmptyStringFields: []string{"new_path"}},
+	"moveLibraryFolder":  {Command: "move-folder", EmptyStringFields: []string{"new_path"}},
+	"restoreLibraryFile": {Command: "restore", Description: "Restore a file from the trash"},
 
 	// --- routines ---------------------------------------------------------
-	"runRoutineNow":          {Command: "run-now"},
-	"pauseRoutine":           {Command: "pause"},
-	"resumeRoutine":          {Command: "resume"},
-	"approveRoutineProposal": {Command: "approve-proposal"},
-	"dismissRoutineProposal": {Command: "dismiss-proposal"},
-	"markRoutineRead":        {Command: "mark-read"},
+	"runRoutineNow":               {Command: "run-now"},
+	"pauseRoutine":                {Command: "pause"},
+	"resumeRoutine":               {Command: "resume"},
+	"approveRoutineProposal":      {Command: "approve-proposal"},
+	"dismissRoutineProposal":      {Command: "dismiss-proposal"},
+	"markRoutineRead":             {Command: "mark-read"},
+	"acceptRoutineResponsibility": {Command: "accept"},
 
 	// --- sessions ---------------------------------------------------------
 	// `cancelTurn` and `cancelSession` both auto-derive to `cancel` (the
