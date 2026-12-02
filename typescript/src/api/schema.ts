@@ -3007,7 +3007,7 @@ export interface paths {
         };
         /**
          * List projects
-         * @description Returns the projects the caller reaches, the ones they pinned first, then open ones, then by name. Closed projects are left out unless `include_closed=true`. An admin may pass `all=true` for every project in the organization; a project the admin does not reach shows only its name, reference, and owner.
+         * @description Returns the projects the caller reaches, the ones they pinned first, then open ones, then by name. Closed projects are left out unless `include_closed=true`. An admin may pass `all=true` for every project in the organization. A project the admin does not reach shows the limited view described on `getProject`.
          */
         get: operations["listProjects"];
         put?: never;
@@ -3027,7 +3027,7 @@ export interface paths {
         };
         /**
          * Get a project
-         * @description Returns a project the caller reaches. An admin who does not reach it, a private project included, sees its name, reference, access list, people, and file count, with `viewer_actions.stop`, never what it is for or what it holds. Anyone else gets 404, the same as for a project that does not exist.
+         * @description Returns a project the caller reaches. An admin who does not reach it, a private project included, sees its name, reference, type, color, whether it is private, access list, people, file count, and when it was created and closed, with `viewer_actions.stop`. That view never includes its description, instructions, who created it, or what it holds. Anyone else gets 404, the same as for a project that does not exist.
          */
         get: operations["getProject"];
         put?: never;
