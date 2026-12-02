@@ -2998,6 +2998,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List projects
+         * @description Returns the projects the caller reaches, the ones they pinned first, then open ones, then by name. Closed projects are left out unless `include_closed=true`. An admin may pass `all=true` for every project in the organization; a project the admin does not reach shows only its name, reference, and owner.
+         */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a project
+         * @description Returns a project the caller reaches. An admin who does not reach it, a private project included, sees its name, reference, access list, people, and file count, with `viewer_actions.stop`, never what it is for or what it holds. Anyone else gets 404, the same as for a project that does not exist.
+         */
+        get: operations["getProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search a project's files
+         * @description Finds the words of `q` in the current version of the files in one project's files, best match first. With `mode=meaning`, finds the passages closest to `q` in meaning instead, closest first, with no next page. A new or changed file can be found by meaning about a minute after it is added. Search by meaning has a per-organization limit and answers 429 past it. Only someone who reaches the project may search it; anyone else gets 404. Company files and other places are not searched: the project is the scope, read at search time, so a file moved out of the project is not found in it. To find a project's chats by their words, list sessions with `project_id` and `q`.
+         */
+        get: operations["searchProject"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3059,6 +3119,63 @@ export interface components {
             manage: boolean;
             /** @description Whether the caller may pause, archive, or delete this resource. */
             stop: boolean;
+        };
+        /**
+         * @description What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+         * @enum {string}
+         */
+        AccessRole: "work" | "manage";
+        /**
+         * @description Who an access list entry names.
+         * @enum {string}
+         */
+        AccessSubjectKind: "group" | "person" | "everyone";
+        /** @description One entry on a space's or a project's access list. */
+        AccessEntry: {
+            /** @description The entry's ID. Empty for a private space's person before the list is first changed. */
+            id: string;
+            kind: components["schemas"]["AccessSubjectKind"];
+            role: components["schemas"]["AccessRole"];
+            /** @description The group's ID, when kind is group. */
+            group_id?: string;
+            /** @description The person's principal ID, when kind is person. */
+            principal_id?: string;
+            /** @description The group's or person's name. Empty for everyone. */
+            name: string;
+            /** @description The person's email, when kind is person. */
+            email?: string;
+            /** @description How many people the group has, when kind is group. */
+            member_count?: number;
+            /** @description Who added the entry. */
+            added_by?: string;
+            /**
+             * Format: date-time
+             * @description When the entry was added.
+             */
+            added_at?: string;
+        };
+        /** @description A group on the access list through which a person reaches it. */
+        AccessGroupReach: {
+            /** @description The group's ID. */
+            group_id: string;
+            /** @description The group's name. */
+            name?: string;
+            role: components["schemas"]["AccessRole"];
+        };
+        /** @description One person a space or project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them. */
+        AccessPerson: {
+            /** @description The person's principal ID. */
+            principal_id: string;
+            /** @description The person's name. */
+            display_name: string;
+            /** @description The person's email. */
+            email?: string;
+            /** @description The person's role, from every entry that reaches them. */
+            role: components["schemas"]["AccessRole"];
+            /** @description The role of the entry naming the person directly. Absent when none does. */
+            direct_role?: components["schemas"]["AccessRole"];
+            /** @description The groups on the access list the person is in. */
+            via_groups: components["schemas"]["AccessGroupReach"][];
         };
         /**
          * @description Whether a catalog capability — an action, an event source, or an integration provider — is usable right now. `ready` means it can be used as-is; `needs_setup` means it is known and supported but blocked by configuration, credentials, permissions, provider runtime availability, or implementation status. This is catalog *readiness*, and is deliberately separate from a resource's lifecycle state (such as integration `status` or artifact lifecycle).
@@ -9133,16 +9250,6 @@ export interface components {
              */
             decision?: "allow" | "deny";
         };
-        ConnectExternalAgentRequest: {
-            /** @description The `mbp_` pairing code from the web app. */
-            pairing_code: string;
-            /** @description The client's own kind, such as `claude_code`. When it is sent, it replaces the value set when the code was made. It is not verified, and no rule reads it. */
-            client_kind?: string;
-            /** @description What the client reports about itself, such as its version. At most 8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection, `project` is the project's display name. */
-            metadata?: {
-                [key: string]: string;
-            };
-        };
         ExternalAgentConnection: {
             /** @description The `mba_` credential. Shown once. Keep it where only the owner can read it. */
             credential: string;
@@ -9169,6 +9276,16 @@ export interface components {
             kind?: "agent" | "project";
             /** @description The project's display name (metadata `project`), for a project connection. */
             project?: string;
+        };
+        ConnectExternalAgentRequest: {
+            /** @description The `mbp_` pairing code from the web app. */
+            pairing_code: string;
+            /** @description The client's own kind, such as `claude_code`. When it is sent, it replaces the value set when the code was made. It is not verified, and no rule reads it. */
+            client_kind?: string;
+            /** @description What the client reports about itself, such as its version. At most 8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection, `project` is the project's display name. */
+            metadata?: {
+                [key: string]: string;
+            };
         };
         ExchangeExternalAgentTokenRequest: {
             /** @description The `mba_` credential from `connectExternalAgent`. */
@@ -9483,6 +9600,137 @@ export interface components {
             file_count: number;
             /** @description True when nothing was changed. */
             dry_run?: boolean;
+        };
+        /** @description A project's type, as every read of the project carries it. */
+        ProjectTypeRef: {
+            /** @description The type's ID. */
+            id: string;
+            /** @description The name as used mid-sentence, such as "matter". */
+            name: string;
+            /** @description The plural as used mid-sentence, such as "matters". */
+            plural_name: string;
+            /** @description The name of the project's reference, such as "Matter number". Absent when the type does not name it. */
+            reference_label?: string;
+        };
+        /** @description A project as the caller may see it. An admin who does not reach it (from the admin list) gets its name, reference, access list, people, and file count only. `viewer_actions.manage` stays true on a closed project, where only list changes and reopening work. `viewer_actions.stop` is closing it. */
+        Project: {
+            /** @description The project's ID. */
+            id: string;
+            /** @description The project's name. */
+            name: string;
+            color: components["schemas"]["ProjectColor"];
+            /** @description An outside ID for the project, such as a matter number. Absent when not set. */
+            reference?: string;
+            /** @description The project's type, such as "matter", retired or not. Absent on a plain project. */
+            type?: components["schemas"]["ProjectTypeRef"];
+            /** @description What the project is for. Only people who reach the project see it. */
+            description?: string;
+            /** @description How assistants work in the project's chats. They join each chat's instructions and never change which tools or accounts an assistant can use. Only people who reach the project see them. */
+            instructions?: string;
+            /** @description Whether the access list is one person, so nobody else sees the project in their normal views. */
+            private: boolean;
+            /** @description The access list, in the order entries were added. */
+            access: components["schemas"]["AccessEntry"][];
+            /** @description Names the access list as read. Send it back as `expected_access_version` with `replaceProjectAccess`, so a change made from a list someone else has changed since is refused. */
+            access_version: string;
+            /** @description Everyone the project reaches by name, their role, and why. */
+            people: components["schemas"]["AccessPerson"][];
+            /** @description How many files the project holds outside the trash. */
+            file_count?: number;
+            /** @description Only on the response of a `createProject` that started from another project: each item the copy left out because the caller may not use it, with the reason. */
+            left_out?: components["schemas"]["ProjectLeftOutItem"][];
+            /** @description Whether the project's chats also read each person's own saved memory, read-only. Off by default: a project chat reads the project's memory and the assistant's shared memory only. Only people who reach the project see it. */
+            personal_memory?: boolean;
+            /**
+             * Format: date-time
+             * @description When the project was closed. Absent while it is open.
+             */
+            closed_at?: string;
+            /** @description Who made the project. Only people who reach the project see it. */
+            created_by?: string;
+            /**
+             * Format: date-time
+             * @description When it was made.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When it last changed.
+             */
+            updated_at?: string;
+            viewer_actions: components["schemas"]["ViewerActions"];
+            /** @description Whether the caller, an admin who does not reach a project that is not private, may add themselves to it in one step (`joinProject`). Joining is recorded in the audit log. */
+            can_join: boolean;
+            /** @description Whether the caller may see the project's usage (`getProjectUsage`): a manager of the project, or an admin who reaches it. */
+            can_see_usage: boolean;
+            /** @description Whether the caller may answer for new work in the project: the project is open and the caller can work in it, through any entry. Being an admin outside it does not grant it. It gates creating a project routine, accepting responsibility for a project routine or workflow, and attaching a workflow; attaching also needs `viewer_actions.manage`. Starting a workflow run does not need it: anyone who reaches an open project may run one. */
+            can_add_work: boolean;
+            /** @description Whether the caller pinned the project. Pins are private to each person, and only someone who reaches the project has one. */
+            pinned: boolean;
+            /**
+             * Format: date-time
+             * @description When the caller last opened the project. Absent when they never did.
+             */
+            last_opened_at?: string;
+        };
+        /**
+         * @description The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+         * @enum {string}
+         */
+        ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
+        ProjectListResponse: {
+            items: components["schemas"]["Project"][];
+            viewer: components["schemas"]["ProjectViewer"];
+        };
+        /** @description What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work. */
+        ProjectViewer: {
+            /** @description Whether the caller may make a project. */
+            can_create: boolean;
+            /** @description Whether the caller may add Everyone to an access list or take it off (an admin). */
+            can_add_everyone: boolean;
+        };
+        ProjectLeftOutItem: {
+            /**
+             * @description What kind of item it is.
+             * @enum {string}
+             */
+            type: "table" | "routine" | "workflow" | "attachment";
+            /** @description The item's name. Empty for an item the caller may not see. */
+            name: string;
+            /** @description Why the copy left it out. */
+            reason: string;
+        };
+        /** @description One place a project's file holds the words searched for. `kind` says what matched; only files are searched today. */
+        ProjectSearchMatch: {
+            /**
+             * @description What matched.
+             * @enum {string}
+             */
+            kind: "file";
+            /** @description The project file. */
+            file_id: string;
+            /** @description The file's current version, which holds the match. */
+            artifact_id: string;
+            /** @description The file's path in the project's files. */
+            path: string;
+            /** @description The file's name. */
+            name?: string;
+            /** @description The 1-based page of a PDF. Absent for formats without pages. */
+            page?: number;
+            /** @description Where in the file the match is, as a person would say it. */
+            label?: string;
+            /** @description The text around the match. */
+            excerpt: string;
+            /**
+             * @description `phrase` when the words were found together as written, `words` when only all of them were, `meaning` when the passage is near the query in meaning (`mode=meaning`).
+             * @enum {string}
+             */
+            match: "phrase" | "words" | "meaning";
+        };
+        ProjectSearchResponse: {
+            items: components["schemas"]["ProjectSearchMatch"][];
+            /** @description Pass as `cursor` for the next page. Absent on the last page. */
+            next_cursor?: string;
         };
     };
     responses: {
@@ -16106,6 +16354,100 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: {
+                /** @description Every project in the organization. Admins only. */
+                all?: boolean;
+                /** @description Also return closed projects. */
+                include_closed?: boolean;
+                /** @description Only the projects of this type. */
+                type_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The projects. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Project"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    searchProject: {
+        parameters: {
+            query: {
+                /** @description `words` (the default) or `meaning`. */
+                mode?: "words" | "meaning";
+                /** @description The words to find. Quote words to find them together. */
+                q: string;
+                /** @description The most matches to return, up to 50. Defaults to 10. */
+                limit?: number;
+                /** @description The `next_cursor` of the previous page, with the same `q`. */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectSearchResponse"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
 }
