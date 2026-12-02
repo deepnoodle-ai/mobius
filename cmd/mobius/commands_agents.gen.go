@@ -125,6 +125,7 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("model", "").Help("Model identifier for agents. Any id from `GET /v1/catalog/models`, including slash-bearing OpenRouter catalog ids, or an optionally `provider/`-prefixed id (e.g. `xai/grok-4`); bare known ids (e.g. `claude-sonnet-4-6`) are auto-detected. Empty falls back to the platform default."),
 			cli.String("model-route", "").Help("Default model route used by built-in messaging and by any turn that does not override the route. Accepts JSON, @file, or @-."),
 			cli.String("name", "").Help("[required] Unique name for this agent. Free-form human-readable label, 1-63 characters."),
+			cli.String("project-id", "").Help("The project a `project` assistant belongs to. Set it only with `visibility: project`. The caller must manage the open project. It cannot change after create."),
 			cli.String("system-prompt", "").Help("Custom system prompt for agents. Empty uses the generated default."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("thinking-effort", "").Help("Reasoning-effort level for a turn, lowest (`low`) to highest (`max`). Higher effort spends more tokens on reasoning, improving quality on hard tasks at the cost of latency and credits. Levels above what the resolved model supports are clamped down. Set on an agent it is the default; set on a session it overrides the agent default. `inherit` (or omitting the field) defers to the layer below — the agent default for a session, or the provider's own default when nothing sets a level."),
@@ -196,6 +197,10 @@ func registerAgentsCommands(app *cli.App) {
 			}
 			if ctx.IsSet("name") {
 				body.Name = ctx.String("name")
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("system-prompt") {
 				v := ctx.String("system-prompt")
@@ -450,6 +455,8 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("name", "").Help("Filter to the org-unique agent with this exact name."),
 			cli.String("principal-id", "").Help("Filter to the agent backed by this principal."),
 			cli.String("status", "").Help("Filter by administrative status (active/inactive), independent of presence."),
+			cli.String("project-id", "").Help("List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list."),
+			cli.String("grant-connection-id", "").Help("For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 		).
@@ -472,6 +479,14 @@ func registerAgentsCommands(app *cli.App) {
 			if ctx.IsSet("status") {
 				v := api.AgentStatus(ctx.String("status"))
 				params.Status = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
+			}
+			if ctx.IsSet("grant-connection-id") {
+				v := ctx.String("grant-connection-id")
+				params.GrantConnectionId = &v
 			}
 			if ctx.IsSet("cursor") {
 				v := api.CursorParam(ctx.String("cursor"))

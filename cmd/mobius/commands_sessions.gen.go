@@ -404,7 +404,8 @@ func registerSessionsCommands(app *cli.App) {
 			cli.String("provider", "").Help("Filter messaging sessions by provider metadata, e.g. `slack` or `telegram`."),
 			cli.String("integration-id", "").Help("Filter to sessions created by this integration, e.g. agent sessions started from a connected provider."),
 			cli.String("since", "").Help("Only include sessions with activity after this timestamp. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
-			cli.String("project-id", "").Help("List the chats in this project, after a check that the caller is a member or invited. Without it the list holds only chats in no project. No value mixes projects. Requires the projects feature."),
+			cli.String("project-id", "").Help("List the chats in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only chats in no project. Requires the projects feature. Cannot be combined with `projects`."),
+			cli.String("projects", "").Help("`all` lists, and with `q` searches, every chat the caller can reach: chats in no project and chats in every project the caller is a member of or invited to, closed projects included. Chats in projects the caller cannot reach are never listed, org admins included. Each chat in a project carries `project_id` and `project_name`. Without it the list holds only chats in no project. Cannot be combined with `project_id`."),
 			cli.Int("per-agent-limit", "").Help("Return at most this many sessions per agent, each agent's newest activity first, so one busy agent cannot crowd the others out of the page. `limit` still caps the total. Cannot be combined with `cursor`, `agent_id`, or `agent_name`."),
 			cli.String("q", "").Help("Keep only conversations that contain every word of this text somewhere in the title or in the person's or the assistant's message text. Tool calls and tool results are not searched. Case and accents are ignored, and a word of 3 or more characters also matches longer words that start with it. Uses the table search syntax: `OR` between two words accepts either, and a leading `-` excludes a word. Quoted words must all appear, in any order. A search with no word to find is a 400. The trimmed text must be 2 to 200 characters. Cannot be combined with `per_agent_limit`. With `q`, `limit` is capped at 20, and a search that runs too long is a 503 with code `search_timeout`."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
@@ -456,6 +457,10 @@ func registerSessionsCommands(app *cli.App) {
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				params.ProjectId = &v
+			}
+			if ctx.IsSet("projects") {
+				v := api.ListSessionsParamsProjects(ctx.String("projects"))
+				params.Projects = &v
 			}
 			if ctx.IsSet("per-agent-limit") {
 				v := ctx.Int("per-agent-limit")
