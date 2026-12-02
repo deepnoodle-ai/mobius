@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-01
+
 Breaking: syncs the access reshape in mobius-cloud. Resources now say what
 the caller may do in `viewer_actions` (`view`, `work_with`, `manage`,
 `stop`).
