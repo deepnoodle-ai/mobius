@@ -403,7 +403,7 @@ class AgentVisibility(StrEnum):
     """
     Who, inside the org that owns this agent, may reach it at all.
 
-    `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+    `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 
     Agent create requests default to `private` when this field is omitted.
 
@@ -415,6 +415,7 @@ class AgentVisibility(StrEnum):
     organization = 'organization'
     restricted = 'restricted'
     private = 'private'
+    project = 'project'
 
 
 class AgentEmailReplies(StrEnum):
@@ -509,6 +510,14 @@ class Agent(BaseModel):
     visibility: AgentVisibility = Field(
         ...,
         description='Who may reach this agent. Read from the stored agent row at every gate: it is never supplied by a definition document, an invoke `definition_config`, or a client-side list filter.',
+    )
+    project_id: str | None = Field(
+        None,
+        description='The project a `project` assistant belongs to. Absent for every other assistant.',
+    )
+    project_name: str | None = Field(
+        None,
+        description='The name of the project in `project_id`, when the list that returned this agent resolved it.',
     )
     member_count: int | None = Field(
         None,
@@ -711,6 +720,10 @@ class Session(BaseModel):
     project_id: str | None = Field(
         None,
         description="Project the chat is in. Absent for a chat in no project. A chat in a project uses the project's instructions and stays in it.",
+    )
+    project_name: str | None = Field(
+        None,
+        description='Name of the project in `project_id`, set on the chats a session list returns. Absent for a chat in no project.',
     )
     title: str = Field(..., description='Human-readable session title.')
     status: SessionStatus = Field(..., description='Lifecycle status of the session.')
@@ -3373,6 +3386,21 @@ class ComputerTakeoverRequest(BaseModel):
     reason: str = Field(..., max_length=200)
 
 
+class BrowserSignInRequest(BaseModel):
+    """
+    A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    computer_id: str
+    computer_name: str
+    site: str = Field(
+        ..., description='The site the assistant asked for, such as `wsj.com`.'
+    )
+
+
 class Effect(StrEnum):
     """
     What the tool does, from its declared marks. A tool whose marks come from a remote server counts as destructive unless it is marked read-only.
@@ -3952,7 +3980,11 @@ class CreateAgentRequest(BaseModel):
     )
     visibility: AgentVisibility | None = Field(
         None,
-        description="Who this agent is for: its kind, which cannot change after create. Custody follows from it: a `private` agent is in its one member's custody, a `restricted` or `organization` agent in the team's. Omit for `private` on the employee API.",
+        description="Who this agent is for: its kind, which cannot change after create. Custody follows from it: a `private` agent is in its one member's custody, a `restricted` or `organization` agent in the team's. Omit for `private` on the employee API. `project` requires `project_id`.",
+    )
+    project_id: str | None = Field(
+        None,
+        description='The project a `project` assistant belongs to. Set it only with `visibility: project`. The caller must manage the open project. It cannot change after create.',
     )
     members: list[str] | None = Field(
         None,
@@ -4599,6 +4631,14 @@ class Skill(BaseModel):
     container: ResourceContainer | None
     posture: ResourcePosture
     viewer_actions: ViewerActions | None = None
+    project_id: str | None = Field(
+        None,
+        description='The project this skill belongs to. Every assistant that works in the project follows it, with no assignment. Absent for an organization skill.',
+    )
+    replaces_org_skill: str | None = Field(
+        None,
+        description="The ID of the organization skill with the same name, which this project skill replaces in the project's work. Absent when no organization skill has the name.",
+    )
     allowed_actions: list[str] | None = Field(
         None,
         description="Canonical action names, wildcard selectors, or group references naming the actions this skill needs. Uses the same selector vocabulary as agent action selections.\n\nThe constraint takes effect when an agent invokes the skill and lasts for the rest of that turn. Assigning a skill narrows nothing on its own, and an empty list declares nothing and narrows nothing. Lists from skills invoked in the same turn compose as a union, then intersect with the agent's selected actions. No catalog action is exempt, and a skill can never widen an agent's selection.",
@@ -5772,6 +5812,10 @@ class Artifact(BaseModel):
         description='The newest successful publish destinations, in chronological order.',
         max_length=20,
     )
+    front_matter: dict[str, Any] | None = Field(
+        None,
+        description='Properties read from the YAML front matter at the top of a text file, such as Markdown, as written. Rebuilt from the content on every write, so a rename never changes it. Absent when the file is not text or has no front matter.',
+    )
 
 
 class RoutineKind(StrEnum):
@@ -5785,7 +5829,7 @@ class RoutineKind(StrEnum):
 
 class RoutineOwnerKind(StrEnum):
     """
-    Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
+    Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person who can work in the project and accepted it. It is set by creating the routine with `project_id`, never asked for.
     """
 
     person = 'person'
@@ -6121,6 +6165,10 @@ class SkillRequest(BaseModel):
         description='Markdown instructions loaded when the skill is active.',
         min_length=1,
     )
+    project_id: str | None = Field(
+        None,
+        description='Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.',
+    )
     allowed_actions: list[str] = Field(
         [],
         description='Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing.',
@@ -6141,6 +6189,15 @@ class SkillRequest(BaseModel):
         None, description='Optional declared audience. Omit for Only you.'
     )
     tags: TagMap | None = Field(None, description='Labels to apply to the skill.')
+
+
+class CopySkillRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str = Field(
+        ..., description='The project to copy the skill into.', min_length=1
+    )
 
 
 class ImportSkillRequest(BaseModel):
@@ -6917,6 +6974,10 @@ class UpdateTableRequest(BaseModel):
         alias='schema',
         description='Replacement column and index definition. The identity column and required column settings are immutable after creation; newly added columns must be optional.',
     )
+    project_id: str | None = Field(
+        None,
+        description="Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
+    )
 
 
 class TableRow(BaseModel):
@@ -7434,7 +7495,7 @@ class ChannelReadState(BaseModel):
 
 class ChannelStreamFrameType(StrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
@@ -7448,6 +7509,18 @@ class ChannelStreamFrameType(StrEnum):
     agent_interrupt = 'agent.interrupt'
     agent_answer = 'agent.answer'
     external_agent_channels = 'external_agent.channels'
+    channel_alert = 'channel.alert'
+
+
+class ChannelAlertReason(StrEnum):
+    """
+    Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
+    """
+
+    mention = 'mention'
+    answer = 'answer'
+    thread = 'thread'
+    all = 'all'
 
 
 class ChannelChangeKind(StrEnum):
@@ -8814,7 +8887,7 @@ class RoutineCreateRequest(BaseModel):
     )
     project_id: str | None = Field(
         None,
-        description="Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404.",
+        description="Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404.",
     )
 
 
@@ -8882,6 +8955,10 @@ class RoutineUpdateRequest(BaseModel):
     managed_by: RoutineManagedBy | None = Field(
         None,
         description='Only a person may change this. An agent manager receives 403.',
+    )
+    project_id: str | None = Field(
+        None,
+        description="Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
     )
 
 
@@ -8974,7 +9051,7 @@ class Routine(BaseModel):
     status: RoutineStatus
     pause_reason: str | None = Field(
         None,
-        description="Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project).",
+        description='Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off or is not a team assistant).',
     )
     attention: Attention | None = Field(
         None,
@@ -9245,8 +9322,17 @@ class Channel(BaseModel):
         extra='forbid',
     )
     id: str = Field(..., description='Channel ID.')
+    project_id: str | None = Field(
+        None,
+        description='The project this channel belongs to. Absent for organization channels.',
+    )
+    project_closed: bool | None = Field(
+        None,
+        description="True when the channel's project is closed and read-only. Absent otherwise.",
+    )
     name: str = Field(
-        ..., description='Lowercase slug, unique in the organization. Never changes.'
+        ...,
+        description='Lowercase slug, unique in the organization (or within its project). Never changes.',
     )
     topic: str = Field(
         ..., description='One line describing the channel. May be empty.'
@@ -9519,6 +9605,7 @@ class ChannelStreamFrame(BaseModel):
         None,
         description='Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later.',
     )
+    alert_reason: ChannelAlertReason | None = None
     addressed_to_you: bool | None = Field(
         None,
         description='Only for an external agent, on the `message.posted` change of a message that woke it. Absent on every other frame.',
@@ -9652,6 +9739,14 @@ class Interaction(BaseModel):
         None,
         description="Canonical principal ID of the person the asking assistant's turn ran for; null when the interaction was not raised by an assistant on a person's behalf.",
     )
+    project_id: str | None = Field(
+        None,
+        description='The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use.',
+    )
+    project_name: str | None = Field(
+        None,
+        description='Name of the project in `project_id`. Absent when the caller cannot open that project, when the organization has projects off, and when `project_id` is null.',
+    )
     owner: ResourceOwner = Field(
         ...,
         description='Interactions are team-governed; their explicit targets are the audience boundary.',
@@ -9746,6 +9841,10 @@ class Interaction(BaseModel):
     computer_takeover: ComputerTakeoverRequest | None = Field(
         None,
         description='What a takeover request asks. Present only when `kind` is `request_takeover`.',
+    )
+    sign_in_request: BrowserSignInRequest | None = Field(
+        None,
+        description='What a sign-in request asks. Present only on a request Mobius opened for `computer_browser_sign_in`.',
     )
     source_conversation: InteractionSourceConversation | None = Field(
         None,

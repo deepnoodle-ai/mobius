@@ -69,6 +69,7 @@ var overrides = map[string]Override{
 	"createPrincipal": {Skip: true},
 
 	// --- skills -----------------------------------------------------------
+	"copySkill": {Command: "copy"},
 	// Hand-written so `skills import PATH|-` takes the skill document itself
 	// (a Claude Code / Dive-style markdown file) instead of a JSON request
 	// body wrapping it.

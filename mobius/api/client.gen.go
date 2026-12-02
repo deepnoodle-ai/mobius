@@ -750,6 +750,7 @@ func (e AgentTurnStatus) Valid() bool {
 const (
 	AgentVisibilityOrganization AgentVisibility = "organization"
 	AgentVisibilityPrivate      AgentVisibility = "private"
+	AgentVisibilityProject      AgentVisibility = "project"
 	AgentVisibilityRestricted   AgentVisibility = "restricted"
 )
 
@@ -759,6 +760,8 @@ func (e AgentVisibility) Valid() bool {
 	case AgentVisibilityOrganization:
 		return true
 	case AgentVisibilityPrivate:
+		return true
+	case AgentVisibilityProject:
 		return true
 	case AgentVisibilityRestricted:
 		return true
@@ -1001,6 +1004,30 @@ func (e ChannelAccess) Valid() bool {
 	}
 }
 
+// Defines values for ChannelAlertReason.
+const (
+	ChannelAlertReasonAll     ChannelAlertReason = "all"
+	ChannelAlertReasonAnswer  ChannelAlertReason = "answer"
+	ChannelAlertReasonMention ChannelAlertReason = "mention"
+	ChannelAlertReasonThread  ChannelAlertReason = "thread"
+)
+
+// Valid indicates whether the value is a known member of the ChannelAlertReason enum.
+func (e ChannelAlertReason) Valid() bool {
+	switch e {
+	case ChannelAlertReasonAll:
+		return true
+	case ChannelAlertReasonAnswer:
+		return true
+	case ChannelAlertReasonMention:
+		return true
+	case ChannelAlertReasonThread:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelAuthorKind.
 const (
 	ChannelAuthorKindAgent         ChannelAuthorKind = "agent"
@@ -1131,6 +1158,7 @@ func (e ChannelStreamFrameDecision) Valid() bool {
 const (
 	ChannelStreamFrameTypeAgentAnswer           ChannelStreamFrameType = "agent.answer"
 	ChannelStreamFrameTypeAgentInterrupt        ChannelStreamFrameType = "agent.interrupt"
+	ChannelStreamFrameTypeChannelAlert          ChannelStreamFrameType = "channel.alert"
 	ChannelStreamFrameTypeChannelChange         ChannelStreamFrameType = "channel.change"
 	ChannelStreamFrameTypeChannelMembership     ChannelStreamFrameType = "channel.membership"
 	ChannelStreamFrameTypeChannelRead           ChannelStreamFrameType = "channel.read"
@@ -1148,6 +1176,8 @@ func (e ChannelStreamFrameType) Valid() bool {
 	case ChannelStreamFrameTypeAgentAnswer:
 		return true
 	case ChannelStreamFrameTypeAgentInterrupt:
+		return true
+	case ChannelStreamFrameTypeChannelAlert:
 		return true
 	case ChannelStreamFrameTypeChannelChange:
 		return true
@@ -4194,6 +4224,7 @@ func (e WorkerSocketWorkerDrainingFrameType) Valid() bool {
 const (
 	LibraryPlaceParamCompany  LibraryPlaceParam = "company"
 	LibraryPlaceParamPersonal LibraryPlaceParam = "personal"
+	LibraryPlaceParamProject  LibraryPlaceParam = "project"
 	LibraryPlaceParamSpace    LibraryPlaceParam = "space"
 )
 
@@ -4203,6 +4234,8 @@ func (e LibraryPlaceParam) Valid() bool {
 	case LibraryPlaceParamCompany:
 		return true
 	case LibraryPlaceParamPersonal:
+		return true
+	case LibraryPlaceParamProject:
 		return true
 	case LibraryPlaceParamSpace:
 		return true
@@ -4275,6 +4308,7 @@ func (e ListAgentInboxMessagesParamsStatus) Valid() bool {
 const (
 	ListArtifactsParamsPlaceCompany  ListArtifactsParamsPlace = "company"
 	ListArtifactsParamsPlacePersonal ListArtifactsParamsPlace = "personal"
+	ListArtifactsParamsPlaceProject  ListArtifactsParamsPlace = "project"
 	ListArtifactsParamsPlaceSpace    ListArtifactsParamsPlace = "space"
 )
 
@@ -4284,6 +4318,8 @@ func (e ListArtifactsParamsPlace) Valid() bool {
 	case ListArtifactsParamsPlaceCompany:
 		return true
 	case ListArtifactsParamsPlacePersonal:
+		return true
+	case ListArtifactsParamsPlaceProject:
 		return true
 	case ListArtifactsParamsPlaceSpace:
 		return true
@@ -4352,6 +4388,21 @@ func (e ListRoutineOccurrencesParamsStatus) Valid() bool {
 	case ListRoutineOccurrencesParamsStatusPending:
 		return true
 	case ListRoutineOccurrencesParamsStatusSkipped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListSessionsParamsProjects.
+const (
+	ListSessionsParamsProjectsAll ListSessionsParamsProjects = "all"
+)
+
+// Valid indicates whether the value is a known member of the ListSessionsParamsProjects enum.
+func (e ListSessionsParamsProjects) Valid() bool {
+	switch e {
+	case ListSessionsParamsProjectsAll:
 		return true
 	default:
 		return false
@@ -4985,6 +5036,12 @@ type Agent struct {
 	// PrincipalId The machine principal (principals.id, kind `agent`) this agent IS. Created atomically with the agent and immutable. It is an execution identity, never the human custodian of an ordinary resource.
 	PrincipalId string `json:"principal_id"`
 
+	// ProjectId The project a `project` assistant belongs to. Absent for every other assistant.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName The name of the project in `project_id`, when the list that returned this agent resolved it.
+	ProjectName *string `json:"project_name,omitempty"`
+
 	// Status Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
 	Status AgentStatus `json:"status"`
 
@@ -5019,7 +5076,7 @@ type Agent struct {
 
 	// Visibility Who, inside the org that owns this agent, may reach it at all.
 	//
-	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 	//
 	// Agent create requests default to `private` when this field is omitted.
 	//
@@ -5765,7 +5822,7 @@ type AgentTurnUsage struct {
 
 // AgentVisibility Who, inside the org that owns this agent, may reach it at all.
 //
-// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 //
 // Agent create requests default to `private` when this field is omitted.
 //
@@ -5817,6 +5874,9 @@ type Artifact struct {
 
 	// FileId The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by artifact reads and listings; absent when the lineage is not filed, such as a file attached to a chat message.
 	FileId *string `json:"file_id,omitempty"`
+
+	// FrontMatter Properties read from the YAML front matter at the top of a text file, such as Markdown, as written. Rebuilt from the content on every write, so a rename never changes it. Absent when the file is not text or has no front matter.
+	FrontMatter *map[string]interface{} `json:"front_matter,omitempty"`
 
 	// Id Unique artifact identifier.
 	Id string `json:"id"`
@@ -6316,6 +6376,15 @@ type BlueprintTableInput struct {
 	Schema TableSchema `json:"schema"`
 }
 
+// BrowserSignInRequest A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+type BrowserSignInRequest struct {
+	ComputerId   string `json:"computer_id"`
+	ComputerName string `json:"computer_name"`
+
+	// Site The site the assistant asked for, such as `wsj.com`.
+	Site string `json:"site"`
+}
+
 // BulkInsertRowsRequest defines model for BulkInsertRowsRequest.
 type BulkInsertRowsRequest struct {
 	// Rows Row data objects to validate and insert.
@@ -6381,8 +6450,14 @@ type Channel struct {
 	// MentionCount Messages from others after the caller's read position that mention them.
 	MentionCount int `json:"mention_count"`
 
-	// Name Lowercase slug, unique in the organization. Never changes.
+	// Name Lowercase slug, unique in the organization (or within its project). Never changes.
 	Name string `json:"name"`
+
+	// ProjectClosed True when the channel's project is closed and read-only. Absent otherwise.
+	ProjectClosed *bool `json:"project_closed,omitempty"`
+
+	// ProjectId The project this channel belongs to. Absent for organization channels.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Topic One line describing the channel. May be empty.
 	Topic string `json:"topic"`
@@ -6399,6 +6474,9 @@ type Channel struct {
 
 // ChannelAccess What the caller may do. `read`: a public channel they have not joined. `member`: post and react. `admin`: also add and remove people, change the topic, and archive.
 type ChannelAccess string
+
+// ChannelAlertReason Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
+type ChannelAlertReason string
 
 // ChannelAuthor defines model for ChannelAuthor.
 type ChannelAuthor struct {
@@ -6595,6 +6673,9 @@ type ChannelStreamFrame struct {
 	// AddressedToYou Only for an external agent, on the `message.posted` change of a message that woke it. Absent on every other frame.
 	AddressedToYou *bool `json:"addressed_to_you,omitempty"`
 
+	// AlertReason Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
+	AlertReason *ChannelAlertReason `json:"alert_reason,omitempty"`
+
 	// CallId The prompt's call, on `agent.answer`.
 	CallId *string `json:"call_id,omitempty"`
 
@@ -6626,14 +6707,14 @@ type ChannelStreamFrame struct {
 	// State What an Online external agent is doing. `waiting`: it waits on its owner, such as for a permission prompt. `idle`: between turns.
 	State *ExternalAgentState `json:"state,omitempty"`
 
-	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. Ignore a frame type you do not know.
+	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
 	Type ChannelStreamFrameType `json:"type"`
 }
 
 // ChannelStreamFrameDecision The owner's answer, on `agent.answer`.
 type ChannelStreamFrameDecision string
 
-// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. Ignore a frame type you do not know.
+// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
 type ChannelStreamFrameType string
 
 // ChannelVisibility Chosen at creation and never changed.
@@ -6835,7 +6916,7 @@ type CopyAgentRequest struct {
 
 	// Visibility Who, inside the org that owns this agent, may reach it at all.
 	//
-	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 	//
 	// Agent create requests default to `private` when this field is omitted.
 	//
@@ -6843,6 +6924,12 @@ type CopyAgentRequest struct {
 	//
 	// Because agent memory is keyed by `(org, agent, user, key)` and every read is scoped to one agent, narrowing who can reach an agent narrows its shared memory layer by construction. Group memory needs no separate store.
 	Visibility AgentVisibility `json:"visibility"`
+}
+
+// CopySkillRequest defines model for CopySkillRequest.
+type CopySkillRequest struct {
+	// ProjectId The project to copy the skill into.
+	ProjectId string `json:"project_id"`
 }
 
 // CreateAPIKeyRequest Request shape for creating an organization API key. Pass `principal_id` to bind the key to an existing machine principal — the key authenticates as that principal, and permissions are managed by assigning roles to the principal rather than to the key. Omit `principal_id` to bind the key to the permanent organization principal; the chosen system `role` is stored as the credential scope.
@@ -6951,6 +7038,9 @@ type CreateAgentRequest struct {
 	// Name Unique name for this agent. Free-form human-readable label, 1-63 characters.
 	Name string `json:"name"`
 
+	// ProjectId The project a `project` assistant belongs to. Set it only with `visibility: project`. The caller must manage the open project. It cannot change after create.
+	ProjectId *string `json:"project_id,omitempty"`
+
 	// SystemPrompt Custom system prompt for agents. Empty uses the generated default.
 	SystemPrompt *string `json:"system_prompt,omitempty"`
 
@@ -6973,7 +7063,7 @@ type CreateAgentRequest struct {
 
 	// Visibility Who, inside the org that owns this agent, may reach it at all.
 	//
-	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 	//
 	// Agent create requests default to `private` when this field is omitted.
 	//
@@ -7300,7 +7390,7 @@ type DeletedAgent struct {
 
 	// Visibility Who, inside the org that owns this agent, may reach it at all.
 	//
-	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+	// `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 	//
 	// Agent create requests default to `private` when this field is omitted.
 	//
@@ -8031,6 +8121,12 @@ type Interaction struct {
 	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
+	// ProjectId The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName Name of the project in `project_id`. Absent when the caller cannot open that project, when the organization has projects off, and when `project_id` is null.
+	ProjectName *string `json:"project_name,omitempty"`
+
 	// Properties Free-form structured metadata attached to the interaction; null when no metadata is attached.
 	Properties *map[string]interface{} `json:"properties,omitempty"`
 
@@ -8057,6 +8153,9 @@ type Interaction struct {
 
 	// Responses All response artifacts recorded against this interaction in arrival order.
 	Responses *[]InteractionResponse `json:"responses,omitempty"`
+
+	// SignInRequest What a sign-in request asks. Present only on a request Mobius opened for `computer_browser_sign_in`.
+	SignInRequest *BrowserSignInRequest `json:"sign_in_request,omitempty"`
 
 	// SourceConversation The conversation whose assistant asked this question. A caller who can read that conversation gets it on get and list reads whenever an assistant asked from one. Null for questions no conversation asked. Omitted for a person this interaction asks who cannot use the conversation (see asker_name).
 	SourceConversation *InteractionSourceConversation `json:"source_conversation,omitempty"`
@@ -8417,6 +8516,12 @@ type InteractionUpsertFrame struct {
 	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
+	// ProjectId The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName Name of the project in `project_id`. Absent when the caller cannot open that project, when the organization has projects off, and when `project_id` is null.
+	ProjectName *string `json:"project_name,omitempty"`
+
 	// Properties Free-form structured metadata attached to the interaction; null when no metadata is attached.
 	Properties *map[string]interface{} `json:"properties,omitempty"`
 
@@ -8443,6 +8548,9 @@ type InteractionUpsertFrame struct {
 
 	// Responses All response artifacts recorded against this interaction in arrival order.
 	Responses *[]InteractionResponse `json:"responses,omitempty"`
+
+	// SignInRequest What a sign-in request asks. Present only on a request Mobius opened for `computer_browser_sign_in`.
+	SignInRequest *BrowserSignInRequest `json:"sign_in_request,omitempty"`
 
 	// SourceConversation The conversation whose assistant asked this question. A caller who can read that conversation gets it on get and list reads whenever an assistant asked from one. Null for questions no conversation asked. Omitted for a person this interaction asks who cannot use the conversation (see asker_name).
 	SourceConversation *InteractionSourceConversation `json:"source_conversation,omitempty"`
@@ -9391,10 +9499,10 @@ type Routine struct {
 	// OwnerId The custodian. Absent under team custody, which has no owner.
 	OwnerId *string `json:"owner_id,omitempty"`
 
-	// OwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
+	// OwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person who can work in the project and accepted it. It is set by creating the routine with `project_id`, never asked for.
 	OwnerKind RoutineOwnerKind `json:"owner_kind"`
 
-	// PauseReason Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project).
+	// PauseReason Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off or is not a team assistant).
 	PauseReason               *string `json:"pause_reason,omitempty"`
 	PerOccurrenceCeilingMilli int64   `json:"per_occurrence_ceiling_milli"`
 
@@ -9535,7 +9643,7 @@ type RoutineCreateRequest struct {
 	OwnerKind                 *RoutineOwnerKind `json:"owner_kind,omitempty"`
 	PerOccurrenceCeilingMilli int64             `json:"per_occurrence_ceiling_milli"`
 
-	// ProjectId Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404.
+	// ProjectId Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// ResponsiblePrincipalIds The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person.
@@ -9676,7 +9784,7 @@ type RoutineOutputAudience struct {
 	People int `json:"people"`
 }
 
-// RoutineOwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
+// RoutineOwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person who can work in the project and accepted it. It is set by creating the routine with `project_id`, never asked for.
 type RoutineOwnerKind string
 
 // RoutinePrincipal defines model for RoutinePrincipal.
@@ -9838,6 +9946,9 @@ type RoutineUpdateRequest struct {
 	// PerOccurrenceCeilingMilli A person may move this either way. An agent may only lower it, so no agent widens the budget it runs under; raising it as an agent receives 403.
 	PerOccurrenceCeilingMilli *int64 `json:"per_occurrence_ceiling_milli,omitempty"`
 
+	// ProjectId Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
+	ProjectId *string `json:"project_id,omitempty"`
+
 	// Schedule Makes this a scheduled routine, dropping any event trigger it had. Rejected together with `event`.
 	Schedule *RoutineSchedule `json:"schedule,omitempty"`
 
@@ -9981,6 +10092,9 @@ type Session struct {
 
 	// ProjectId Project the chat is in. Absent for a chat in no project. A chat in a project uses the project's instructions and stays in it.
 	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName Name of the project in `project_id`, set on the chats a session list returns. Absent for a chat in no project.
+	ProjectName *string `json:"project_name,omitempty"`
 
 	// Retention Controls how long a session is retained. Applied only when the session is first created (like `compaction_policy`); ignored when an existing session is resolved. `standard` is the default and keeps the session forever. `bounded` expires the session — pruning its transcript from every read path — once it has been idle past `ttl_seconds`. Kept for audit after expiry: a tombstone session row with its token totals, and the turn rows with their status, error, usage, and timings.
 	//
@@ -10955,8 +11069,14 @@ type Skill struct {
 	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
 	Posture ResourcePosture `json:"posture"`
 
+	// ProjectId The project this skill belongs to. Every assistant that works in the project follows it, with no assignment. Absent for an organization skill.
+	ProjectId *string `json:"project_id,omitempty"`
+
 	// RecommendedActions Action selectors that improve this skill. Missing recommendations produce warnings only; they never select or present actions.
 	RecommendedActions *[]string `json:"recommended_actions,omitempty"`
+
+	// ReplacesOrgSkill The ID of the organization skill with the same name, which this project skill replaces in the project's work. Absent when no organization skill has the name.
+	ReplacesOrgSkill *string `json:"replaces_org_skill,omitempty"`
 
 	// RequiredActions Action selectors that must match the agent's effective selected catalog set. A skill with any missing requirement is unavailable and cannot be invoked.
 	RequiredActions *[]string `json:"required_actions,omitempty"`
@@ -11053,6 +11173,9 @@ type SkillRequest struct {
 
 	// Owner The human, team, or Library space responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
+
+	// ProjectId Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// RecommendedActions Optional action selectors that produce warnings when absent and never select actions.
 	RecommendedActions *[]string `json:"recommended_actions,omitempty"`
@@ -11520,6 +11643,9 @@ type UpdateTableRequest struct {
 
 	// Name Table name (lowercase, snake_case); unique within the org.
 	Name *string `json:"name,omitempty"`
+
+	// ProjectId Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schema Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
 	Schema *TableSchema `json:"schema,omitempty"`
@@ -12010,6 +12136,9 @@ type LibraryFolderPlaceIdParam = string
 // LibraryPlaceParam defines model for LibraryPlaceParam.
 type LibraryPlaceParam string
 
+// LibraryProjectParam defines model for LibraryProjectParam.
+type LibraryProjectParam = string
+
 // LibrarySpaceParam defines model for LibrarySpaceParam.
 type LibrarySpaceParam = string
 
@@ -12150,6 +12279,12 @@ type ListAgentsParams struct {
 	// Status Filter by administrative status (active/inactive), independent of presence.
 	Status *AgentStatus `form:"status,omitempty" json:"status,omitempty"`
 
+	// ProjectId List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// GrantConnectionId For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`.
+	GrantConnectionId *string `form:"grant_connection_id,omitempty" json:"grant_connection_id,omitempty"`
+
 	// Cursor Cursor for pagination (opaque string from previous response)
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
@@ -12279,11 +12414,14 @@ type ListArtifactsParams struct {
 	// CreatedBy Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
 
-	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read.
+	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files.
 	Place *ListArtifactsParamsPlace `form:"place,omitempty" json:"place,omitempty"`
 
 	// SpaceId The space ID, when `place` is `space`.
 	SpaceId *LibrarySpaceParam `form:"space_id,omitempty" json:"space_id,omitempty"`
+
+	// ProjectId The project ID, when `place` is `project`.
+	ProjectId *LibraryProjectParam `form:"project_id,omitempty" json:"project_id,omitempty"`
 
 	// Cursor Cursor for pagination (opaque string from previous response)
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -12589,6 +12727,9 @@ type ListRoutineOccurrencesParams struct {
 	// OwnerId Narrow to routines one person is the custodian of. Team-custody routines have no owner and never match.
 	OwnerId *string `form:"owner_id,omitempty" json:"owner_id,omitempty"`
 
+	// ProjectId List the runs of one project's routines, after the member check. Without it (and without routine_id) the ledger holds only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
 	// Status Narrow to these occurrence statuses.
 	Status *[]ListRoutineOccurrencesParamsStatus `form:"status,omitempty" json:"status,omitempty"`
 
@@ -12655,8 +12796,11 @@ type ListSessionsParams struct {
 	// Since Only include sessions with activity after this timestamp.
 	Since *time.Time `form:"since,omitempty" json:"since,omitempty"`
 
-	// ProjectId List the chats in this project, after a check that the caller is a member or invited. Without it the list holds only chats in no project. No value mixes projects. Requires the projects feature.
+	// ProjectId List the chats in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only chats in no project. Requires the projects feature. Cannot be combined with `projects`.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Projects `all` lists, and with `q` searches, every chat the caller can reach: chats in no project and chats in every project the caller is a member of or invited to, closed projects included. Chats in projects the caller cannot reach are never listed, org admins included. Each chat in a project carries `project_id` and `project_name`. Without it the list holds only chats in no project. Cannot be combined with `project_id`.
+	Projects *ListSessionsParamsProjects `form:"projects,omitempty" json:"projects,omitempty"`
 
 	// PerAgentLimit Return at most this many sessions per agent, each agent's newest activity first, so one busy agent cannot crowd the others out of the page. `limit` still caps the total. Cannot be combined with `cursor`, `agent_id`, or `agent_name`.
 	PerAgentLimit *int `form:"per_agent_limit,omitempty" json:"per_agent_limit,omitempty"`
@@ -12670,6 +12814,9 @@ type ListSessionsParams struct {
 	// Limit Maximum number of items to return
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListSessionsParamsProjects defines parameters for ListSessions.
+type ListSessionsParamsProjects string
 
 // CreateSessionAttachmentParams defines parameters for CreateSessionAttachment.
 type CreateSessionAttachmentParams struct {
@@ -12783,6 +12930,12 @@ type ListSessionTurnsParams struct {
 
 // ListSessionTurnsParamsOrder defines parameters for ListSessionTurns.
 type ListSessionTurnsParamsOrder string
+
+// ListSkillsParams defines parameters for ListSkills.
+type ListSkillsParams struct {
+	// ProjectId List this project's skills instead of the organization's.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+}
 
 // ListTablesParams defines parameters for ListTables.
 type ListTablesParams struct {
@@ -12966,6 +13119,9 @@ type ImportSkillJSONRequestBody = ImportSkillRequest
 
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
 type UpdateSkillJSONRequestBody = SkillRequest
+
+// CopySkillJSONRequestBody defines body for CopySkill for application/json ContentType.
+type CopySkillJSONRequestBody = CopySkillRequest
 
 // CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
 type CreateTableJSONRequestBody = CreateTableRequest
@@ -16437,7 +16593,7 @@ type ClientInterface interface {
 	GetArtifactStorageQuota(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSkills request
-	ListSkills(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListSkills(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSkillWithBody request with any body
 	CreateSkillWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -16459,6 +16615,11 @@ type ClientInterface interface {
 	UpdateSkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateSkill(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopySkillWithBody request with any body
+	CopySkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CopySkill(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTables request
 	ListTables(ctx context.Context, params *ListTablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19066,8 +19227,8 @@ func (c *Client) GetArtifactStorageQuota(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListSkills(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListSkillsRequest(c.Server)
+func (c *Client) ListSkills(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSkillsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -19164,6 +19325,30 @@ func (c *Client) UpdateSkillWithBody(ctx context.Context, skillId string, conten
 
 func (c *Client) UpdateSkill(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSkillRequest(c.Server, skillId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CopySkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopySkillRequestWithBody(c.Server, skillId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CopySkill(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopySkillRequest(c.Server, skillId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -19987,6 +20172,30 @@ func NewListAgentsRequest(server string, params *ListAgentsParams) (*http.Reques
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GrantConnectionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "grant_connection_id", *params.GrantConnectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -21889,6 +22098,18 @@ func NewListArtifactsRequest(server string, params *ListArtifactsParams) (*http.
 		if params.SpaceId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "space_id", *params.SpaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25767,6 +25988,18 @@ func NewListRoutineOccurrencesRequest(server string, params *ListRoutineOccurren
 
 		}
 
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
@@ -26750,6 +26983,18 @@ func NewListSessionsRequest(server string, params *ListSessionsParams) (*http.Re
 		if params.ProjectId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Projects != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projects", *params.Projects, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28289,7 +28534,7 @@ func NewGetArtifactStorageQuotaRequest(server string) (*http.Request, error) {
 }
 
 // NewListSkillsRequest generates requests for ListSkills
-func NewListSkillsRequest(server string) (*http.Request, error) {
+func NewListSkillsRequest(server string, params *ListSkillsParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -28305,6 +28550,33 @@ func NewListSkillsRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -28501,6 +28773,53 @@ func NewUpdateSkillRequestWithBody(server string, skillId string, contentType st
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCopySkillRequest calls the generic CopySkill builder with application/json body
+func NewCopySkillRequest(server string, skillId string, body CopySkillJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopySkillRequestWithBody(server, skillId, "application/json", bodyReader)
+}
+
+// NewCopySkillRequestWithBody generates requests for CopySkill with any type of body
+func NewCopySkillRequestWithBody(server string, skillId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "skill_id", skillId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/skills/%s/copy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -29816,7 +30135,7 @@ type ClientWithResponsesInterface interface {
 	GetArtifactStorageQuotaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetArtifactStorageQuotaResponse, error)
 
 	// ListSkillsWithResponse request
-	ListSkillsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error)
+	ListSkillsWithResponse(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error)
 
 	// CreateSkillWithBodyWithResponse request with any body
 	CreateSkillWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSkillResponse, error)
@@ -29838,6 +30157,11 @@ type ClientWithResponsesInterface interface {
 	UpdateSkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
 
 	UpdateSkillWithResponse(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
+
+	// CopySkillWithBodyWithResponse request with any body
+	CopySkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopySkillResponse, error)
+
+	CopySkillWithResponse(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CopySkillResponse, error)
 
 	// ListTablesWithResponse request
 	ListTablesWithResponse(ctx context.Context, params *ListTablesParams, reqEditors ...RequestEditorFn) (*ListTablesResponse, error)
@@ -35539,6 +35863,41 @@ func (r UpdateSkillResponse) ContentType() string {
 	return ""
 }
 
+type CopySkillResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *Skill
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r CopySkillResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopySkillResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopySkillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListTablesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37911,8 +38270,8 @@ func (c *ClientWithResponses) GetArtifactStorageQuotaWithResponse(ctx context.Co
 }
 
 // ListSkillsWithResponse request returning *ListSkillsResponse
-func (c *ClientWithResponses) ListSkillsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error) {
-	rsp, err := c.ListSkills(ctx, reqEditors...)
+func (c *ClientWithResponses) ListSkillsWithResponse(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error) {
+	rsp, err := c.ListSkills(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37986,6 +38345,23 @@ func (c *ClientWithResponses) UpdateSkillWithResponse(ctx context.Context, skill
 		return nil, err
 	}
 	return ParseUpdateSkillResponse(rsp)
+}
+
+// CopySkillWithBodyWithResponse request with arbitrary body returning *CopySkillResponse
+func (c *ClientWithResponses) CopySkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopySkillResponse, error) {
+	rsp, err := c.CopySkillWithBody(ctx, skillId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopySkillResponse(rsp)
+}
+
+func (c *ClientWithResponses) CopySkillWithResponse(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CopySkillResponse, error) {
+	rsp, err := c.CopySkill(ctx, skillId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopySkillResponse(rsp)
 }
 
 // ListTablesWithResponse request returning *ListTablesResponse
@@ -46922,6 +47298,67 @@ func ParseUpdateSkillResponse(rsp *http.Response) (*UpdateSkillResponse, error) 
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopySkillResponse parses an HTTP response from a CopySkillWithResponse call
+func ParseCopySkillResponse(rsp *http.Response) (*CopySkillResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopySkillResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Skill
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

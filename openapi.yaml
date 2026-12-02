@@ -556,6 +556,7 @@ paths:
   /v1/catalog/events:
     get:
       operationId: listCatalogEvents
+      x-native-app: true
       tags:
       - catalog
       summary: List events
@@ -626,6 +627,7 @@ paths:
   /v1/catalog/models:
     get:
       operationId: listCatalogModels
+      x-native-app: true
       tags:
       - catalog
       summary: List models
@@ -678,6 +680,7 @@ paths:
   /v1/catalog/providers:
     get:
       operationId: listCatalogProviders
+      x-native-app: true
       tags:
       - catalog
       summary: List providers
@@ -1263,6 +1266,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     get:
       operationId: listInteractions
+      x-native-app: true
       tags:
       - interactions
       summary: List interactions
@@ -1350,6 +1354,7 @@ paths:
   /v1/interactions/{resource_id}/respond:
     post:
       operationId: respondToInteraction
+      x-native-app: true
       tags:
       - interactions
       summary: Respond to interaction
@@ -1441,6 +1446,7 @@ paths:
   /v1/interactions/{resource_id}/cancel:
     post:
       operationId: cancelInteraction
+      x-native-app: true
       tags:
       - interactions
       summary: Cancel open interaction
@@ -1546,6 +1552,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     get:
       operationId: listAgents
+      x-native-app: true
       tags:
       - agents
       summary: List agents
@@ -1569,6 +1576,21 @@ paths:
         description: Filter by administrative status (active/inactive), independent of presence.
         schema:
           $ref: '#/components/schemas/AgentStatus'
+      - name: project_id
+        in: query
+        description: List this project's assistants instead of the org's. A person who can
+          work in the project gets them in full. An admin who may only stop the project's
+          work gets each one's name, status, and `project_id`, with `viewer_actions` of stop
+          and delete only. Anyone else gets an empty list.
+        schema:
+          type: string
+      - name: grant_connection_id
+        in: query
+        description: 'For the controller of this company account: also list the active project
+          assistants in the org, so the controller can grant them the account. Those rows
+          carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`.'
+        schema:
+          type: string
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -1587,6 +1609,7 @@ paths:
   /v1/agents/{resource_id}:
     get:
       operationId: getAgent
+      x-native-app: true
       tags:
       - agents
       summary: Get agent
@@ -1735,6 +1758,7 @@ paths:
   /v1/agents/{resource_id}/members:
     get:
       operationId: listAgentMembers
+      x-native-app: true
       tags:
       - agents
       summary: List agent members
@@ -2162,6 +2186,7 @@ paths:
   /v1/agents/{resource_id}/messaging-bindings:
     get:
       operationId: listAgentMessagingBindings
+      x-native-app: true
       tags:
       - agents
       summary: List agent messaging bindings
@@ -2228,6 +2253,7 @@ paths:
   /v1/agents/{resource_id}/skill-assignments:
     get:
       operationId: listAgentSkillAssignments
+      x-native-app: true
       tags:
       - agents
       summary: List agent skill assignments
@@ -2287,6 +2313,7 @@ paths:
   /v1/agents/{resource_id}/tools:
     get:
       operationId: getAgentTools
+      x-native-app: true
       tags:
       - agents
       summary: Get agent tools
@@ -2354,6 +2381,7 @@ paths:
   /v1/agents/{resource_id}/memory/entries:
     get:
       operationId: listAgentMemoryEntries
+      x-native-app: true
       tags:
       - agents
       summary: List agent memory entries
@@ -2578,6 +2606,7 @@ paths:
   /v1/sessions:
     get:
       operationId: listSessions
+      x-native-app: true
       tags:
       - sessions
       summary: List sessions
@@ -2633,10 +2662,21 @@ paths:
       - name: project_id
         in: query
         description: List the chats in this project, after a check that the caller is a member
-          or invited. Without it the list holds only chats in no project. No value mixes projects.
-          Requires the projects feature.
+          or invited. Without it (and without `projects=all`) the list holds only chats in
+          no project. Requires the projects feature. Cannot be combined with `projects`.
         schema:
           type: string
+      - name: projects
+        in: query
+        description: '`all` lists, and with `q` searches, every chat the caller can reach:
+          chats in no project and chats in every project the caller is a member of or invited
+          to, closed projects included. Chats in projects the caller cannot reach are never
+          listed, org admins included. Each chat in a project carries `project_id` and `project_name`.
+          Without it the list holds only chats in no project. Cannot be combined with `project_id`.'
+        schema:
+          type: string
+          enum:
+          - all
       - name: per_agent_limit
         in: query
         description: Return at most this many sessions per agent, each agent's newest activity
@@ -2682,6 +2722,7 @@ paths:
           $ref: '#/components/responses/ServiceUnavailable'
     post:
       operationId: createSession
+      x-native-app: true
       tags:
       - sessions
       summary: Create or resolve a session
@@ -2714,6 +2755,7 @@ paths:
   /v1/sessions/{session_id}:
     get:
       operationId: getSession
+      x-native-app: true
       tags:
       - sessions
       summary: Get session
@@ -2736,6 +2778,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateSession
+      x-native-app: true
       tags:
       - sessions
       summary: Update session
@@ -2795,6 +2838,7 @@ paths:
   /v1/sessions/{session_id}/read-mark:
     post:
       operationId: markSessionRead
+      x-native-app: true
       tags:
       - sessions
       summary: Advance the caller's session read mark
@@ -2813,13 +2857,14 @@ paths:
   /v1/sessions/{session_id}/attachments:
     post:
       operationId: createSessionAttachment
+      x-native-app: true
       tags:
       - sessions
       summary: Create session attachment
       description: |-
         Uploads one document or image into server-managed artifact storage. Readable attachments are bound immutably to this session; PDFs over 30 MiB become durable Library files with a session reference instead. DOCX, XLSX, and PPTX uploads start asynchronous Markdown conversion through the document service. The returned `content_block` is the canonical block callers append in a session message or turn input.
 
-        Accepts PDF up to 100 MiB and 500 pages for inspection, DOCX, XLSX, or PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Mobius detects the media type from the bytes and does not trust the multipart MIME declaration. PDFs over 5 MiB are delivered through their bounded inspection rather than as binary model input. PDFs over 30 MiB are stored in the Library and inspected before the turn so the assistant can search and read them. Cloud Run clients must use the staged PDF chunk and complete endpoints for files over 30 MiB because this multipart route uses HTTP/1. A message can contain up to 100 MiB of attachments. The feature must be enabled for the organization.
+        Accepts PDF up to 100 MiB and 2,000 pages for inspection, DOCX, XLSX, or PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Mobius detects the media type from the bytes and does not trust the multipart MIME declaration. PDFs over 5 MiB are delivered through their bounded inspection rather than as binary model input. PDFs over 30 MiB are stored in the Library and inspected before the turn so the assistant can search and read them. Cloud Run clients must use the staged PDF chunk and complete endpoints for files over 30 MiB because this multipart route uses HTTP/1. A message can contain up to 100 MiB of attachments. The feature must be enabled for the organization.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
       - name: Idempotency-Key
@@ -2880,6 +2925,7 @@ paths:
   /v1/sessions/{session_id}/attachments/uploads/{upload_id}/parts/{part_number}:
     put:
       operationId: putSessionPDFUploadPart
+      x-native-app: true
       tags:
       - sessions
       summary: Stage one large PDF chunk
@@ -2927,6 +2973,7 @@ paths:
   /v1/sessions/{session_id}/attachments/uploads/{upload_id}/complete:
     post:
       operationId: completeSessionPDFUpload
+      x-native-app: true
       tags:
       - sessions
       summary: Complete a staged large PDF upload
@@ -2980,6 +3027,7 @@ paths:
   /v1/sessions/{session_id}/attachments/{artifact_id}:
     delete:
       operationId: deleteSessionAttachment
+      x-native-app: true
       tags:
       - sessions
       summary: Delete session attachment
@@ -3005,13 +3053,14 @@ paths:
   /v1/sessions/{session_id}/references:
     post:
       operationId: createSessionArtifactReference
+      x-native-app: true
       tags:
       - sessions
       summary: Create session artifact reference
       description: |-
         Authorizes an existing library artifact for delivery to this session's turns and returns the same `content_block` shape the attachment endpoint returns. Nothing is uploaded or copied: the library file stays the single stored copy, and the server records the authorization so prompt-time delivery can re-check it without a caller.
 
-        The file must be readable by the caller, must not itself be another session's attachment, and must satisfy the same delivery limits as an upload: PDF (up to 100 MiB and 500 pages for inspection; files over 30 MiB remain in Library storage and are referenced), DOCX, XLSX, PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Content type is confirmed from the stored bytes. A private session may reference only its owner's own files; an organization-visible session may reference only organization-visible files.
+        The file must be readable by the caller, must not itself be another session's attachment, and must satisfy the same delivery limits as an upload: PDF (up to 100 MiB and 2,000 pages for inspection; files over 30 MiB remain in Library storage and are referenced), DOCX, XLSX, PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Content type is confirmed from the stored bytes. A private session may reference only its owner's own files; an organization-visible session may reference only organization-visible files.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
       requestBody:
@@ -3058,6 +3107,7 @@ paths:
   /v1/sessions/{session_id}/messages:
     get:
       operationId: listSessionMessages
+      x-native-app: true
       tags:
       - sessions
       summary: List session messages
@@ -3091,6 +3141,7 @@ paths:
   /v1/sessions/{session_id}/inputs:
     post:
       operationId: sendSessionInput
+      x-native-app: true
       tags:
       - sessions
       summary: Send input to a session
@@ -3161,6 +3212,7 @@ paths:
   /v1/sessions/{session_id}/turns:
     get:
       operationId: listSessionTurns
+      x-native-app: true
       tags:
       - sessions
       summary: List session turns
@@ -3264,6 +3316,7 @@ paths:
   /v1/sessions/{session_id}/nudges:
     get:
       operationId: listSessionNudges
+      x-native-app: true
       tags:
       - sessions
       summary: List session nudges
@@ -3325,6 +3378,7 @@ paths:
   /v1/sessions/{session_id}/nudges/{nudge_id}/cancel:
     post:
       operationId: cancelNudge
+      x-native-app: true
       tags:
       - sessions
       summary: Cancel a pending session nudge
@@ -3461,6 +3515,7 @@ paths:
   /v1/sessions/{session_id}/transcript:
     get:
       operationId: getSessionTranscript
+      x-native-app: true
       tags:
       - sessions
       summary: Get the live transcript snapshot
@@ -3499,6 +3554,7 @@ paths:
   /v1/sessions/{session_id}/transcript/stream:
     get:
       operationId: streamSessionTranscript
+      x-native-app: true
       tags:
       - sessions
       summary: Stream authoritative transcript upserts
@@ -3543,6 +3599,7 @@ paths:
   /v1/sessions/{session_id}/cancel:
     post:
       operationId: cancelSession
+      x-native-app: true
       tags:
       - sessions
       summary: Cancel the session's active turn
@@ -3607,6 +3664,7 @@ paths:
   /v1/routines/{routine_id}/threads:
     get:
       operationId: listRoutineThreads
+      x-native-app: true
       tags:
       - routines
       summary: List a routine's threads
@@ -3709,6 +3767,7 @@ paths:
   /v1/routines:
     get:
       operationId: listRoutines
+      x-native-app: true
       tags:
       - routines
       summary: List reachable routines
@@ -3813,6 +3872,7 @@ paths:
   /v1/routines/occurrences:
     get:
       operationId: listRoutineOccurrences
+      x-native-app: true
       tags:
       - routines
       summary: List the occurrence ledger
@@ -3838,6 +3898,13 @@ paths:
           type: string
         description: Narrow to routines one person is the custodian of. Team-custody routines
           have no owner and never match.
+      - name: project_id
+        in: query
+        description: List the runs of one project's routines, after the member check. Without
+          it (and without routine_id) the ledger holds only runs of routines in no project;
+          no value mixes projects. A project the caller does not reach answers 404.
+        schema:
+          type: string
       - name: status
         in: query
         schema:
@@ -3923,6 +3990,7 @@ paths:
   /v1/routines/{routine_id}:
     get:
       operationId: getRoutine
+      x-native-app: true
       tags:
       - routines
       summary: Get a routine
@@ -3943,6 +4011,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateRoutine
+      x-native-app: true
       tags:
       - routines
       summary: Update mutable routine fields
@@ -3992,6 +4061,7 @@ paths:
   /v1/routines/{routine_id}/read-mark:
     post:
       operationId: markRoutineRead
+      x-native-app: true
       tags:
       - routines
       summary: Mark the caller's routine occurrences read
@@ -4051,6 +4121,7 @@ paths:
   /v1/routines/{routine_id}/run:
     post:
       operationId: runRoutineNow
+      x-native-app: true
       tags:
       - routines
       summary: Run a routine now
@@ -4090,6 +4161,7 @@ paths:
   /v1/routines/{routine_id}/pause:
     post:
       operationId: pauseRoutine
+      x-native-app: true
       tags:
       - routines
       summary: Pause a routine
@@ -4113,6 +4185,7 @@ paths:
   /v1/routines/{routine_id}/resume:
     post:
       operationId: resumeRoutine
+      x-native-app: true
       tags:
       - routines
       summary: Resume a routine
@@ -4136,12 +4209,13 @@ paths:
   /v1/routines/{routine_id}/accept:
     post:
       operationId: acceptRoutineResponsibility
+      x-native-app: true
       tags:
       - routines
       summary: Accept responsibility for a project routine
       description: 'The caller takes on a project routine they were named responsible for.
         Its runs then act for them. A routine that waited for someone to accept it resumes,
-        unless its project is closed or its assistant does not reach everyone in the project.
+        unless its project is closed or its assistant is turned off or is not a team assistant.
         The response says what the caller took on: the connected accounts the routine uses,
         and that its output goes to everyone in the project. Accepting twice changes nothing.
         Only a person in the group that owns the project, named responsible, may accept.'
@@ -4165,6 +4239,7 @@ paths:
   /v1/routines/{routine_id}/principals:
     get:
       operationId: listRoutinePrincipals
+      x-native-app: true
       tags:
       - routines
       summary: List a routine's roster
@@ -4189,6 +4264,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: addRoutinePrincipal
+      x-native-app: true
       tags:
       - routines
       summary: Add a principal to a routine's roster
@@ -4224,6 +4300,7 @@ paths:
   /v1/routines/{routine_id}/principals/{principal_id}:
     delete:
       operationId: removeRoutinePrincipal
+      x-native-app: true
       tags:
       - routines
       summary: Remove a principal from a routine's roster
@@ -4259,6 +4336,7 @@ paths:
   /v1/routines/proposals/{proposal_id}:
     get:
       operationId: getRoutineProposal
+      x-native-app: true
       tags:
       - routines
       summary: Get a proposal as its proposed human owner
@@ -4280,6 +4358,7 @@ paths:
   /v1/routines/proposals/{proposal_id}/approve:
     post:
       operationId: approveRoutineProposal
+      x-native-app: true
       tags:
       - routines
       summary: Approve a pending proposal as its proposed human owner
@@ -4317,6 +4396,7 @@ paths:
   /v1/routines/proposals/{proposal_id}/dismiss:
     post:
       operationId: dismissRoutineProposal
+      x-native-app: true
       tags:
       - routines
       summary: Dismiss a pending proposal
@@ -4342,7 +4422,14 @@ paths:
       tags:
       - skills
       summary: List skills
-      description: Returns the organization's skills that the caller can see.
+      description: Returns the organization's skills that the caller can see. With `project_id`,
+        returns that project's skills instead, for a person who can work in the project.
+      parameters:
+      - name: project_id
+        in: query
+        description: List this project's skills instead of the organization's.
+        schema:
+          type: string
       responses:
         '200':
           description: OK
@@ -4575,6 +4662,46 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/skills/{skill_id}/copy:
+    post:
+      operationId: copySkill
+      tags:
+      - skills
+      summary: Copy a skill into a project
+      description: |-
+        Copies one of the caller's own skills into a project, as a project skill. Everyone who works in the project can read the copy, and every assistant working there follows it. The original stays where it is, and the two are separate afterward. To take it back out, a manager of the project deletes the copy.
+
+        Only the skill's owner copies it: a team skill, or a skill another person shared, is refused. The caller must manage the open project. A project that already has a skill with the same name refuses the copy. A project skill is never copied. Requires the projects feature.
+      parameters:
+      - name: skill_id
+        in: path
+        required: true
+        description: Skill ID.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopySkillRequest'
+      responses:
+        '201':
+          description: The copy, in the project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
   /v1/blueprints/apply:
     post:
       operationId: applyBlueprint
@@ -4911,6 +5038,7 @@ paths:
   /v1/tables:
     get:
       operationId: listTables
+      x-native-app: true
       tags:
       - tables
       summary: List tables
@@ -5003,6 +5131,7 @@ paths:
   /v1/tables/{table_id}:
     get:
       operationId: getTable
+      x-native-app: true
       tags:
       - tables
       summary: Get table
@@ -5027,8 +5156,10 @@ paths:
       tags:
       - tables
       summary: Update table
-      description: Updates table metadata or schema. A table's identity column, secondary
-        key column, and required column settings are immutable after creation.
+      description: |-
+        Updates table metadata or schema. A table's identity column, secondary key column, and required column settings are immutable after creation.
+
+        A move into a project (`project_id`) is sent alone. A request that sets `project_id` together with any other field is refused with `400 bad_request` and changes nothing; send the other changes in a separate request.
       parameters:
       - $ref: '#/components/parameters/TableIDParam'
       requestBody:
@@ -5105,6 +5236,7 @@ paths:
   /v1/tables/{table_id}/stats:
     get:
       operationId: getTableStats
+      x-native-app: true
       tags:
       - tables
       summary: Get table storage stats
@@ -5130,6 +5262,7 @@ paths:
   /v1/tables/{table_id}/rows:
     post:
       operationId: createTableRow
+      x-native-app: true
       tags:
       - tables
       summary: Create row
@@ -5177,6 +5310,7 @@ paths:
   /v1/tables/{table_id}/query:
     post:
       operationId: queryTableRows
+      x-native-app: true
       tags:
       - tables
       summary: Query rows
@@ -5237,6 +5371,7 @@ paths:
   /v1/tables/{table_id}/search:
     post:
       operationId: searchTableRows
+      x-native-app: true
       tags:
       - tables
       summary: Search rows
@@ -5419,6 +5554,7 @@ paths:
   /v1/tables/{table_id}/rows/{row_id}:
     get:
       operationId: getTableRow
+      x-native-app: true
       tags:
       - tables
       summary: Get row by ID
@@ -5456,6 +5592,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateTableRow
+      x-native-app: true
       tags:
       - tables
       summary: Update row
@@ -5511,6 +5648,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteTableRow
+      x-native-app: true
       tags:
       - tables
       summary: Delete row
@@ -5539,6 +5677,7 @@ paths:
       operationId: streamChannels
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: Stream channel activity
@@ -5582,6 +5721,7 @@ paths:
       operationId: getChannel
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: Get a channel
@@ -5608,6 +5748,7 @@ paths:
       operationId: listChannelMembers
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: List channel members
@@ -5675,6 +5816,7 @@ paths:
       operationId: listChannelMessages
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: List channel messages
@@ -5728,6 +5870,7 @@ paths:
       operationId: createChannelMessage
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: Create a channel message
@@ -5768,6 +5911,7 @@ paths:
       operationId: addChannelReaction
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: Add a channel reaction
@@ -5807,6 +5951,7 @@ paths:
       operationId: updateChannelReadState
       x-public: true
       x-external-agent: true
+      x-native-app: true
       tags:
       - channels
       summary: Update channel read state
@@ -6100,6 +6245,7 @@ paths:
   /v1/artifacts:
     get:
       operationId: listArtifacts
+      x-native-app: true
       tags:
       - artifacts
       summary: List artifacts
@@ -6168,6 +6314,7 @@ paths:
           With `latest_only=true`, this matches the creator of the returned current version.
       - $ref: '#/components/parameters/LibraryPlaceParam'
       - $ref: '#/components/parameters/LibrarySpaceParam'
+      - $ref: '#/components/parameters/LibraryProjectParam'
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
       responses:
@@ -6183,6 +6330,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: createArtifact
+      x-native-app: true
       tags:
       - artifacts
       summary: Create artifact
@@ -6245,6 +6393,7 @@ paths:
   /v1/artifacts/{artifact_id}:
     get:
       operationId: getArtifact
+      x-native-app: true
       tags:
       - artifacts
       summary: Get artifact
@@ -6293,6 +6442,7 @@ paths:
   /v1/artifacts/{artifact_id}/content:
     get:
       operationId: getArtifactContent
+      x-native-app: true
       tags:
       - artifacts
       summary: Get artifact content
@@ -6411,6 +6561,7 @@ paths:
   /v1/library/files:
     get:
       operationId: listLibraryFiles
+      x-native-app: true
       tags:
       - library
       summary: List library files
@@ -6646,7 +6797,7 @@ paths:
       description: |-
         Moves a file between places, which is how it is shared or taken back. Moving into the company's files makes the whole lineage readable by every member and detaches the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`, never organization administration. Moving a file the company owns into a person's files takes an administrator, so a file nobody owns cannot be claimed by whoever gets there first. A destination path that is already taken is always refused.
 
-        A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone owns the project. A move out of a project Everyone owns into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
+        A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone is on the project's list. A move out of a project with Everyone on its list into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
       requestBody:
@@ -6712,6 +6863,7 @@ paths:
   /v1/library/folders:
     get:
       operationId: listLibraryFolders
+      x-native-app: true
       tags:
       - library
       summary: List library folders
@@ -7177,10 +7329,13 @@ components:
         - company
         - personal
         - space
+        - project
       description: Narrows the listing to one section of the Library. `company` is the company's
         files, which everyone in the organization can read. `personal` is the caller's own
         files, which only the caller can read. `space` is a space, named by `space_id`, which
-        only its people can read. Omit it to list every section the caller can read.
+        only its people can read. `project` is a project's files, named by `project_id`, which
+        only the people who reach the project can read. Omit it to list every section the
+        caller can read; that never includes project files.
     LibrarySpaceParam:
       name: space_id
       in: query
@@ -7188,6 +7343,13 @@ components:
       schema:
         type: string
       description: The space ID, when `place` is `space`.
+    LibraryProjectParam:
+      name: project_id
+      in: query
+      required: false
+      schema:
+        type: string
+      description: The project ID, when `place` is `project`.
     DocumentTemplateFormatParam:
       name: format
       in: path
@@ -7254,11 +7416,11 @@ components:
       description: The project's ID.
       schema:
         type: string
-    ProjectPrincipalID:
-      name: principal_id
+    ProjectTypeID:
+      name: project_type_id
       in: path
       required: true
-      description: The invited person.
+      description: The project type's ID.
       schema:
         type: string
   responses:
@@ -7739,10 +7901,11 @@ components:
       - organization
       - restricted
       - private
+      - project
       description: |-
         Who, inside the org that owns this agent, may reach it at all.
 
-        `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+        `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
 
         Agent create requests default to `private` when this field is omitted.
 
@@ -7876,6 +8039,16 @@ components:
           description: 'Who may reach this agent. Read from the stored agent row at every
             gate: it is never supplied by a definition document, an invoke `definition_config`,
             or a client-side list filter.'
+        project_id:
+          type: string
+          readOnly: true
+          description: The project a `project` assistant belongs to. Absent for every other
+            assistant.
+        project_name:
+          type: string
+          readOnly: true
+          description: The name of the project in `project_id`, when the list that returned
+            this agent resolved it.
         member_count:
           type: integer
           description: How many principals are in this agent's audience. Zero for an `organization`
@@ -8118,6 +8291,11 @@ components:
           type: string
           description: Project the chat is in. Absent for a chat in no project. A chat in
             a project uses the project's instructions and stays in it.
+        project_name:
+          type: string
+          readOnly: true
+          description: Name of the project in `project_id`, set on the chats a session list
+            returns. Absent for a chat in no project.
         title:
           type: string
           description: Human-readable session title.
@@ -11574,6 +11752,25 @@ components:
         reason:
           type: string
           maxLength: 200
+    BrowserSignInRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - computer_id
+      - computer_name
+      - site
+      description: 'A sign-in request''s card: an assistant needs a sign-in for `site` on
+        the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer
+        the interaction''s `outcome` question with `saved`; Dismiss answers `dismissed`. The
+        password never goes in the answer.'
+      properties:
+        computer_id:
+          type: string
+        computer_name:
+          type: string
+        site:
+          type: string
+          description: The site the assistant asked for, such as `wsj.com`.
     HeldCallApproval:
       type: object
       additionalProperties: false
@@ -11821,6 +12018,18 @@ components:
           nullable: true
           description: Canonical principal ID of the person the asking assistant's turn ran
             for; null when the interaction was not raised by an assistant on a person's behalf.
+        project_id:
+          type: string
+          nullable: true
+          description: The project of the chat, routine run, or workflow run the interaction
+            was asked from, recorded when it was created. Null when the source is in no project,
+            or for a person asked from a conversation they cannot use.
+        project_name:
+          type: string
+          readOnly: true
+          description: Name of the project in `project_id`. Absent when the caller cannot
+            open that project, when the organization has projects off, and when `project_id`
+            is null.
         owner:
           $ref: '#/components/schemas/ResourceOwner'
           description: Interactions are team-governed; their explicit targets are the audience
@@ -11966,6 +12175,14 @@ components:
           nullable: true
           readOnly: true
           description: What a takeover request asks. Present only when `kind` is `request_takeover`.
+        sign_in_request:
+          type: object
+          allOf:
+          - $ref: '#/components/schemas/BrowserSignInRequest'
+          nullable: true
+          readOnly: true
+          description: What a sign-in request asks. Present only on a request Mobius opened
+            for `computer_browser_sign_in`.
         source_conversation:
           type: object
           allOf:
@@ -12750,7 +12967,11 @@ components:
           description: 'Who this agent is for: its kind, which cannot change after create.
             Custody follows from it: a `private` agent is in its one member''s custody, a
             `restricted` or `organization` agent in the team''s. Omit for `private` on the
-            employee API.'
+            employee API. `project` requires `project_id`.'
+        project_id:
+          type: string
+          description: 'The project a `project` assistant belongs to. Set it only with `visibility:
+            project`. The caller must manage the open project. It cannot change after create.'
         members:
           type: array
           description: |-
@@ -13508,6 +13729,15 @@ components:
           $ref: '#/components/schemas/ResourcePosture'
         viewer_actions:
           $ref: '#/components/schemas/ViewerActions'
+        project_id:
+          type: string
+          description: The project this skill belongs to. Every assistant that works in the
+            project follows it, with no assignment. Absent for an organization skill.
+        replaces_org_skill:
+          type: string
+          description: The ID of the organization skill with the same name, which this project
+            skill replaces in the project's work. Absent when no organization skill has the
+            name.
         allowed_actions:
           type: array
           description: |-
@@ -14097,6 +14327,7 @@ components:
       description: 'Live pulse: a helper''s whole state, sent on every change (made, started,
         a step starts or ends, ended). Not stored; a reconnect reads it from the snapshot.'
     SessionTranscriptFrame:
+      x-open-enum: true
       oneOf:
       - $ref: '#/components/schemas/MessageUpsertFrame'
       - $ref: '#/components/schemas/MessageBlockFrame'
@@ -15754,6 +15985,12 @@ components:
           description: The newest successful publish destinations, in chronological order.
           items:
             $ref: '#/components/schemas/ArtifactDelivery'
+        front_matter:
+          type: object
+          additionalProperties: true
+          description: Properties read from the YAML front matter at the top of a text file,
+            such as Markdown, as written. Rebuilt from the content on every write, so a rename
+            never changes it. Absent when the file is not text or has no front matter.
       example:
         id: art_2m7q9x5v3p8n4r6t
         owner:
@@ -15783,9 +16020,9 @@ components:
         its creator''s departure, and must name at least one responsible person. A routine
         installed from a blueprint has none while it waits for setup, and naming one is part
         of turning it on. `project` belongs to the project in `project_id`: everyone who reaches
-        the project sees it, and it runs as a responsible person from the project''s owning
-        group who accepted it. It is set by creating the routine with `project_id`, never
-        asked for.'
+        the project sees it, and it runs as a responsible person who can work in the project
+        and accepted it. It is set by creating the routine with `project_id`, never asked
+        for.'
     RoutineManagedBy:
       type: string
       enum:
@@ -16075,11 +16312,11 @@ components:
           description: 'Creates the routine in this open project, as project work: it belongs
             to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs''
             chats and files are the project''s, and everyone in the project sees it. The creator
-            must be in the project''s owning group and becomes its first responsible person,
+            must be able to work in the project and becomes its first responsible person,
             accepted; `responsible_principal_ids` may name only them. Followers must be in
-            the project. The assistant must be one everyone in the project can use: a team
-            assistant, or a group assistant whose members include all of them. A project the
-            caller does not reach answers 404.'
+            the project. The assistant must be a team assistant, whoever is in the project;
+            a group assistant or a person''s own assistant is refused with `409 conflict`.
+            A project the caller does not reach answers 404.'
     RoutineUpdateRequest:
       type: object
       additionalProperties: false
@@ -16157,6 +16394,24 @@ components:
           allOf:
           - $ref: '#/components/schemas/RoutineManagedBy'
           description: Only a person may change this. An agent manager receives 403.
+        project_id:
+          type: string
+          description: 'Move the routine into this project. The project then holds it, as
+            it holds a routine made there: everyone in the project sees it, and its runs use
+            only company accounts granted to the whole team. Only a routine in no project
+            moves: a routine already in another project is refused with `409 conflict`, because
+            a routine never moves between projects or out of one. Sending the project the
+            routine is already in changes nothing. Only the owner moves a person''s routine,
+            and they become responsible for it; only an Admin moves a team routine, which
+            keeps the responsible people who work in the project. The caller must be able
+            to add work to the project, which must be open. The routine keeps its assistant,
+            which must be a team assistant, as for a routine made in the project. It keeps
+            its accounts, which are not granted or widened. A routine whose assistant does
+            not qualify, or that starts on an event, posts its results to a chat app, uses
+            an account in a person''s own name, or uses a company account its assistant may
+            use only for some people, is refused with `409 conflict`, naming what to change.
+            Send it alone: with any other field the request is refused with `400 bad_request`.
+            Requires the projects feature.'
     Routine:
       type: object
       additionalProperties: false
@@ -16292,9 +16547,9 @@ components:
           type: string
           description: 'Why the routine is paused. For a project routine the project sets
             four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left`
-            (the person who accepted it left the project''s owning group; name someone else),
-            `project_closed` (reopening the project resumes it), and `assistant_audience`
-            (its assistant no longer reaches everyone in the project).'
+            (the person who accepted it lost access to the project; name someone else), `project_closed`
+            (reopening the project resumes it), and `assistant_audience` (its assistant is
+            turned off or is not a team assistant).'
         attention:
           type: string
           enum:
@@ -16748,6 +17003,10 @@ components:
           type: string
           minLength: 1
           description: Markdown instructions loaded when the skill is active.
+        project_id:
+          type: string
+          description: Create the skill in this project. The caller must manage the open project.
+            It cannot change after create, and an update ignores it.
         allowed_actions:
           type: array
           default: []
@@ -16787,6 +17046,16 @@ components:
         - github.create_review_comment
         tags:
           owner: product
+    CopySkillRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - project_id
+      properties:
+        project_id:
+          type: string
+          minLength: 1
+          description: The project to copy the skill into.
     ImportSkillRequest:
       type: object
       additionalProperties: false
@@ -17887,6 +18156,18 @@ components:
           $ref: '#/components/schemas/TableSchema'
           description: Replacement column and index definition. The identity column and required
             column settings are immutable after creation; newly added columns must be optional.
+        project_id:
+          type: string
+          description: 'Move the table into this project. The project then owns it, as it
+            owns a table made there: only people who reach the project see it, and the caller
+            manages its setup there. Only a table in no project moves: a table already in
+            another project is refused with `409 conflict`, because a table never moves between
+            projects or out of one. Sending the project the table is already in changes nothing.
+            The caller must be able to manage the table and to add work to the project, which
+            must be open. A table with another table of its name in the project, a synced
+            table, or a table whose links would cross the project''s boundary is refused with
+            `409 conflict`. Send it alone: with any other field the request is refused with
+            `400 bad_request`. Requires the projects feature.'
     TableRow:
       type: object
       additionalProperties: false
@@ -18169,9 +18450,16 @@ components:
         id:
           type: string
           description: Channel ID.
+        project_id:
+          type: string
+          description: The project this channel belongs to. Absent for organization channels.
+        project_closed:
+          type: boolean
+          description: True when the channel's project is closed and read-only. Absent otherwise.
         name:
           type: string
-          description: Lowercase slug, unique in the organization. Never changes.
+          description: Lowercase slug, unique in the organization (or within its project).
+            Never changes.
         topic:
           type: string
           description: One line describing the channel. May be empty.
@@ -18866,6 +19154,7 @@ components:
           description: Unread mentions after the change.
     ChannelStreamFrameType:
       type: string
+      x-open-enum: true
       enum:
       - channel.change
       - channel.typing
@@ -18878,6 +19167,7 @@ components:
       - agent.interrupt
       - agent.answer
       - external_agent.channels
+      - channel.alert
       description: '`channel.change`: one change-log row, with the message it names. `channel.typing`:
         a member is typing. `channel.read`: the caller''s read position moved in another tab.
         `channel.membership`: the caller''s channel set changed; refetch the channel list.
@@ -18889,7 +19179,22 @@ components:
         to the agent''s open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id`
         in the next status. `external_agent.channels` (an external agent''s stream only):
         the channels the agent is in changed, and the stream now carries the new set; refetch
-        `getExternalAgent` for `channels`. Ignore a frame type you do not know.'
+        `getExternalAgent` for `channels`. `channel.alert` (a person''s stream only): a new
+        message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`.
+        It is live only: it is not in the change log and a reconnect never replays it. Ignore
+        a frame type you do not know.'
+    ChannelAlertReason:
+      type: string
+      x-open-enum: true
+      enum:
+      - mention
+      - answer
+      - thread
+      - all
+      description: 'Why a `channel.alert` frame was sent. `mention`: the message names you.
+        `answer`: an assistant''s reply to a request you made. `thread`: a reply in a thread
+        you started or replied in. `all`: a new message in a channel you set to All. Ignore
+        a reason you do not know.'
     ChannelChangeKind:
       type: string
       enum:
@@ -18937,6 +19242,8 @@ components:
             reconnect later. Only for an external agent: `replaced` (a newer stream of the
             same agent took over; do not reconnect) and `revoked` (the agent is disconnected;
             stop). Ignore a reason you do not know and reconnect later.'
+        alert_reason:
+          $ref: '#/components/schemas/ChannelAlertReason'
         addressed_to_you:
           type: boolean
           description: Only for an external agent, on the `message.posted` change of a message

@@ -130,8 +130,9 @@ func registerArtifactsCommands(app *cli.App) {
 			cli.Bool("no-recursive", "").Help("Turn off --recursive, which the server applies by default."),
 			cli.String("agent-id", "").Help("Only files this assistant made, in any folder. An assistant picks a folder for each file, so its files are not in one place."),
 			cli.String("created-by", "").Help("Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version."),
-			cli.String("place", "").Help("Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read."),
+			cli.String("place", "").Help("Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files."),
 			cli.String("space-id", "").Help("The space ID, when `place` is `space`."),
+			cli.String("project-id", "").Help("The project ID, when `place` is `project`."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 		).
@@ -184,6 +185,10 @@ func registerArtifactsCommands(app *cli.App) {
 			if ctx.IsSet("space-id") {
 				v := api.LibrarySpaceParam(ctx.String("space-id"))
 				params.SpaceId = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := api.LibraryProjectParam(ctx.String("project-id"))
+				params.ProjectId = &v
 			}
 			if ctx.IsSet("cursor") {
 				v := api.CursorParam(ctx.String("cursor"))

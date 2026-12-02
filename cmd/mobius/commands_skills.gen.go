@@ -19,6 +19,42 @@ import (
 func registerSkillsCommands(app *cli.App) {
 	skillsGrp := app.Group("skills").Description("Skill templates that shape agent behavior and tool access")
 	skillsGrp.Alias("skill")
+	skillsGrp.Command("copy").
+		Description("Copy a skill into a project").
+		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
+		Flags(
+			cli.String("project-id", "").Help("[required] The project to copy the skill into."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := ctx.Arg(0)
+			var body api.CopySkillJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("project-id") {
+				body.ProjectId = ctx.String("project-id")
+			}
+			if body.ProjectId == "" {
+				return fmt.Errorf("--project-id is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.CopySkillWithResponse(ctx.Context(), p0, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "copySkill", resp.StatusCode(), resp.Body)
+		})
+
 	skillsGrp.Command("create").
 		Description("Create skill").
 		Flags(
@@ -27,6 +63,7 @@ func registerSkillsCommands(app *cli.App) {
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
 			cli.String("owner", "").Help("The human, team, or Library space responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
 			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
 			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
@@ -67,6 +104,10 @@ func registerSkillsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "owner", ctx.String("owner"), &body.Owner); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("recommended-actions") {
 				v := ctx.Strings("recommended-actions")
@@ -140,6 +181,9 @@ func registerSkillsCommands(app *cli.App) {
 
 	skillsGrp.Command("list").
 		Description("List skills").
+		Flags(
+			cli.String("project-id", "").Help("List this project's skills instead of the organization's."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -147,7 +191,12 @@ func registerSkillsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			resp, err := client.ListSkillsWithResponse(ctx.Context())
+			params := &api.ListSkillsParams{}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
+			}
+			resp, err := client.ListSkillsWithResponse(ctx.Context(), params)
 			if err != nil {
 				return err
 			}
@@ -163,6 +212,7 @@ func registerSkillsCommands(app *cli.App) {
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
 			cli.String("owner", "").Help("The human, team, or Library space responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
 			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
 			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
@@ -204,6 +254,10 @@ func registerSkillsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "owner", ctx.String("owner"), &body.Owner); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("recommended-actions") {
 				v := ctx.Strings("recommended-actions")

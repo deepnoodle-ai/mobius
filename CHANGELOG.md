@@ -22,9 +22,17 @@ the caller may do in `viewer_actions` (`view`, `work_with`, `manage`,
   `create-folder`, `delete-folder`, and `move-folder`.
 - Library trash: `restoreLibraryFile` (`library restore`), `permanent` on
   `deleteLibraryFile`, `trashed` on `listLibraryFiles`, and `project` places.
-- `project_id` on sessions (create, update, list filter), routines, tables,
-  and the invocation and billing usage event list filters.
+- `project_id` on sessions (with `projects=all`), routines (with occurrence
+  filter and moves), tables (with moves), artifacts (`place=project`),
+  interactions, channels (`project_closed`), and invocation/billing filters;
+  `project_name` on agents, sessions, and interactions.
+- Project skills and assistants: `copySkill` (`skills copy`), `project_id` on
+  skills (create, list filter) and agents (`visibility: project`, create, list
+  filter, `grant_connection_id`), and `replaces_org_skill` on `Skill`.
 - `acceptRoutineResponsibility` (`routines accept`) and `RoutineAcceptance`.
+- `Artifact.front_matter`, `Interaction.sign_in_request`
+  (`BrowserSignInRequest`), and `channel.alert` stream frames
+  (`ChannelAlertReason` and `alert_reason`).
 
 ### Changed
 

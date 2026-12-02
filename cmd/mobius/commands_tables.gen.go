@@ -415,6 +415,7 @@ func registerTablesCommands(app *cli.App) {
 			cli.String("description", "").Help("Optional human-readable description of the table."),
 			cli.String("instructions", "").Help("Optional author guidance for how this table should be used (e.g. surfaced to agents). Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("Table name (lowercase, snake_case); unique within the org."),
+			cli.String("project-id", "").Help("Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature."),
 			cli.String("schema", "").Help("Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -446,12 +447,16 @@ func registerTablesCommands(app *cli.App) {
 				v := ctx.String("name")
 				body.Name = &v
 			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
+			}
 			if ctx.IsSet("schema") {
 				if err := decodeFlagJSON(ctx, "schema", ctx.String("schema"), &body.Schema); err != nil {
 					return err
 				}
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("description") && !ctx.IsSet("instructions") && !ctx.IsSet("name") && !ctx.IsSet("schema") {
+			if ctx.String("file") == "" && !ctx.IsSet("description") && !ctx.IsSet("instructions") && !ctx.IsSet("name") && !ctx.IsSet("project-id") && !ctx.IsSet("schema") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {

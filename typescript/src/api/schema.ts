@@ -1140,7 +1140,7 @@ export interface paths {
          * Create session attachment
          * @description Uploads one document or image into server-managed artifact storage. Readable attachments are bound immutably to this session; PDFs over 30 MiB become durable Library files with a session reference instead. DOCX, XLSX, and PPTX uploads start asynchronous Markdown conversion through the document service. The returned `content_block` is the canonical block callers append in a session message or turn input.
          *
-         *     Accepts PDF up to 100 MiB and 500 pages for inspection, DOCX, XLSX, or PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Mobius detects the media type from the bytes and does not trust the multipart MIME declaration. PDFs over 5 MiB are delivered through their bounded inspection rather than as binary model input. PDFs over 30 MiB are stored in the Library and inspected before the turn so the assistant can search and read them. Cloud Run clients must use the staged PDF chunk and complete endpoints for files over 30 MiB because this multipart route uses HTTP/1. A message can contain up to 100 MiB of attachments. The feature must be enabled for the organization.
+         *     Accepts PDF up to 100 MiB and 2,000 pages for inspection, DOCX, XLSX, or PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Mobius detects the media type from the bytes and does not trust the multipart MIME declaration. PDFs over 5 MiB are delivered through their bounded inspection rather than as binary model input. PDFs over 30 MiB are stored in the Library and inspected before the turn so the assistant can search and read them. Cloud Run clients must use the staged PDF chunk and complete endpoints for files over 30 MiB because this multipart route uses HTTP/1. A message can contain up to 100 MiB of attachments. The feature must be enabled for the organization.
          */
         post: operations["createSessionAttachment"];
         delete?: never;
@@ -1222,7 +1222,7 @@ export interface paths {
          * Create session artifact reference
          * @description Authorizes an existing library artifact for delivery to this session's turns and returns the same `content_block` shape the attachment endpoint returns. Nothing is uploaded or copied: the library file stays the single stored copy, and the server records the authorization so prompt-time delivery can re-check it without a caller.
          *
-         *     The file must be readable by the caller, must not itself be another session's attachment, and must satisfy the same delivery limits as an upload: PDF (up to 100 MiB and 500 pages for inspection; files over 30 MiB remain in Library storage and are referenced), DOCX, XLSX, PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Content type is confirmed from the stored bytes. A private session may reference only its owner's own files; an organization-visible session may reference only organization-visible files.
+         *     The file must be readable by the caller, must not itself be another session's attachment, and must satisfy the same delivery limits as an upload: PDF (up to 100 MiB and 2,000 pages for inspection; files over 30 MiB remain in Library storage and are referenced), DOCX, XLSX, PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Content type is confirmed from the stored bytes. A private session may reference only its owner's own files; an organization-visible session may reference only organization-visible files.
          */
         post: operations["createSessionArtifactReference"];
         delete?: never;
@@ -1838,7 +1838,7 @@ export interface paths {
         put?: never;
         /**
          * Accept responsibility for a project routine
-         * @description The caller takes on a project routine they were named responsible for. Its runs then act for them. A routine that waited for someone to accept it resumes, unless its project is closed or its assistant does not reach everyone in the project. The response says what the caller took on: the connected accounts the routine uses, and that its output goes to everyone in the project. Accepting twice changes nothing. Only a person in the group that owns the project, named responsible, may accept.
+         * @description The caller takes on a project routine they were named responsible for. Its runs then act for them. A routine that waited for someone to accept it resumes, unless its project is closed or its assistant is turned off or is not a team assistant. The response says what the caller took on: the connected accounts the routine uses, and that its output goes to everyone in the project. Accepting twice changes nothing. Only a person in the group that owns the project, named responsible, may accept.
          */
         post: operations["acceptRoutineResponsibility"];
         delete?: never;
@@ -1966,7 +1966,7 @@ export interface paths {
         };
         /**
          * List skills
-         * @description Returns the organization's skills that the caller can see.
+         * @description Returns the organization's skills that the caller can see. With `project_id`, returns that project's skills instead, for a person who can work in the project.
          */
         get: operations["listSkills"];
         put?: never;
@@ -2024,6 +2024,28 @@ export interface paths {
          * @description Deletes a skill. The skill is automatically detached from any agents that reference it, so deletion is never blocked by existing assignments.
          */
         delete: operations["deleteSkill"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/skills/{skill_id}/copy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a skill into a project
+         * @description Copies one of the caller's own skills into a project, as a project skill. Everyone who works in the project can read the copy, and every assistant working there follows it. The original stays where it is, and the two are separate afterward. To take it back out, a manager of the project deletes the copy.
+         *
+         *     Only the skill's owner copies it: a team skill, or a skill another person shared, is refused. The caller must manage the open project. A project that already has a skill with the same name refuses the copy. A project skill is never copied. Requires the projects feature.
+         */
+        post: operations["copySkill"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -2209,6 +2231,8 @@ export interface paths {
         /**
          * Update table
          * @description Updates table metadata or schema. A table's identity column, secondary key column, and required column settings are immutable after creation.
+         *
+         *     A move into a project (`project_id`) is sent alone. A request that sets `project_id` together with any other field is refused with `400 bad_request` and changes nothing; send the other changes in a separate request.
          */
         patch: operations["updateTable"];
         trace?: never;
@@ -2895,7 +2919,7 @@ export interface paths {
          * Move library file
          * @description Moves a file between places, which is how it is shared or taken back. Moving into the company's files makes the whole lineage readable by every member and detaches the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`, never organization administration. Moving a file the company owns into a person's files takes an administrator, so a file nobody owns cannot be claimed by whoever gets there first. A destination path that is already taken is always refused.
          *
-         *     A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone owns the project. A move out of a project Everyone owns into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
+         *     A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone is on the project's list. A move out of a project with Everyone on its list into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
          */
         post: operations["moveLibraryFile"];
         delete?: never;
@@ -3178,7 +3202,7 @@ export interface components {
         /**
          * @description Who, inside the org that owns this agent, may reach it at all.
          *
-         *     `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member.
+         *     `organization` is reachable by any org member. `restricted` is reachable only by the agent's listed members. `private` is reachable only by its single member. `project` is reachable by the people who can work in its project (`project_id`), and it works only in that project.
          *
          *     Agent create requests default to `private` when this field is omitted.
          *
@@ -3187,7 +3211,7 @@ export interface components {
          *     Because agent memory is keyed by `(org, agent, user, key)` and every read is scoped to one agent, narrowing who can reach an agent narrows its shared memory layer by construction. Group memory needs no separate store.
          * @enum {string}
          */
-        AgentVisibility: "organization" | "restricted" | "private";
+        AgentVisibility: "organization" | "restricted" | "private" | "project";
         /**
          * @description Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
          * @enum {string}
@@ -3257,6 +3281,10 @@ export interface components {
             status: components["schemas"]["AgentStatus"];
             /** @description Who may reach this agent. Read from the stored agent row at every gate: it is never supplied by a definition document, an invoke `definition_config`, or a client-side list filter. */
             visibility: components["schemas"]["AgentVisibility"];
+            /** @description The project a `project` assistant belongs to. Absent for every other assistant. */
+            readonly project_id?: string;
+            /** @description The name of the project in `project_id`, when the list that returned this agent resolved it. */
+            readonly project_name?: string;
             /** @description How many principals are in this agent's audience. Zero for an `organization` agent, which carries no member rows. */
             member_count?: number;
             viewer_actions?: components["schemas"]["ViewerActions"];
@@ -3379,6 +3407,8 @@ export interface components {
             container?: components["schemas"]["ResourceContainer"];
             /** @description Project the chat is in. Absent for a chat in no project. A chat in a project uses the project's instructions and stays in it. */
             project_id?: string;
+            /** @description Name of the project in `project_id`, set on the chats a session list returns. Absent for a chat in no project. */
+            readonly project_name?: string;
             /** @description Human-readable session title. */
             title: string;
             /** @description Lifecycle status of the session. */
@@ -5190,6 +5220,13 @@ export interface components {
             computer_name: string;
             reason: string;
         };
+        /** @description A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer. */
+        BrowserSignInRequest: {
+            computer_id: string;
+            computer_name: string;
+            /** @description The site the assistant asked for, such as `wsj.com`. */
+            site: string;
+        };
         HeldCallApproval: {
             assistant_name?: string;
             account?: string;
@@ -5303,6 +5340,10 @@ export interface components {
             created_by?: string | null;
             /** @description Canonical principal ID of the person the asking assistant's turn ran for; null when the interaction was not raised by an assistant on a person's behalf. */
             on_behalf_of?: string | null;
+            /** @description The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use. */
+            project_id?: string | null;
+            /** @description Name of the project in `project_id`. Absent when the caller cannot open that project, when the organization has projects off, and when `project_id` is null. */
+            readonly project_name?: string;
             /** @description Interactions are team-governed; their explicit targets are the audience boundary. */
             owner: components["schemas"]["ResourceOwner"];
             visibility: components["schemas"]["ResourceVisibility"];
@@ -5375,6 +5416,8 @@ export interface components {
             readonly held_calls?: components["schemas"]["HeldCallApproval"] | null;
             /** @description What a takeover request asks. Present only when `kind` is `request_takeover`. */
             readonly computer_takeover?: components["schemas"]["ComputerTakeoverRequest"] | null;
+            /** @description What a sign-in request asks. Present only on a request Mobius opened for `computer_browser_sign_in`. */
+            readonly sign_in_request?: components["schemas"]["BrowserSignInRequest"] | null;
             /** @description The conversation whose assistant asked this question. A caller who can read that conversation gets it on get and list reads whenever an assistant asked from one. Null for questions no conversation asked. Omitted for a person this interaction asks who cannot use the conversation (see asker_name). */
             source_conversation?: components["schemas"]["InteractionSourceConversation"] | null;
             /** @description Optional per-interaction delivery override. When absent, the dispatcher delivers to the app inbox only. */
@@ -5766,8 +5809,10 @@ export interface components {
             thinking_effort?: components["schemas"]["ThinkingEffort"];
             /** @description Initial labels used for filtering, ownership, or automation. */
             tags?: components["schemas"]["TagMap"];
-            /** @description Who this agent is for: its kind, which cannot change after create. Custody follows from it: a `private` agent is in its one member's custody, a `restricted` or `organization` agent in the team's. Omit for `private` on the employee API. */
+            /** @description Who this agent is for: its kind, which cannot change after create. Custody follows from it: a `private` agent is in its one member's custody, a `restricted` or `organization` agent in the team's. Omit for `private` on the employee API. `project` requires `project_id`. */
             visibility?: components["schemas"]["AgentVisibility"];
+            /** @description The project a `project` assistant belongs to. Set it only with `visibility: project`. The caller must manage the open project. It cannot change after create. */
+            project_id?: string;
             /**
              * @description The audience for a `restricted` or `private` agent, written in the same transaction as the agent row.
              *
@@ -6193,6 +6238,10 @@ export interface components {
             container: components["schemas"]["ResourceContainer"];
             posture: components["schemas"]["ResourcePosture"];
             viewer_actions?: components["schemas"]["ViewerActions"];
+            /** @description The project this skill belongs to. Every assistant that works in the project follows it, with no assignment. Absent for an organization skill. */
+            project_id?: string;
+            /** @description The ID of the organization skill with the same name, which this project skill replaces in the project's work. Absent when no organization skill has the name. */
+            replaces_org_skill?: string;
             /**
              * @description Canonical action names, wildcard selectors, or group references naming the actions this skill needs. Uses the same selector vocabulary as agent action selections.
              *
@@ -7400,6 +7449,10 @@ export interface components {
             source?: components["schemas"]["ArtifactSource"];
             /** @description The newest successful publish destinations, in chronological order. */
             readonly delivered_to?: components["schemas"]["ArtifactDelivery"][];
+            /** @description Properties read from the YAML front matter at the top of a text file, such as Markdown, as written. Rebuilt from the content on every write, so a rename never changes it. Absent when the file is not text or has no front matter. */
+            front_matter?: {
+                [key: string]: unknown;
+            };
         };
         /**
          * @description V1 accepts invoke; notify is reserved and returns unsupported_routine_kind.
@@ -7407,7 +7460,7 @@ export interface components {
          */
         RoutineKind: "invoke" | "notify";
         /**
-         * @description Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person from the project's owning group who accepted it. It is set by creating the routine with `project_id`, never asked for.
+         * @description Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person who can work in the project and accepted it. It is set by creating the routine with `project_id`, never asked for.
          * @enum {string}
          */
         RoutineOwnerKind: "person" | "team" | "project";
@@ -7546,7 +7599,7 @@ export interface components {
             responsible_principal_ids?: string[];
             /** @description Principals who opt into the routine's results. The creator is added automatically. */
             follower_principal_ids?: string[];
-            /** @description Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be in the project's owning group and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be one everyone in the project can use: a team assistant, or a group assistant whose members include all of them. A project the caller does not reach answers 404. */
+            /** @description Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404. */
             project_id?: string;
         };
         RoutineUpdateRequest: {
@@ -7592,6 +7645,8 @@ export interface components {
             daily_ceiling_milli?: number;
             /** @description Only a person may change this. An agent manager receives 403. */
             managed_by?: components["schemas"]["RoutineManagedBy"];
+            /** @description Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature. */
+            project_id?: string;
         };
         Routine: {
             /** @description Immutable follow target from the event catalog. Null or event creates a conversation per event; routine shares one conversation; custom evaluates follow_key. Provider targets derive the event subscription. */
@@ -7651,7 +7706,7 @@ export interface components {
             /** @description Reasoning effort every run uses. Absent when runs use the assistant's. */
             thinking_effort?: components["schemas"]["ThinkingEffort"];
             status: components["schemas"]["RoutineStatus"];
-            /** @description Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it left the project's owning group; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant no longer reaches everyone in the project). */
+            /** @description Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off or is not a team assistant). */
             pause_reason?: string;
             /**
              * @description Caller-specific persistent attention state. Absence does not prove provider connectivity.
@@ -7875,6 +7930,8 @@ export interface components {
             description?: string;
             /** @description Markdown instructions loaded when the skill is active. */
             instructions: string;
+            /** @description Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it. */
+            project_id?: string;
             /**
              * @description Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing.
              * @default []
@@ -7896,6 +7953,10 @@ export interface components {
             visibility?: components["schemas"]["ResourceVisibility"];
             /** @description Labels to apply to the skill. */
             tags?: components["schemas"]["TagMap"];
+        };
+        CopySkillRequest: {
+            /** @description The project to copy the skill into. */
+            project_id: string;
         };
         ImportSkillRequest: {
             /** @description Full skill document, optionally with YAML frontmatter. */
@@ -8495,6 +8556,8 @@ export interface components {
             instructions?: string;
             /** @description Replacement column and index definition. The identity column and required column settings are immutable after creation; newly added columns must be optional. */
             schema?: components["schemas"]["TableSchema"];
+            /** @description Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature. */
+            project_id?: string;
         };
         /**
          * @description One stored row in a table.
@@ -8667,7 +8730,11 @@ export interface components {
         Channel: {
             /** @description Channel ID. */
             id: string;
-            /** @description Lowercase slug, unique in the organization. Never changes. */
+            /** @description The project this channel belongs to. Absent for organization channels. */
+            project_id?: string;
+            /** @description True when the channel's project is closed and read-only. Absent otherwise. */
+            project_closed?: boolean;
+            /** @description Lowercase slug, unique in the organization (or within its project). Never changes. */
             name: string;
             /** @description One line describing the channel. May be empty. */
             topic: string;
@@ -9016,10 +9083,15 @@ export interface components {
             mention_count: number;
         };
         /**
-         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. Ignore a frame type you do not know.
+         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
          * @enum {string}
          */
-        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels";
+        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert";
+        /**
+         * @description Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
+         * @enum {string}
+         */
+        ChannelAlertReason: "mention" | "answer" | "thread" | "all";
         /**
          * @description What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
          * @enum {string}
@@ -9045,6 +9117,7 @@ export interface components {
             last_read_seq?: number;
             /** @description Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later. */
             reason?: string;
+            alert_reason?: components["schemas"]["ChannelAlertReason"];
             /** @description Only for an external agent, on the `message.posted` change of a message that woke it. Absent on every other frame. */
             addressed_to_you?: boolean;
             /** @description The external agent an `external_agent.status` frame is about. */
@@ -9566,10 +9639,12 @@ export interface components {
         ExternalAgentID: string;
         /** @description Channel message ID. */
         ChannelMessageID: string;
-        /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read. */
-        LibraryPlaceParam: "company" | "personal" | "space";
+        /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files. */
+        LibraryPlaceParam: "company" | "personal" | "space" | "project";
         /** @description The space ID, when `place` is `space`. */
         LibrarySpaceParam: string;
+        /** @description The project ID, when `place` is `project`. */
+        LibraryProjectParam: string;
         /** @description Authoring format the template applies to */
         DocumentTemplateFormatParam: "docx" | "pptx";
         /** @description Library file ID (`file_...`), which is not an artifact ID. */
@@ -9588,8 +9663,8 @@ export interface components {
         ProjectMemoryEntryID: string;
         /** @description The project's ID. */
         ProjectID: string;
-        /** @description The invited person. */
-        ProjectPrincipalID: string;
+        /** @description The project type's ID. */
+        ProjectTypeID: string;
     };
     requestBodies: {
         /** @description Outbound signed-context HTTP action request. */
@@ -10952,6 +11027,10 @@ export interface operations {
                 principal_id?: string;
                 /** @description Filter by administrative status (active/inactive), independent of presence. */
                 status?: components["schemas"]["AgentStatus"];
+                /** @description List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list. */
+                project_id?: string;
+                /** @description For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`. */
+                grant_connection_id?: string;
                 /** @description Cursor for pagination (opaque string from previous response) */
                 cursor?: components["parameters"]["CursorParam"];
                 /** @description Maximum number of items to return */
@@ -12029,8 +12108,10 @@ export interface operations {
                 integration_id?: string;
                 /** @description Only include sessions with activity after this timestamp. */
                 since?: string;
-                /** @description List the chats in this project, after a check that the caller is a member or invited. Without it the list holds only chats in no project. No value mixes projects. Requires the projects feature. */
+                /** @description List the chats in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only chats in no project. Requires the projects feature. Cannot be combined with `projects`. */
                 project_id?: string;
+                /** @description `all` lists, and with `q` searches, every chat the caller can reach: chats in no project and chats in every project the caller is a member of or invited to, closed projects included. Chats in projects the caller cannot reach are never listed, org admins included. Each chat in a project carries `project_id` and `project_name`. Without it the list holds only chats in no project. Cannot be combined with `project_id`. */
+                projects?: "all";
                 /** @description Return at most this many sessions per agent, each agent's newest activity first, so one busy agent cannot crowd the others out of the page. `limit` still caps the total. Cannot be combined with `cursor`, `agent_id`, or `agent_name`. */
                 per_agent_limit?: number;
                 /** @description Keep only conversations that contain every word of this text somewhere in the title or in the person's or the assistant's message text. Tool calls and tool results are not searched. Case and accents are ignored, and a word of 3 or more characters also matches longer words that start with it. Uses the table search syntax: `OR` between two words accepts either, and a leading `-` excludes a word. Quoted words must all appear, in any order. A search with no word to find is a 400. The trimmed text must be 2 to 200 characters. Cannot be combined with `per_agent_limit`. With `q`, `limit` is capped at 20, and a search that runs too long is a 503 with code `search_timeout`. */
@@ -13122,6 +13203,8 @@ export interface operations {
                 routine_id?: string;
                 /** @description Narrow to routines one person is the custodian of. Team-custody routines have no owner and never match. */
                 owner_id?: string;
+                /** @description List the runs of one project's routines, after the member check. Without it (and without routine_id) the ledger holds only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404. */
+                project_id?: string;
                 /** @description Narrow to these occurrence statuses. */
                 status?: ("pending" | "admitted" | "completed" | "failed" | "blocked" | "skipped" | "missed")[];
                 /** @description Only occurrences scheduled at or after this time. */
@@ -13602,7 +13685,10 @@ export interface operations {
     };
     listSkills: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description List this project's skills instead of the organization's. */
+                project_id?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -13849,6 +13935,38 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    copySkill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Skill ID. */
+                skill_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CopySkillRequest"];
+            };
+        };
+        responses: {
+            /** @description The copy, in the project. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Skill"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     applyBlueprint: {
@@ -15349,10 +15467,12 @@ export interface operations {
                 agent_id?: string;
                 /** @description Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version. */
                 created_by?: string;
-                /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. Omit it to list every section the caller can read. */
+                /** @description Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files. */
                 place?: components["parameters"]["LibraryPlaceParam"];
                 /** @description The space ID, when `place` is `space`. */
                 space_id?: components["parameters"]["LibrarySpaceParam"];
+                /** @description The project ID, when `place` is `project`. */
+                project_id?: components["parameters"]["LibraryProjectParam"];
                 /** @description Cursor for pagination (opaque string from previous response) */
                 cursor?: components["parameters"]["CursorParam"];
                 /** @description Maximum number of items to return */

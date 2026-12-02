@@ -10,7 +10,7 @@ import (
 
 // ListSkills lists the skills visible to the caller.
 func (c *Client) ListSkills(ctx context.Context) (*api.SkillListResponse, error) {
-	resp, err := c.ac.ListSkillsWithResponse(ctx)
+	resp, err := c.ac.ListSkillsWithResponse(ctx, nil)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list skills: %w", err)
 	}
