@@ -85,6 +85,9 @@ tags:
 - name: library
   x-displayName: Library
   description: Addressing and audience for company and personal library files.
+- name: projects
+  x-displayName: Projects
+  description: Projects API operations.
 paths:
   /v1/api-keys:
     post:
@@ -7009,6 +7012,141 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /v1/projects:
+    get:
+      operationId: listProjects
+      x-native-app: true
+      tags:
+      - projects
+      summary: List projects
+      description: Returns the projects the caller reaches, the ones they pinned first, then
+        open ones, then by name. Closed projects are left out unless `include_closed=true`.
+        An admin may pass `all=true` for every project in the organization. A project the
+        admin does not reach shows the limited view described on `getProject`.
+      parameters:
+      - name: all
+        in: query
+        description: Every project in the organization. Admins only.
+        schema:
+          type: boolean
+      - name: include_closed
+        in: query
+        description: Also return closed projects.
+        schema:
+          type: boolean
+      - name: type_id
+        in: query
+        description: Only the projects of this type.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The projects.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/projects/{project_id}:
+    get:
+      operationId: getProject
+      x-native-app: true
+      tags:
+      - projects
+      summary: Get a project
+      description: Returns a project the caller reaches. An admin who does not reach it, a
+        private project included, sees its name, reference, type, color, whether it is private,
+        access list, people, file count, and when it was created and closed, with `viewer_actions.stop`.
+        That view never includes its description, instructions, who created it, or what it
+        holds. Anyone else gets 404, the same as for a project that does not exist.
+      parameters:
+      - $ref: '#/components/parameters/ProjectID'
+      responses:
+        '200':
+          description: The project.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Project'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/projects/{project_id}/search:
+    get:
+      operationId: searchProject
+      x-native-app: true
+      tags:
+      - projects
+      summary: Search a project's files
+      description: 'Finds the words of `q` in the current version of the files in one project''s
+        files, best match first. With `mode=meaning`, finds the passages closest to `q` in
+        meaning instead, closest first, with no next page. A new or changed file can be found
+        by meaning about a minute after it is added. Search by meaning has a per-organization
+        limit and answers 429 past it. Only someone who reaches the project may search it;
+        anyone else gets 404. Company files and other places are not searched: the project
+        is the scope, read at search time, so a file moved out of the project is not found
+        in it. To find a project''s chats by their words, list sessions with `project_id`
+        and `q`.'
+      parameters:
+      - $ref: '#/components/parameters/ProjectID'
+      - name: mode
+        in: query
+        required: false
+        description: '`words` (the default) or `meaning`.'
+        schema:
+          type: string
+          enum:
+          - words
+          - meaning
+      - name: q
+        in: query
+        required: true
+        description: The words to find. Quote words to find them together.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 500
+      - name: limit
+        in: query
+        required: false
+        description: The most matches to return, up to 50. Defaults to 10.
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 50
+      - name: cursor
+        in: query
+        required: false
+        description: The `next_cursor` of the previous page, with the same `q`.
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The matches.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectSearchResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
 components:
   securitySchemes:
     BearerAuth:
@@ -7642,6 +7780,113 @@ components:
         stop:
           type: boolean
           description: Whether the caller may pause, archive, or delete this resource.
+    AccessRole:
+      type: string
+      enum:
+      - work
+      - manage
+      description: What an access list entry lets its people do. `work` sees everything in
+        the space or project and works with it, as org role allows. `manage` can work, and
+        also renames it, changes its access list, and deletes a space or closes a project.
+        On a group, `manage` means the group's managers manage and its other members work.
+        On Everyone, `manage` means the admins manage.
+    AccessSubjectKind:
+      type: string
+      enum:
+      - group
+      - person
+      - everyone
+      description: Who an access list entry names.
+    AccessEntry:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - role
+      - name
+      description: One entry on a space's or a project's access list.
+      properties:
+        id:
+          type: string
+          description: The entry's ID. Empty for a private space's person before the list
+            is first changed.
+        kind:
+          $ref: '#/components/schemas/AccessSubjectKind'
+        role:
+          $ref: '#/components/schemas/AccessRole'
+        group_id:
+          type: string
+          description: The group's ID, when kind is group.
+        principal_id:
+          type: string
+          description: The person's principal ID, when kind is person.
+        name:
+          type: string
+          description: The group's or person's name. Empty for everyone.
+        email:
+          type: string
+          description: The person's email, when kind is person.
+        member_count:
+          type: integer
+          description: How many people the group has, when kind is group.
+        added_by:
+          type: string
+          description: Who added the entry.
+        added_at:
+          type: string
+          format: date-time
+          description: When the entry was added.
+    AccessGroupReach:
+      type: object
+      additionalProperties: false
+      required:
+      - group_id
+      - role
+      description: A group on the access list through which a person reaches it.
+      properties:
+        group_id:
+          type: string
+          description: The group's ID.
+        name:
+          type: string
+          description: The group's name.
+        role:
+          $ref: '#/components/schemas/AccessRole'
+    AccessPerson:
+      type: object
+      additionalProperties: false
+      required:
+      - principal_id
+      - display_name
+      - role
+      - via_groups
+      description: One person a space or project reaches, their role, and why. People reached
+        only through Everyone are not listed; the Everyone entry stands for them.
+      properties:
+        principal_id:
+          type: string
+          description: The person's principal ID.
+        display_name:
+          type: string
+          description: The person's name.
+        email:
+          type: string
+          description: The person's email.
+        role:
+          allOf:
+          - $ref: '#/components/schemas/AccessRole'
+          description: The person's role, from every entry that reaches them.
+        direct_role:
+          allOf:
+          - $ref: '#/components/schemas/AccessRole'
+          description: The role of the entry naming the person directly. Absent when none
+            does.
+        via_groups:
+          type: array
+          description: The groups on the access list the person is in.
+          items:
+            $ref: '#/components/schemas/AccessGroupReach'
     CapabilityReadiness:
       type: string
       enum:
@@ -19265,29 +19510,6 @@ components:
           - allow
           - deny
           description: The owner's answer, on `agent.answer`.
-    ConnectExternalAgentRequest:
-      type: object
-      additionalProperties: false
-      required:
-      - pairing_code
-      properties:
-        pairing_code:
-          type: string
-          maxLength: 256
-          description: The `mbp_` pairing code from the web app.
-        client_kind:
-          type: string
-          pattern: ^[a-z0-9_]{1,32}$
-          maxLength: 32
-          description: The client's own kind, such as `claude_code`. When it is sent, it replaces
-            the value set when the code was made. It is not verified, and no rule reads it.
-        metadata:
-          type: object
-          description: What the client reports about itself, such as its version. At most
-            8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection,
-            `project` is the project's display name.
-          additionalProperties:
-            type: string
     ExternalAgentConnection:
       type: object
       additionalProperties: false
@@ -19341,6 +19563,29 @@ components:
         project:
           type: string
           description: The project's display name (metadata `project`), for a project connection.
+    ConnectExternalAgentRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - pairing_code
+      properties:
+        pairing_code:
+          type: string
+          maxLength: 256
+          description: The `mbp_` pairing code from the web app.
+        client_kind:
+          type: string
+          pattern: ^[a-z0-9_]{1,32}$
+          maxLength: 32
+          description: The client's own kind, such as `claude_code`. When it is sent, it replaces
+            the value set when the code was made. It is not verified, and no rule reads it.
+        metadata:
+          type: object
+          description: What the client reports about itself, such as its version. At most
+            8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection,
+            `project` is the project's display name.
+          additionalProperties:
+            type: string
     ExchangeExternalAgentTokenRequest:
       type: object
       additionalProperties: false
@@ -19882,6 +20127,283 @@ components:
         path: reports
         new_path: archive/reports-2026
         file_count: 12
+    ProjectTypeRef:
+      type: object
+      additionalProperties: false
+      description: A project's type, as every read of the project carries it.
+      required:
+      - id
+      - name
+      - plural_name
+      properties:
+        id:
+          type: string
+          description: The type's ID.
+        name:
+          type: string
+          description: The name as used mid-sentence, such as "matter".
+        plural_name:
+          type: string
+          description: The plural as used mid-sentence, such as "matters".
+        reference_label:
+          type: string
+          description: The name of the project's reference, such as "Matter number". Absent
+            when the type does not name it.
+    Project:
+      type: object
+      additionalProperties: false
+      description: A project as the caller may see it. An admin who does not reach it (from
+        the admin list) gets its name, reference, access list, people, and file count only.
+        `viewer_actions.manage` stays true on a closed project, where only list changes and
+        reopening work. `viewer_actions.stop` is closing it.
+      required:
+      - id
+      - name
+      - color
+      - private
+      - access
+      - access_version
+      - people
+      - viewer_actions
+      - can_join
+      - can_see_usage
+      - can_add_work
+      - pinned
+      - created_at
+      properties:
+        id:
+          type: string
+          description: The project's ID.
+        name:
+          type: string
+          description: The project's name.
+        color:
+          $ref: '#/components/schemas/ProjectColor'
+        reference:
+          type: string
+          description: An outside ID for the project, such as a matter number. Absent when
+            not set.
+        type:
+          allOf:
+          - $ref: '#/components/schemas/ProjectTypeRef'
+          description: The project's type, such as "matter", retired or not. Absent on a plain
+            project.
+        description:
+          type: string
+          description: What the project is for. Only people who reach the project see it.
+        instructions:
+          type: string
+          description: How assistants work in the project's chats. They join each chat's instructions
+            and never change which tools or accounts an assistant can use. Only people who
+            reach the project see them.
+        private:
+          type: boolean
+          description: Whether the access list is one person, so nobody else sees the project
+            in their normal views.
+        access:
+          type: array
+          description: The access list, in the order entries were added.
+          items:
+            $ref: '#/components/schemas/AccessEntry'
+        access_version:
+          type: string
+          description: Names the access list as read. Send it back as `expected_access_version`
+            with `replaceProjectAccess`, so a change made from a list someone else has changed
+            since is refused.
+        people:
+          type: array
+          description: Everyone the project reaches by name, their role, and why.
+          items:
+            $ref: '#/components/schemas/AccessPerson'
+        file_count:
+          type: integer
+          description: How many files the project holds outside the trash.
+        left_out:
+          type: array
+          description: 'Only on the response of a `createProject` that started from another
+            project: each item the copy left out because the caller may not use it, with the
+            reason.'
+          items:
+            $ref: '#/components/schemas/ProjectLeftOutItem'
+        personal_memory:
+          type: boolean
+          description: 'Whether the project''s chats also read each person''s own saved memory,
+            read-only. Off by default: a project chat reads the project''s memory and the
+            assistant''s shared memory only. Only people who reach the project see it.'
+        closed_at:
+          type: string
+          format: date-time
+          description: When the project was closed. Absent while it is open.
+        created_by:
+          type: string
+          description: Who made the project. Only people who reach the project see it.
+        created_at:
+          type: string
+          format: date-time
+          description: When it was made.
+        updated_at:
+          type: string
+          format: date-time
+          description: When it last changed.
+        viewer_actions:
+          $ref: '#/components/schemas/ViewerActions'
+        can_join:
+          type: boolean
+          description: Whether the caller, an admin who does not reach a project that is not
+            private, may add themselves to it in one step (`joinProject`). Joining is recorded
+            in the audit log.
+        can_see_usage:
+          type: boolean
+          description: 'Whether the caller may see the project''s usage (`getProjectUsage`):
+            a manager of the project, or an admin who reaches it.'
+        can_add_work:
+          type: boolean
+          description: 'Whether the caller may answer for new work in the project: the project
+            is open and the caller can work in it, through any entry. Being an admin outside
+            it does not grant it. It gates creating a project routine, accepting responsibility
+            for a project routine or workflow, and attaching a workflow; attaching also needs
+            `viewer_actions.manage`. Starting a workflow run does not need it: anyone who
+            reaches an open project may run one.'
+        pinned:
+          type: boolean
+          description: Whether the caller pinned the project. Pins are private to each person,
+            and only someone who reaches the project has one.
+        last_opened_at:
+          type: string
+          format: date-time
+          description: When the caller last opened the project. Absent when they never did.
+    ProjectColor:
+      type: string
+      enum:
+      - blue
+      - cyan
+      - grape
+      - green
+      - indigo
+      - lime
+      - orange
+      - pink
+      - red
+      - teal
+      - violet
+      x-open-enum: true
+      description: 'The hue of the project''s mark, one of the Mantine palette colors the
+        mark is drawn in. It is stored, so renaming a project keeps it. A project made without
+        one gets the color its name hashes to (Mantine''s initials color), and a project made
+        before colors were stored kept that color. The list is open: more hues may be added,
+        so a client must show an unknown value in a neutral color rather than fail.'
+    ProjectListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - viewer
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Project'
+        viewer:
+          $ref: '#/components/schemas/ProjectViewer'
+    ProjectViewer:
+      type: object
+      additionalProperties: false
+      description: What the caller may do with projects, answered by the same rules `createProject`
+        enforces, so a screen shows only the choices that will work.
+      required:
+      - can_create
+      - can_add_everyone
+      properties:
+        can_create:
+          type: boolean
+          description: Whether the caller may make a project.
+        can_add_everyone:
+          type: boolean
+          description: Whether the caller may add Everyone to an access list or take it off
+            (an admin).
+    ProjectLeftOutItem:
+      type: object
+      additionalProperties: false
+      required:
+      - type
+      - name
+      - reason
+      properties:
+        type:
+          type: string
+          enum:
+          - table
+          - routine
+          - workflow
+          - attachment
+          description: What kind of item it is.
+        name:
+          type: string
+          description: The item's name. Empty for an item the caller may not see.
+        reason:
+          type: string
+          description: Why the copy left it out.
+    ProjectSearchMatch:
+      type: object
+      additionalProperties: false
+      description: One place a project's file holds the words searched for. `kind` says what
+        matched; only files are searched today.
+      required:
+      - kind
+      - file_id
+      - artifact_id
+      - path
+      - excerpt
+      - match
+      properties:
+        kind:
+          type: string
+          enum:
+          - file
+          description: What matched.
+        file_id:
+          type: string
+          description: The project file.
+        artifact_id:
+          type: string
+          description: The file's current version, which holds the match.
+        path:
+          type: string
+          description: The file's path in the project's files.
+        name:
+          type: string
+          description: The file's name.
+        page:
+          type: integer
+          description: The 1-based page of a PDF. Absent for formats without pages.
+        label:
+          type: string
+          description: Where in the file the match is, as a person would say it.
+        excerpt:
+          type: string
+          description: The text around the match.
+        match:
+          type: string
+          enum:
+          - phrase
+          - words
+          - meaning
+          description: '`phrase` when the words were found together as written, `words` when
+            only all of them were, `meaning` when the passage is near the query in meaning
+            (`mode=meaning`).'
+    ProjectSearchResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ProjectSearchMatch'
+        next_cursor:
+          type: string
+          description: Pass as `cursor` for the next page. Absent on the last page.
   requestBodies:
     SignedActionInvocationV1:
       required: true
@@ -19951,3 +20473,6 @@ x-tagGroups:
 - name: Library
   tags:
   - library
+- name: Mobius Projects API
+  tags:
+  - projects

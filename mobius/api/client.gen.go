@@ -23,6 +23,45 @@ const (
 	BearerAuthScopes bearerAuthContextKey = "BearerAuth.Scopes"
 )
 
+// Defines values for AccessRole.
+const (
+	AccessRoleManage AccessRole = "manage"
+	AccessRoleWork   AccessRole = "work"
+)
+
+// Valid indicates whether the value is a known member of the AccessRole enum.
+func (e AccessRole) Valid() bool {
+	switch e {
+	case AccessRoleManage:
+		return true
+	case AccessRoleWork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessSubjectKind.
+const (
+	AccessSubjectKindEveryone AccessSubjectKind = "everyone"
+	AccessSubjectKindGroup    AccessSubjectKind = "group"
+	AccessSubjectKindPerson   AccessSubjectKind = "person"
+)
+
+// Valid indicates whether the value is a known member of the AccessSubjectKind enum.
+func (e AccessSubjectKind) Valid() bool {
+	switch e {
+	case AccessSubjectKindEveryone:
+		return true
+	case AccessSubjectKindGroup:
+		return true
+	case AccessSubjectKindPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActionCatalogEntryDefinitionScope.
 const (
 	ActionCatalogEntryDefinitionScopeCustom   ActionCatalogEntryDefinitionScope = "custom"
@@ -2594,6 +2633,51 @@ func (e PrincipalState) Valid() bool {
 	}
 }
 
+// Defines values for ProjectColor.
+const (
+	ProjectColorBlue   ProjectColor = "blue"
+	ProjectColorCyan   ProjectColor = "cyan"
+	ProjectColorGrape  ProjectColor = "grape"
+	ProjectColorGreen  ProjectColor = "green"
+	ProjectColorIndigo ProjectColor = "indigo"
+	ProjectColorLime   ProjectColor = "lime"
+	ProjectColorOrange ProjectColor = "orange"
+	ProjectColorPink   ProjectColor = "pink"
+	ProjectColorRed    ProjectColor = "red"
+	ProjectColorTeal   ProjectColor = "teal"
+	ProjectColorViolet ProjectColor = "violet"
+)
+
+// Valid indicates whether the value is a known member of the ProjectColor enum.
+func (e ProjectColor) Valid() bool {
+	switch e {
+	case ProjectColorBlue:
+		return true
+	case ProjectColorCyan:
+		return true
+	case ProjectColorGrape:
+		return true
+	case ProjectColorGreen:
+		return true
+	case ProjectColorIndigo:
+		return true
+	case ProjectColorLime:
+		return true
+	case ProjectColorOrange:
+		return true
+	case ProjectColorPink:
+		return true
+	case ProjectColorRed:
+		return true
+	case ProjectColorTeal:
+		return true
+	case ProjectColorViolet:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProjectExternalAgentResultCode.
 const (
 	ProjectExternalAgentResultCodeChannelFull       ProjectExternalAgentResultCode = "channel_full"
@@ -2618,6 +2702,66 @@ func (e ProjectExternalAgentResultCode) Valid() bool {
 	case ProjectExternalAgentResultCodeHandleRepeated:
 		return true
 	case ProjectExternalAgentResultCodeHandleTaken:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectLeftOutItemType.
+const (
+	ProjectLeftOutItemTypeAttachment ProjectLeftOutItemType = "attachment"
+	ProjectLeftOutItemTypeRoutine    ProjectLeftOutItemType = "routine"
+	ProjectLeftOutItemTypeTable      ProjectLeftOutItemType = "table"
+	ProjectLeftOutItemTypeWorkflow   ProjectLeftOutItemType = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the ProjectLeftOutItemType enum.
+func (e ProjectLeftOutItemType) Valid() bool {
+	switch e {
+	case ProjectLeftOutItemTypeAttachment:
+		return true
+	case ProjectLeftOutItemTypeRoutine:
+		return true
+	case ProjectLeftOutItemTypeTable:
+		return true
+	case ProjectLeftOutItemTypeWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectSearchMatchKind.
+const (
+	ProjectSearchMatchKindFile ProjectSearchMatchKind = "file"
+)
+
+// Valid indicates whether the value is a known member of the ProjectSearchMatchKind enum.
+func (e ProjectSearchMatchKind) Valid() bool {
+	switch e {
+	case ProjectSearchMatchKindFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectSearchMatchMatch.
+const (
+	ProjectSearchMatchMatchMeaning ProjectSearchMatchMatch = "meaning"
+	ProjectSearchMatchMatchPhrase  ProjectSearchMatchMatch = "phrase"
+	ProjectSearchMatchMatchWords   ProjectSearchMatchMatch = "words"
+)
+
+// Valid indicates whether the value is a known member of the ProjectSearchMatchMatch enum.
+func (e ProjectSearchMatchMatch) Valid() bool {
+	switch e {
+	case ProjectSearchMatchMatchMeaning:
+		return true
+	case ProjectSearchMatchMatchPhrase:
+		return true
+	case ProjectSearchMatchMatchWords:
 		return true
 	default:
 		return false
@@ -4346,6 +4490,24 @@ func (e CreateArtifactSignedUrlParamsDisposition) Valid() bool {
 	}
 }
 
+// Defines values for SearchProjectParamsMode.
+const (
+	SearchProjectParamsModeMeaning SearchProjectParamsMode = "meaning"
+	SearchProjectParamsModeWords   SearchProjectParamsMode = "words"
+)
+
+// Valid indicates whether the value is a known member of the SearchProjectParamsMode enum.
+func (e SearchProjectParamsMode) Valid() bool {
+	switch e {
+	case SearchProjectParamsModeMeaning:
+		return true
+	case SearchProjectParamsModeWords:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListRoutinesParamsAttention.
 const (
 	ListRoutinesParamsAttentionAccountRepair ListRoutinesParamsAttention = "account_repair"
@@ -4567,6 +4729,78 @@ type APIKeyListResponse struct {
 	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
+
+// AccessEntry One entry on a space's or a project's access list.
+type AccessEntry struct {
+	// AddedAt When the entry was added.
+	AddedAt *time.Time `json:"added_at,omitempty"`
+
+	// AddedBy Who added the entry.
+	AddedBy *string `json:"added_by,omitempty"`
+
+	// Email The person's email, when kind is person.
+	Email *string `json:"email,omitempty"`
+
+	// GroupId The group's ID, when kind is group.
+	GroupId *string `json:"group_id,omitempty"`
+
+	// Id The entry's ID. Empty for a private space's person before the list is first changed.
+	Id string `json:"id"`
+
+	// Kind Who an access list entry names.
+	Kind AccessSubjectKind `json:"kind"`
+
+	// MemberCount How many people the group has, when kind is group.
+	MemberCount *int `json:"member_count,omitempty"`
+
+	// Name The group's or person's name. Empty for everyone.
+	Name string `json:"name"`
+
+	// PrincipalId The person's principal ID, when kind is person.
+	PrincipalId *string `json:"principal_id,omitempty"`
+
+	// Role What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+	Role AccessRole `json:"role"`
+}
+
+// AccessGroupReach A group on the access list through which a person reaches it.
+type AccessGroupReach struct {
+	// GroupId The group's ID.
+	GroupId string `json:"group_id"`
+
+	// Name The group's name.
+	Name *string `json:"name,omitempty"`
+
+	// Role What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+	Role AccessRole `json:"role"`
+}
+
+// AccessPerson One person a space or project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+type AccessPerson struct {
+	// DirectRole The role of the entry naming the person directly. Absent when none does.
+	DirectRole *AccessRole `json:"direct_role,omitempty"`
+
+	// DisplayName The person's name.
+	DisplayName string `json:"display_name"`
+
+	// Email The person's email.
+	Email *string `json:"email,omitempty"`
+
+	// PrincipalId The person's principal ID.
+	PrincipalId string `json:"principal_id"`
+
+	// Role The person's role, from every entry that reaches them.
+	Role AccessRole `json:"role"`
+
+	// ViaGroups The groups on the access list the person is in.
+	ViaGroups []AccessGroupReach `json:"via_groups"`
+}
+
+// AccessRole What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+type AccessRole string
+
+// AccessSubjectKind Who an access list entry names.
+type AccessSubjectKind string
 
 // Action Org-owned custom action definition agents can call as a tool.
 type Action struct {
@@ -9150,6 +9384,84 @@ type PrincipalListResponse struct {
 // PrincipalState Canonical business-lifecycle state. `active` allows authentication and job claims; `disabled` is a reversible kill switch that blocks them but preserves the record and its assignments; `deleted` is the retained archived state used for audit, attribution, and history.
 type PrincipalState string
 
+// Project A project as the caller may see it. An admin who does not reach it (from the admin list) gets its name, reference, access list, people, and file count only. `viewer_actions.manage` stays true on a closed project, where only list changes and reopening work. `viewer_actions.stop` is closing it.
+type Project struct {
+	// Access The access list, in the order entries were added.
+	Access []AccessEntry `json:"access"`
+
+	// AccessVersion Names the access list as read. Send it back as `expected_access_version` with `replaceProjectAccess`, so a change made from a list someone else has changed since is refused.
+	AccessVersion string `json:"access_version"`
+
+	// CanAddWork Whether the caller may answer for new work in the project: the project is open and the caller can work in it, through any entry. Being an admin outside it does not grant it. It gates creating a project routine, accepting responsibility for a project routine or workflow, and attaching a workflow; attaching also needs `viewer_actions.manage`. Starting a workflow run does not need it: anyone who reaches an open project may run one.
+	CanAddWork bool `json:"can_add_work"`
+
+	// CanJoin Whether the caller, an admin who does not reach a project that is not private, may add themselves to it in one step (`joinProject`). Joining is recorded in the audit log.
+	CanJoin bool `json:"can_join"`
+
+	// CanSeeUsage Whether the caller may see the project's usage (`getProjectUsage`): a manager of the project, or an admin who reaches it.
+	CanSeeUsage bool `json:"can_see_usage"`
+
+	// ClosedAt When the project was closed. Absent while it is open.
+	ClosedAt *time.Time `json:"closed_at,omitempty"`
+
+	// Color The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+	Color ProjectColor `json:"color"`
+
+	// CreatedAt When it was made.
+	CreatedAt time.Time `json:"created_at"`
+
+	// CreatedBy Who made the project. Only people who reach the project see it.
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// Description What the project is for. Only people who reach the project see it.
+	Description *string `json:"description,omitempty"`
+
+	// FileCount How many files the project holds outside the trash.
+	FileCount *int `json:"file_count,omitempty"`
+
+	// Id The project's ID.
+	Id string `json:"id"`
+
+	// Instructions How assistants work in the project's chats. They join each chat's instructions and never change which tools or accounts an assistant can use. Only people who reach the project see them.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// LastOpenedAt When the caller last opened the project. Absent when they never did.
+	LastOpenedAt *time.Time `json:"last_opened_at,omitempty"`
+
+	// LeftOut Only on the response of a `createProject` that started from another project: each item the copy left out because the caller may not use it, with the reason.
+	LeftOut *[]ProjectLeftOutItem `json:"left_out,omitempty"`
+
+	// Name The project's name.
+	Name string `json:"name"`
+
+	// People Everyone the project reaches by name, their role, and why.
+	People []AccessPerson `json:"people"`
+
+	// PersonalMemory Whether the project's chats also read each person's own saved memory, read-only. Off by default: a project chat reads the project's memory and the assistant's shared memory only. Only people who reach the project see it.
+	PersonalMemory *bool `json:"personal_memory,omitempty"`
+
+	// Pinned Whether the caller pinned the project. Pins are private to each person, and only someone who reaches the project has one.
+	Pinned bool `json:"pinned"`
+
+	// Private Whether the access list is one person, so nobody else sees the project in their normal views.
+	Private bool `json:"private"`
+
+	// Reference An outside ID for the project, such as a matter number. Absent when not set.
+	Reference *string `json:"reference,omitempty"`
+
+	// Type The project's type, such as "matter", retired or not. Absent on a plain project.
+	Type *ProjectTypeRef `json:"type,omitempty"`
+
+	// UpdatedAt When it last changed.
+	UpdatedAt *time.Time `json:"updated_at,omitempty"`
+
+	// ViewerActions The four access levels the current caller holds on this resource, answered by the shared access function. Clients show or enable actions from these fields rather than re-deriving them from ownership, visibility, or role.
+	ViewerActions ViewerActions `json:"viewer_actions"`
+}
+
+// ProjectColor The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+type ProjectColor string
+
 // ProjectExternalAgent defines model for ProjectExternalAgent.
 type ProjectExternalAgent struct {
 	// ClientKind The client, such as `claude_code`: 1 to 32 lowercase letters, numbers, or underscores. A bad value refuses only this entry.
@@ -9213,6 +9525,97 @@ type ProjectExternalAgentResult struct {
 // - Send the list again later: `channel_full` (the channel has
 // its most members).
 type ProjectExternalAgentResultCode string
+
+// ProjectLeftOutItem defines model for ProjectLeftOutItem.
+type ProjectLeftOutItem struct {
+	// Name The item's name. Empty for an item the caller may not see.
+	Name string `json:"name"`
+
+	// Reason Why the copy left it out.
+	Reason string `json:"reason"`
+
+	// Type What kind of item it is.
+	Type ProjectLeftOutItemType `json:"type"`
+}
+
+// ProjectLeftOutItemType What kind of item it is.
+type ProjectLeftOutItemType string
+
+// ProjectListResponse defines model for ProjectListResponse.
+type ProjectListResponse struct {
+	Items []Project `json:"items"`
+
+	// Viewer What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
+	Viewer ProjectViewer `json:"viewer"`
+}
+
+// ProjectSearchMatch One place a project's file holds the words searched for. `kind` says what matched; only files are searched today.
+type ProjectSearchMatch struct {
+	// ArtifactId The file's current version, which holds the match.
+	ArtifactId string `json:"artifact_id"`
+
+	// Excerpt The text around the match.
+	Excerpt string `json:"excerpt"`
+
+	// FileId The project file.
+	FileId string `json:"file_id"`
+
+	// Kind What matched.
+	Kind ProjectSearchMatchKind `json:"kind"`
+
+	// Label Where in the file the match is, as a person would say it.
+	Label *string `json:"label,omitempty"`
+
+	// Match `phrase` when the words were found together as written, `words` when only all of them were, `meaning` when the passage is near the query in meaning (`mode=meaning`).
+	Match ProjectSearchMatchMatch `json:"match"`
+
+	// Name The file's name.
+	Name *string `json:"name,omitempty"`
+
+	// Page The 1-based page of a PDF. Absent for formats without pages.
+	Page *int `json:"page,omitempty"`
+
+	// Path The file's path in the project's files.
+	Path string `json:"path"`
+}
+
+// ProjectSearchMatchKind What matched.
+type ProjectSearchMatchKind string
+
+// ProjectSearchMatchMatch `phrase` when the words were found together as written, `words` when only all of them were, `meaning` when the passage is near the query in meaning (`mode=meaning`).
+type ProjectSearchMatchMatch string
+
+// ProjectSearchResponse defines model for ProjectSearchResponse.
+type ProjectSearchResponse struct {
+	Items []ProjectSearchMatch `json:"items"`
+
+	// NextCursor Pass as `cursor` for the next page. Absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// ProjectTypeRef A project's type, as every read of the project carries it.
+type ProjectTypeRef struct {
+	// Id The type's ID.
+	Id string `json:"id"`
+
+	// Name The name as used mid-sentence, such as "matter".
+	Name string `json:"name"`
+
+	// PluralName The plural as used mid-sentence, such as "matters".
+	PluralName string `json:"plural_name"`
+
+	// ReferenceLabel The name of the project's reference, such as "Matter number". Absent when the type does not name it.
+	ReferenceLabel *string `json:"reference_label,omitempty"`
+}
+
+// ProjectViewer What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
+type ProjectViewer struct {
+	// CanAddEveryone Whether the caller may add Everyone to an access list or take it off (an admin).
+	CanAddEveryone bool `json:"can_add_everyone"`
+
+	// CanCreate Whether the caller may make a project.
+	CanCreate bool `json:"can_create"`
+}
 
 // PromoteAgentMemoryEntryRequest defines model for PromoteAgentMemoryEntryRequest.
 type PromoteAgentMemoryEntryRequest struct {
@@ -12163,6 +12566,9 @@ type OrgIDParam = string
 // OrgPathParam defines model for OrgPathParam.
 type OrgPathParam = string
 
+// ProjectID defines model for ProjectID.
+type ProjectID = string
+
 // RoutineID defines model for RoutineID.
 type RoutineID = string
 
@@ -12672,6 +13078,36 @@ type ListPrincipalsParams struct {
 	// Limit Maximum number of items to return
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
+
+// ListProjectsParams defines parameters for ListProjects.
+type ListProjectsParams struct {
+	// All Every project in the organization. Admins only.
+	All *bool `form:"all,omitempty" json:"all,omitempty"`
+
+	// IncludeClosed Also return closed projects.
+	IncludeClosed *bool `form:"include_closed,omitempty" json:"include_closed,omitempty"`
+
+	// TypeId Only the projects of this type.
+	TypeId *string `form:"type_id,omitempty" json:"type_id,omitempty"`
+}
+
+// SearchProjectParams defines parameters for SearchProject.
+type SearchProjectParams struct {
+	// Mode `words` (the default) or `meaning`.
+	Mode *SearchProjectParamsMode `form:"mode,omitempty" json:"mode,omitempty"`
+
+	// Q The words to find. Quote words to find them together.
+	Q string `form:"q" json:"q"`
+
+	// Limit The most matches to return, up to 50. Defaults to 10.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page, with the same `q`.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// SearchProjectParamsMode defines parameters for SearchProject.
+type SearchProjectParamsMode string
 
 // ListRoleAssignmentsParams defines parameters for ListRoleAssignments.
 type ListRoleAssignmentsParams struct {
@@ -16390,6 +16826,15 @@ type ClientInterface interface {
 
 	UpdatePrincipal(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListProjects request
+	ListProjects(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProject request
+	GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchProject request
+	SearchProject(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRoleAssignments request
 	ListRoleAssignments(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -18353,6 +18798,42 @@ func (c *Client) UpdatePrincipalWithBody(ctx context.Context, resourceId IDParam
 
 func (c *Client) UpdatePrincipal(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdatePrincipalRequest(c.Server, resourceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProjectsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProjectRequest(c.Server, projectId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SearchProject(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchProjectRequest(c.Server, projectId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -25345,6 +25826,211 @@ func NewUpdatePrincipalRequestWithBody(server string, resourceId IDParam, conten
 	return req, nil
 }
 
+// NewListProjectsRequest generates requests for ListProjects
+func NewListProjectsRequest(server string, params *ListProjectsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.All != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "all", *params.All, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeClosed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_closed", *params.IncludeClosed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.TypeId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "type_id", *params.TypeId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetProjectRequest generates requests for GetProject
+func NewGetProjectRequest(server string, projectId ProjectID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSearchProjectRequest generates requests for SearchProject
+func NewSearchProjectRequest(server string, projectId ProjectID, params *SearchProjectParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/search", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Mode != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "mode", *params.Mode, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "q", params.Q, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListRoleAssignmentsRequest generates requests for ListRoleAssignments
 func NewListRoleAssignmentsRequest(server string, params *ListRoleAssignmentsParams) (*http.Request, error) {
 	var err error
@@ -29932,6 +30618,15 @@ type ClientWithResponsesInterface interface {
 
 	UpdatePrincipalWithResponse(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error)
 
+	// ListProjectsWithResponse request
+	ListProjectsWithResponse(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*ListProjectsResponse, error)
+
+	// GetProjectWithResponse request
+	GetProjectWithResponse(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*GetProjectResponse, error)
+
+	// SearchProjectWithResponse request
+	SearchProjectWithResponse(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*SearchProjectResponse, error)
+
 	// ListRoleAssignmentsWithResponse request
 	ListRoleAssignmentsWithResponse(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*ListRoleAssignmentsResponse, error)
 
@@ -33701,6 +34396,108 @@ func (r UpdatePrincipalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdatePrincipalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProjectsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProjectsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProjectsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProjectsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Project
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectSearchResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+	JSON503      *ServiceUnavailable
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchProjectResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37633,6 +38430,33 @@ func (c *ClientWithResponses) UpdatePrincipalWithResponse(ctx context.Context, r
 		return nil, err
 	}
 	return ParseUpdatePrincipalResponse(rsp)
+}
+
+// ListProjectsWithResponse request returning *ListProjectsResponse
+func (c *ClientWithResponses) ListProjectsWithResponse(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*ListProjectsResponse, error) {
+	rsp, err := c.ListProjects(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProjectsResponse(rsp)
+}
+
+// GetProjectWithResponse request returning *GetProjectResponse
+func (c *ClientWithResponses) GetProjectWithResponse(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*GetProjectResponse, error) {
+	rsp, err := c.GetProject(ctx, projectId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProjectResponse(rsp)
+}
+
+// SearchProjectWithResponse request returning *SearchProjectResponse
+func (c *ClientWithResponses) SearchProjectWithResponse(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*SearchProjectResponse, error) {
+	rsp, err := c.SearchProject(ctx, projectId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchProjectResponse(rsp)
 }
 
 // ListRoleAssignmentsWithResponse request returning *ListRoleAssignmentsResponse
@@ -43982,6 +44806,168 @@ func ParseUpdatePrincipalResponse(rsp *http.Response) (*UpdatePrincipalResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProjectsResponse parses an HTTP response from a ListProjectsWithResponse call
+func ParseListProjectsResponse(rsp *http.Response) (*ListProjectsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProjectsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectResponse parses an HTTP response from a GetProjectWithResponse call
+func ParseGetProjectResponse(rsp *http.Response) (*GetProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Project
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchProjectResponse parses an HTTP response from a SearchProjectWithResponse call
+func ParseSearchProjectResponse(rsp *http.Response) (*SearchProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectSearchResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

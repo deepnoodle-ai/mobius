@@ -157,6 +157,11 @@ var overrides = map[string]Override{
 	"searchTableRows":     {Command: "search-rows"},
 	"bulkCreateTableRows": {Command: "bulk-create-rows"},
 
+	// --- projects -----------------------------------------------------------
+	// `search` is not an auto-derived verb, so the leaf would repeat the
+	// group (projects search-project).
+	"searchProject": {Command: "search"},
+
 	// --- channels and external agents --------------------------------------
 	// The spec splits external agent operations across the `channels` and
 	// `external-agent` tags, and the derived leaves repeat the resource word

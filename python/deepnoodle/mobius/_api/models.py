@@ -155,6 +155,96 @@ class ViewerActions(BaseModel):
     )
 
 
+class AccessRole(StrEnum):
+    """
+    What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+    """
+
+    work = 'work'
+    manage = 'manage'
+
+
+class AccessSubjectKind(StrEnum):
+    """
+    Who an access list entry names.
+    """
+
+    group = 'group'
+    person = 'person'
+    everyone = 'everyone'
+
+
+class AccessEntry(BaseModel):
+    """
+    One entry on a space's or a project's access list.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description="The entry's ID. Empty for a private space's person before the list is first changed.",
+    )
+    kind: AccessSubjectKind
+    role: AccessRole
+    group_id: str | None = Field(
+        None, description="The group's ID, when kind is group."
+    )
+    principal_id: str | None = Field(
+        None, description="The person's principal ID, when kind is person."
+    )
+    name: str = Field(
+        ..., description="The group's or person's name. Empty for everyone."
+    )
+    email: str | None = Field(
+        None, description="The person's email, when kind is person."
+    )
+    member_count: int | None = Field(
+        None, description='How many people the group has, when kind is group.'
+    )
+    added_by: str | None = Field(None, description='Who added the entry.')
+    added_at: AwareDatetime | None = Field(
+        None, description='When the entry was added.'
+    )
+
+
+class AccessGroupReach(BaseModel):
+    """
+    A group on the access list through which a person reaches it.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    group_id: str = Field(..., description="The group's ID.")
+    name: str | None = Field(None, description="The group's name.")
+    role: AccessRole
+
+
+class AccessPerson(BaseModel):
+    """
+    One person a space or project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    principal_id: str = Field(..., description="The person's principal ID.")
+    display_name: str = Field(..., description="The person's name.")
+    email: str | None = Field(None, description="The person's email.")
+    role: AccessRole = Field(
+        ..., description="The person's role, from every entry that reaches them."
+    )
+    direct_role: AccessRole | None = Field(
+        None,
+        description='The role of the entry naming the person directly. Absent when none does.',
+    )
+    via_groups: list[AccessGroupReach] = Field(
+        ..., description='The groups on the access list the person is in.'
+    )
+
+
 class CapabilityReadiness(StrEnum):
     """
     Whether a catalog capability — an action, an event source, or an integration provider — is usable right now. `ready` means it can be used as-is; `needs_setup` means it is known and supported but blocked by configuration, credentials, permissions, provider runtime availability, or implementation status. This is catalog *readiness*, and is deliberately separate from a resource's lifecycle state (such as integration `status` or artifact lifecycle).
@@ -7549,25 +7639,6 @@ class Decision(StrEnum):
     deny = 'deny'
 
 
-class ConnectExternalAgentRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    pairing_code: str = Field(
-        ..., description='The `mbp_` pairing code from the web app.', max_length=256
-    )
-    client_kind: str | None = Field(
-        None,
-        description="The client's own kind, such as `claude_code`. When it is sent, it replaces the value set when the code was made. It is not verified, and no rule reads it.",
-        max_length=32,
-        pattern='^[a-z0-9_]{1,32}$',
-    )
-    metadata: dict[str, str] | None = Field(
-        None,
-        description="What the client reports about itself, such as its version. At most 8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection, `project` is the project's display name.",
-    )
-
-
 class Kind17(StrEnum):
     """
     `project` for a project connection: the credential pairs the project, which sends its external agents with `replaceChannelExternalAgents`. The owner can approve the commands of those agents that send a prompt. Absent means `agent`.
@@ -7612,6 +7683,25 @@ class ExternalAgentConnection(BaseModel):
     project: str | None = Field(
         None,
         description="The project's display name (metadata `project`), for a project connection.",
+    )
+
+
+class ConnectExternalAgentRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    pairing_code: str = Field(
+        ..., description='The `mbp_` pairing code from the web app.', max_length=256
+    )
+    client_kind: str | None = Field(
+        None,
+        description="The client's own kind, such as `claude_code`. When it is sent, it replaces the value set when the code was made. It is not verified, and no rule reads it.",
+        max_length=32,
+        pattern='^[a-z0-9_]{1,32}$',
+    )
+    metadata: dict[str, str] | None = Field(
+        None,
+        description="What the client reports about itself, such as its version. At most 8 keys of up to 32 bytes, and values of up to 128 bytes. For a project connection, `project` is the project's display name.",
     )
 
 
@@ -8035,6 +8125,138 @@ class LibraryFolderChangeResult(BaseModel):
         description='Files moved by a move, or moved to the trash by a delete. Files already in the trash are not counted for a delete.',
     )
     dry_run: bool | None = Field(None, description='True when nothing was changed.')
+
+
+class ProjectTypeRef(BaseModel):
+    """
+    A project's type, as every read of the project carries it.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The type's ID.")
+    name: str = Field(
+        ..., description='The name as used mid-sentence, such as "matter".'
+    )
+    plural_name: str = Field(
+        ..., description='The plural as used mid-sentence, such as "matters".'
+    )
+    reference_label: str | None = Field(
+        None,
+        description='The name of the project\'s reference, such as "Matter number". Absent when the type does not name it.',
+    )
+
+
+class ProjectColor(StrEnum):
+    """
+    The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+    """
+
+    blue = 'blue'
+    cyan = 'cyan'
+    grape = 'grape'
+    green = 'green'
+    indigo = 'indigo'
+    lime = 'lime'
+    orange = 'orange'
+    pink = 'pink'
+    red = 'red'
+    teal = 'teal'
+    violet = 'violet'
+
+
+class ProjectViewer(BaseModel):
+    """
+    What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    can_create: bool = Field(..., description='Whether the caller may make a project.')
+    can_add_everyone: bool = Field(
+        ...,
+        description='Whether the caller may add Everyone to an access list or take it off (an admin).',
+    )
+
+
+class Type29(StrEnum):
+    """
+    What kind of item it is.
+    """
+
+    table = 'table'
+    routine = 'routine'
+    workflow = 'workflow'
+    attachment = 'attachment'
+
+
+class ProjectLeftOutItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    type: Type29 = Field(..., description='What kind of item it is.')
+    name: str = Field(
+        ..., description="The item's name. Empty for an item the caller may not see."
+    )
+    reason: str = Field(..., description='Why the copy left it out.')
+
+
+class Kind18(StrEnum):
+    """
+    What matched.
+    """
+
+    file = 'file'
+
+
+class Match(StrEnum):
+    """
+    `phrase` when the words were found together as written, `words` when only all of them were, `meaning` when the passage is near the query in meaning (`mode=meaning`).
+    """
+
+    phrase = 'phrase'
+    words = 'words'
+    meaning = 'meaning'
+
+
+class ProjectSearchMatch(BaseModel):
+    """
+    One place a project's file holds the words searched for. `kind` says what matched; only files are searched today.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Kind18 = Field(..., description='What matched.')
+    file_id: str = Field(..., description='The project file.')
+    artifact_id: str = Field(
+        ..., description="The file's current version, which holds the match."
+    )
+    path: str = Field(..., description="The file's path in the project's files.")
+    name: str | None = Field(None, description="The file's name.")
+    page: int | None = Field(
+        None, description='The 1-based page of a PDF. Absent for formats without pages.'
+    )
+    label: str | None = Field(
+        None, description='Where in the file the match is, as a person would say it.'
+    )
+    excerpt: str = Field(..., description='The text around the match.')
+    match: Match = Field(
+        ...,
+        description='`phrase` when the words were found together as written, `words` when only all of them were, `meaning` when the passage is near the query in meaning (`mode=meaning`).',
+    )
+
+
+class ProjectSearchResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[ProjectSearchMatch]
+    next_cursor: str | None = Field(
+        None, description='Pass as `cursor` for the next page. Absent on the last page.'
+    )
 
 
 class ActionInvocationContextV1(BaseModel):
@@ -9624,6 +9846,98 @@ class ChannelStreamFrame(BaseModel):
     decision: Decision | None = Field(
         None, description="The owner's answer, on `agent.answer`."
     )
+
+
+class Project(BaseModel):
+    """
+    A project as the caller may see it. An admin who does not reach it (from the admin list) gets its name, reference, access list, people, and file count only. `viewer_actions.manage` stays true on a closed project, where only list changes and reopening work. `viewer_actions.stop` is closing it.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The project's ID.")
+    name: str = Field(..., description="The project's name.")
+    color: ProjectColor
+    reference: str | None = Field(
+        None,
+        description='An outside ID for the project, such as a matter number. Absent when not set.',
+    )
+    type: ProjectTypeRef | None = Field(
+        None,
+        description='The project\'s type, such as "matter", retired or not. Absent on a plain project.',
+    )
+    description: str | None = Field(
+        None,
+        description='What the project is for. Only people who reach the project see it.',
+    )
+    instructions: str | None = Field(
+        None,
+        description="How assistants work in the project's chats. They join each chat's instructions and never change which tools or accounts an assistant can use. Only people who reach the project see them.",
+    )
+    private: bool = Field(
+        ...,
+        description='Whether the access list is one person, so nobody else sees the project in their normal views.',
+    )
+    access: list[AccessEntry] = Field(
+        ..., description='The access list, in the order entries were added.'
+    )
+    access_version: str = Field(
+        ...,
+        description='Names the access list as read. Send it back as `expected_access_version` with `replaceProjectAccess`, so a change made from a list someone else has changed since is refused.',
+    )
+    people: list[AccessPerson] = Field(
+        ..., description='Everyone the project reaches by name, their role, and why.'
+    )
+    file_count: int | None = Field(
+        None, description='How many files the project holds outside the trash.'
+    )
+    left_out: list[ProjectLeftOutItem] | None = Field(
+        None,
+        description='Only on the response of a `createProject` that started from another project: each item the copy left out because the caller may not use it, with the reason.',
+    )
+    personal_memory: bool | None = Field(
+        None,
+        description="Whether the project's chats also read each person's own saved memory, read-only. Off by default: a project chat reads the project's memory and the assistant's shared memory only. Only people who reach the project see it.",
+    )
+    closed_at: AwareDatetime | None = Field(
+        None, description='When the project was closed. Absent while it is open.'
+    )
+    created_by: str | None = Field(
+        None,
+        description='Who made the project. Only people who reach the project see it.',
+    )
+    created_at: AwareDatetime = Field(..., description='When it was made.')
+    updated_at: AwareDatetime | None = Field(None, description='When it last changed.')
+    viewer_actions: ViewerActions
+    can_join: bool = Field(
+        ...,
+        description='Whether the caller, an admin who does not reach a project that is not private, may add themselves to it in one step (`joinProject`). Joining is recorded in the audit log.',
+    )
+    can_see_usage: bool = Field(
+        ...,
+        description="Whether the caller may see the project's usage (`getProjectUsage`): a manager of the project, or an admin who reaches it.",
+    )
+    can_add_work: bool = Field(
+        ...,
+        description='Whether the caller may answer for new work in the project: the project is open and the caller can work in it, through any entry. Being an admin outside it does not grant it. It gates creating a project routine, accepting responsibility for a project routine or workflow, and attaching a workflow; attaching also needs `viewer_actions.manage`. Starting a workflow run does not need it: anyone who reaches an open project may run one.',
+    )
+    pinned: bool = Field(
+        ...,
+        description='Whether the caller pinned the project. Pins are private to each person, and only someone who reaches the project has one.',
+    )
+    last_opened_at: AwareDatetime | None = Field(
+        None,
+        description='When the caller last opened the project. Absent when they never did.',
+    )
+
+
+class ProjectListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Project]
+    viewer: ProjectViewer
 
 
 class ActionInvocationV1(BaseModel):

@@ -10,6 +10,12 @@ the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- Project reads: `listProjects`, `getProject`, and `searchProject`, with the
+  `mobius projects list`, `get`, and `search` commands. Organizations without
+  projects turned on get 404.
+
 ## [0.11.0] - 2026-12-01
 
 Breaking: syncs the access reshape in mobius-cloud. Resources now say what
