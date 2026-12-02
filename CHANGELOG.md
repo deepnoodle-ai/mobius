@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-02
+
 ### Added
 
 - Project reads: `listProjects`, `getProject`, and `searchProject`, with the
