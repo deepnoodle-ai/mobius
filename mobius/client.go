@@ -25,8 +25,11 @@ const DefaultMaxRetries = 3
 // Client holds connection settings for the Mobius API. Create one with NewClient
 // and use it to construct Workers, invoke agents, or manage org resources.
 type Client struct {
-	baseURL    string
-	apiKey     string
+	baseURL string
+	apiKey  string
+	// apiKeyFunc, when set, supplies the API key for each request in place
+	// of apiKey. See WithAPIKeyFunc.
+	apiKeyFunc func(context.Context) (string, error)
 	httpClient *http.Client
 	// transferClient serves large-body transfers (artifact upload/download).
 	// http.Client.Timeout covers the entire exchange including the body, so
@@ -78,14 +81,24 @@ func clientHeaderValue(name, version string) string {
 }
 
 // setRequestHeaders sets the headers every request carries: the API key, when
-// one is configured, and X-Mobius-Client.
-func (c *Client) setRequestHeaders(h http.Header) {
-	if c.apiKey != "" {
-		h.Set("Authorization", "Bearer "+c.apiKey)
+// one is configured, and X-Mobius-Client. It fails only when the function
+// given to WithAPIKeyFunc fails, and then the request must not be sent.
+func (c *Client) setRequestHeaders(ctx context.Context, h http.Header) error {
+	key := c.apiKey
+	if c.apiKeyFunc != nil {
+		k, err := c.apiKeyFunc(ctx)
+		if err != nil {
+			return fmt.Errorf("mobius: api key: %w", err)
+		}
+		key = k
+	}
+	if key != "" {
+		h.Set("Authorization", "Bearer "+key)
 	}
 	if c.clientHeader != "" {
 		h.Set(ClientHeader, c.clientHeader)
 	}
+	return nil
 }
 
 // ClientConfig holds optional client configuration.
@@ -100,7 +113,22 @@ type Option func(*Client)
 // determines the org every request is scoped to; pass the credential
 // exactly as it was issued.
 func WithAPIKey(key string) Option {
-	return func(c *Client) { c.apiKey = key }
+	return func(c *Client) { c.apiKey, c.apiKeyFunc = key, nil }
+}
+
+// WithAPIKeyFunc sets a function that returns the API key. The client calls
+// it before each request, and before each worker socket dial, so a key that
+// is renewed while the client runs (for example a short-lived token in a file
+// that another process replaces) is the one sent. When fn returns an
+// error, the request is not sent and the call returns that error. The last of
+// WithAPIKey and WithAPIKeyFunc wins.
+//
+// fn must be safe for concurrent use and fast: a worker pool calls it from
+// many goroutines, on every request and each worker socket dial. Guard any
+// cache it keeps with a lock. Automatic retries of one request reuse the key
+// from its first attempt.
+func WithAPIKeyFunc(fn func(ctx context.Context) (string, error)) Option {
+	return func(c *Client) { c.apiKey, c.apiKeyFunc = "", fn }
 }
 
 // WithBaseURL overrides the default Mobius API host.
@@ -176,8 +204,7 @@ func NewClient(opts ...Option) (*Client, error) {
 	ac, err := api.NewClientWithResponses(c.baseURL,
 		api.WithHTTPClient(c.httpClient),
 		api.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
-			c.setRequestHeaders(req.Header)
-			return nil
+			return c.setRequestHeaders(ctx, req.Header)
 		}),
 	)
 	if err != nil {
@@ -239,7 +266,9 @@ func (c *Client) doWithHeaders(ctx context.Context, hc *http.Client, method, pat
 	if err != nil {
 		return err
 	}
-	c.setRequestHeaders(req.Header)
+	if err := c.setRequestHeaders(ctx, req.Header); err != nil {
+		return err
+	}
 	if contentType != "" {
 		req.Header.Set("Content-Type", contentType)
 	}

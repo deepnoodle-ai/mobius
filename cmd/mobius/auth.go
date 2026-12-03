@@ -433,6 +433,18 @@ func runAuthStatus(ctx *cli.Context) error {
 	switch auth.Source {
 	case authSourceProfile:
 		printSavedCredentialStatus(ctx, auth.Profile)
+	case authSourceKeyFile:
+		// The path is shown; the key never is, nor a value that looks like
+		// a key.
+		ctx.Printf("Auth source: %s (%s)\n", apiKeyFileEnv, keyFileForDisplay(auth.KeyFile))
+		if auth.Err != nil {
+			ctx.Printf("Authenticated: no (%v)\n", auth.Err)
+			return nil
+		}
+		// No "Scope:" line: the file usually holds a coding agent's own
+		// token, which is not org-scoped, and the CLI cannot tell the scope
+		// from the key alone.
+		printAuthVerification(ctx, "API key file")
 	case authSourceEnv:
 		ctx.Println("Auth source: MOBIUS_API_KEY environment variable")
 		printAPIKeyScope(ctx, auth.APIKey)
@@ -608,8 +620,8 @@ func runAuthList(ctx *cli.Context) error {
 }
 
 func runAuthRevoke(ctx *cli.Context) error {
-	if !hasAuth(ctx) {
-		return errLoginRequired()
+	if err := authFor(ctx).credentialError(); err != nil {
+		return err
 	}
 	id := ctx.Arg(0)
 	if id == "" {
@@ -695,15 +707,6 @@ func verifyAuthenticatedRequest(ctx *cli.Context) (authProbeResult, error) {
 // authenticated and can see the organization.
 func authProbePath() string {
 	return "/v1/agents"
-}
-
-// hasAuth reports whether clientFromContext will have a usable token.
-func hasAuth(ctx *cli.Context) bool {
-	return authFor(ctx).APIKey != ""
-}
-
-func errLoginRequired() error {
-	return errors.New("not authenticated. Run `mobius auth login --profile <name>` or set --api-key / MOBIUS_API_KEY")
 }
 
 // openBrowser best-effort opens the URL in the user's browser. We return the

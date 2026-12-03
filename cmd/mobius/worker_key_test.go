@@ -18,12 +18,14 @@ import (
 
 // Code a job starts (environment.bash, a coding agent, a git hook) must not
 // inherit the worker's API key.
+// A worker started with MOBIUS_API_KEY_FILE keeps the path for itself too.
 func TestHideWorkerKeyFromChildren(t *testing.T) {
 	t.Setenv(workerAPIKeyEnv, "mbx_worker_secret")
+	t.Setenv(apiKeyFileEnv, "/run/mobius/token/token")
 	hideWorkerKeyFromChildren()
-	out, err := exec.Command("sh", "-c", `printf '%s' "$MOBIUS_API_KEY"`).Output()
+	out, err := exec.Command("sh", "-c", `printf '%s|%s' "$MOBIUS_API_KEY" "$MOBIUS_API_KEY_FILE"`).Output()
 	assert.NoError(t, err)
-	assert.Equal(t, "", string(out))
+	assert.Equal(t, "|", string(out))
 }
 
 // git in a job shell gets credentials from the worker over its socket. The

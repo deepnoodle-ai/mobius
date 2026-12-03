@@ -362,7 +362,9 @@ func (c *Client) DownloadArtifactToFileWithLease(ctx context.Context, artifactID
 	if err != nil {
 		return nil, err
 	}
-	c.setRequestHeaders(req.Header)
+	if err := c.setRequestHeaders(ctx, req.Header); err != nil {
+		return nil, err
+	}
 	if leaseToken = strings.TrimSpace(leaseToken); leaseToken != "" {
 		req.Header.Set("X-Mobius-Lease-Token", leaseToken)
 	}
