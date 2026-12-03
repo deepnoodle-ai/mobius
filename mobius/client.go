@@ -122,6 +122,10 @@ func WithAPIKey(key string) Option {
 // that another process replaces) is always the one sent. When fn returns an
 // error, the request is not sent and the call returns that error. The last of
 // WithAPIKey and WithAPIKeyFunc wins.
+//
+// fn must be safe for concurrent use and fast: a worker pool calls it from
+// many goroutines, on every request and every heartbeat. Guard any cache it
+// keeps with a lock.
 func WithAPIKeyFunc(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *Client) { c.apiKey, c.apiKeyFunc = "", fn }
 }
