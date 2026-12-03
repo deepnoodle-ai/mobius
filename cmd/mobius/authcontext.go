@@ -52,7 +52,7 @@ type resolvedAuth struct {
 
 // errNotAuthenticated is the error for a command that needs a credential when
 // none is configured.
-var errNotAuthenticated = errors.New("not authenticated. Run `mobius auth login --profile <name>` or set --api-key / MOBIUS_API_KEY")
+var errNotAuthenticated = errors.New("not authenticated. Run `mobius auth login --profile <name>` or set --api-key, MOBIUS_API_KEY_FILE, or MOBIUS_API_KEY")
 
 // credentialError reports why a command that needs a credential cannot run,
 // or nil when it can.
