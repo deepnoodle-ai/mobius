@@ -1649,6 +1649,24 @@ func (e EventCatalogSourceKind) Valid() bool {
 	}
 }
 
+// Defines values for ExchangeExternalAgentTokenRequestScope.
+const (
+	ExchangeExternalAgentTokenRequestScopeAgent  ExchangeExternalAgentTokenRequestScope = "agent"
+	ExchangeExternalAgentTokenRequestScopeBridge ExchangeExternalAgentTokenRequestScope = "bridge"
+)
+
+// Valid indicates whether the value is a known member of the ExchangeExternalAgentTokenRequestScope enum.
+func (e ExchangeExternalAgentTokenRequestScope) Valid() bool {
+	switch e {
+	case ExchangeExternalAgentTokenRequestScopeAgent:
+		return true
+	case ExchangeExternalAgentTokenRequestScopeBridge:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ExternalAgentKind.
 const (
 	ExternalAgentKindAgent   ExternalAgentKind = "agent"
@@ -1661,6 +1679,24 @@ func (e ExternalAgentKind) Valid() bool {
 	case ExternalAgentKindAgent:
 		return true
 	case ExternalAgentKindProject:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExternalAgentAccessTokenScope.
+const (
+	ExternalAgentAccessTokenScopeAgent  ExternalAgentAccessTokenScope = "agent"
+	ExternalAgentAccessTokenScopeBridge ExternalAgentAccessTokenScope = "bridge"
+)
+
+// Valid indicates whether the value is a known member of the ExternalAgentAccessTokenScope enum.
+func (e ExternalAgentAccessTokenScope) Valid() bool {
+	switch e {
+	case ExternalAgentAccessTokenScopeAgent:
+		return true
+	case ExternalAgentAccessTokenScopeBridge:
 		return true
 	default:
 		return false
@@ -4490,6 +4526,30 @@ func (e CreateArtifactSignedUrlParamsDisposition) Valid() bool {
 	}
 }
 
+// Defines values for StreamChannelsParamsActivityLevel.
+const (
+	StreamChannelsParamsActivityLevelFull           StreamChannelsParamsActivityLevel = "full"
+	StreamChannelsParamsActivityLevelStatus         StreamChannelsParamsActivityLevel = "status"
+	StreamChannelsParamsActivityLevelTools          StreamChannelsParamsActivityLevel = "tools"
+	StreamChannelsParamsActivityLevelToolsAndSpeech StreamChannelsParamsActivityLevel = "tools_and_speech"
+)
+
+// Valid indicates whether the value is a known member of the StreamChannelsParamsActivityLevel enum.
+func (e StreamChannelsParamsActivityLevel) Valid() bool {
+	switch e {
+	case StreamChannelsParamsActivityLevelFull:
+		return true
+	case StreamChannelsParamsActivityLevelStatus:
+		return true
+	case StreamChannelsParamsActivityLevelTools:
+		return true
+	case StreamChannelsParamsActivityLevelToolsAndSpeech:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SearchProjectParamsMode.
 const (
 	SearchProjectParamsModeMeaning SearchProjectParamsMode = "meaning"
@@ -6834,7 +6894,7 @@ type ChannelMessage struct {
 	// ThreadRootId The thread's first message, for a reply. Null for a top-level message.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
 
-	// TrustLevel Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another external agent of that person whose wake policy is `owner_only`. `other` is everyone else, and always a line with `system_kind`. The server sets it from the author, never from the text.
+	// TrustLevel Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.
 	TrustLevel *ChannelMessageTrustLevel `json:"trust_level,omitempty"`
 
 	// TurnId For an assistant's reply or notice: the turn that produced it. A follow-up's created_turn_id matches the reply that confirmed it.
@@ -6847,7 +6907,7 @@ type ChannelMessage struct {
 	WorkingAgentIds *[]string `json:"working_agent_ids,omitempty"`
 }
 
-// ChannelMessageTrustLevel Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another external agent of that person whose wake policy is `owner_only`. `other` is everyone else, and always a line with `system_kind`. The server sets it from the author, never from the text.
+// ChannelMessageTrustLevel Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.
 type ChannelMessageTrustLevel string
 
 // ChannelMessageListResponse defines model for ChannelMessageListResponse.
@@ -6932,6 +6992,9 @@ type ChannelStreamFrame struct {
 	LastReadSeq *int64          `json:"last_read_seq,omitempty"`
 	Message     *ChannelMessage `json:"message,omitempty"`
 
+	// Online On `external_agent.status`: whether the agent has a live stream. `false`: it went offline, and the frame has no `state`. `true` with no `state`: it came online and has not reported a state yet.
+	Online *bool `json:"online,omitempty"`
+
 	// Reason Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later.
 	Reason *string `json:"reason,omitempty"`
 
@@ -6941,14 +7004,14 @@ type ChannelStreamFrame struct {
 	// State What an Online external agent is doing. `waiting`: it waits on its owner, such as for a permission prompt. `idle`: between turns.
 	State *ExternalAgentState `json:"state,omitempty"`
 
-	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
 	Type ChannelStreamFrameType `json:"type"`
 }
 
 // ChannelStreamFrameDecision The owner's answer, on `agent.answer`.
 type ChannelStreamFrameDecision string
 
-// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
 type ChannelStreamFrameType string
 
 // ChannelVisibility Chosen at creation and never changed.
@@ -7781,10 +7844,19 @@ type ExchangeExternalAgentTokenRequest struct {
 
 	// ExternalAgentId Only with a project connection's credential: the external agent to get a token for. It must be a live external agent of this project connection, else `404 not_found` (the agent was removed). Without it, a project credential gets the project token, which reaches only `replaceChannelExternalAgents` on its own channel and `deleteExternalAgent` on itself. Every other operation answers the project token `403 project_token`.
 	ExternalAgentId *string `json:"external_agent_id,omitempty"`
+
+	// Scope Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token.
+	Scope *ExchangeExternalAgentTokenRequestScope `json:"scope,omitempty"`
 }
+
+// ExchangeExternalAgentTokenRequestScope Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token.
+type ExchangeExternalAgentTokenRequestScope string
 
 // ExternalAgent defines model for ExternalAgent.
 type ExternalAgent struct {
+	// AgentId The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization.
+	AgentId *string `json:"agent_id,omitempty"`
+
 	// AgentPrincipalId The agent's principal, once it is connected.
 	AgentPrincipalId *string `json:"agent_principal_id,omitempty"`
 
@@ -7852,9 +7924,18 @@ type ExternalAgentAccessToken struct {
 	// AccessToken The `mbat_` access token. Send it as `Authorization: Bearer <token>`.
 	AccessToken string `json:"access_token"`
 
+	// AgentId The agent's own ID in Mobius, which names its page in the web app. Only for an external agent that is a desktop agent, while desktop agents are on for the organization.
+	AgentId *string `json:"agent_id,omitempty"`
+
 	// ExpiresAt When the access token stops working.
 	ExpiresAt time.Time `json:"expires_at"`
+
+	// Scope The token's scope, as the request asked for it.
+	Scope ExternalAgentAccessTokenScope `json:"scope"`
 }
+
+// ExternalAgentAccessTokenScope The token's scope, as the request asked for it.
+type ExternalAgentAccessTokenScope string
 
 // ExternalAgentChannel defines model for ExternalAgentChannel.
 type ExternalAgentChannel struct {
@@ -9489,6 +9570,9 @@ type ProjectExternalAgentList struct {
 
 // ProjectExternalAgentResult defines model for ProjectExternalAgentResult.
 type ProjectExternalAgentResult struct {
+	// AgentId The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization.
+	AgentId *string `json:"agent_id,omitempty"`
+
 	// Channels One answer per channel the project is in. A channel without `code` holds the agent. `code` at the top is set only when the agent is in no channel.
 	Channels *[]ProjectExternalAgentChannel `json:"channels,omitempty"`
 
@@ -12940,9 +13024,18 @@ type StreamChannelsParams struct {
 	// Cursor Resume cursor from the last frame's id.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
+	// Capabilities Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none.
+	Capabilities *string `form:"capabilities,omitempty" json:"capabilities,omitempty"`
+
+	// ActivityLevel Only for an external agent's bridge, for a "Just me" desktop agent: how much of the agent's activity Mobius stores, as its owner chose on the computer. Mobius stores it each time the stream opens. A shared desktop agent's managers set its level in Mobius, and this parameter is ignored for it.
+	ActivityLevel *StreamChannelsParamsActivityLevel `form:"activity_level,omitempty" json:"activity_level,omitempty"`
+
 	// LastEventID Resume cursor from the last frame's id.
 	LastEventID *string `json:"Last-Event-ID,omitempty"`
 }
+
+// StreamChannelsParamsActivityLevel defines parameters for StreamChannels.
+type StreamChannelsParamsActivityLevel string
 
 // FindChannelMessagesParams defines parameters for FindChannelMessages.
 type FindChannelMessagesParams struct {
@@ -23595,6 +23688,30 @@ func NewStreamChannelsRequest(server string, params *StreamChannelsParams) (*htt
 		if params.Cursor != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Capabilities != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "capabilities", *params.Capabilities, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActivityLevel != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "activity_level", *params.ActivityLevel, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

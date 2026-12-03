@@ -200,6 +200,7 @@ func registerExternalAgentsCommands(app *cli.App) {
 		Flags(
 			cli.String("credential", "").Help("[required] The `mba_` credential from `connectExternalAgent`."),
 			cli.String("external-agent-id", "").Help("Only with a project connection's credential: the external agent to get a token for. It must be a live external agent of this project connection, else `404 not_found` (the agent was removed). Without it, a project credential gets the project token, which reaches only `replaceChannelExternalAgents` on its own channel and `deleteExternalAgent` on itself. Every other operation answers the project token `403 project_token`."),
+			cli.String("scope", "").Help("Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -219,6 +220,10 @@ func registerExternalAgentsCommands(app *cli.App) {
 			if ctx.IsSet("external-agent-id") {
 				v := ctx.String("external-agent-id")
 				body.ExternalAgentId = &v
+			}
+			if ctx.IsSet("scope") {
+				v := api.ExchangeExternalAgentTokenRequestScope(ctx.String("scope"))
+				body.Scope = &v
 			}
 			if body.Credential == "" {
 				return fmt.Errorf("--credential is required (or supply it via --file)")
