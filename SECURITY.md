@@ -31,6 +31,12 @@ child running as root, or able to use passwordless `sudo`, still can, and can
 also read any key file the worker was started from. Do not give job commands
 root or passwordless `sudo` if the key matters to you.
 
+A worker started with `MOBIUS_API_KEY_FILE` removes that variable too, so a
+child does not learn the path. The worker reads the file again before each
+request, so the file stays on disk while the worker runs. Any process that runs
+as the worker's user and knows the path can read it. Prefer `MOBIUS_API_KEY`
+for a worker that runs untrusted jobs.
+
 Git in a job shell authenticates through `mobius git-credential-helper`. In a
 managed environment the worker serves credentials on a Unix socket in a private
 `0700` directory and names it in `MOBIUS_GIT_CREDENTIAL_SOCKET`. The job's

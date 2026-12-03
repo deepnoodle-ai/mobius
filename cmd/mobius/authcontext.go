@@ -21,6 +21,7 @@ type authSource int
 const (
 	authSourceNone authSource = iota
 	authSourceFlag
+	authSourceKeyFile
 	authSourceEnv
 	authSourceProfile
 )
@@ -31,13 +32,47 @@ const (
 // the auth status command.
 //
 // APIURL and APIKey are the *effective* values, taking the precedence rules
-// into account: explicit flag/env > saved profile > built-in default. Each
-// field is resolved independently.
+// into account. The key comes from the first of: the --api-key flag on the
+// command line, the file MOBIUS_API_KEY_FILE names, MOBIUS_API_KEY, the saved
+// profile. The URL comes from --api-url / MOBIUS_API_URL, then the profile,
+// then the built-in default. Each field is resolved independently.
+//
+// With the key file, APIKey is the key read when the command started, KeyFile
+// is the path, and the client reads the file again before each request. Err
+// is set when the key file cannot be used; APIKey is then empty, and every
+// command that needs a credential fails with Err instead of falling back.
 type resolvedAuth struct {
 	Source  authSource
 	APIURL  string
 	APIKey  string
+	KeyFile string
+	Err     error
 	Profile *authstore.Profile
+}
+
+// errNotAuthenticated is the error for a command that needs a credential when
+// none is configured.
+var errNotAuthenticated = errors.New("not authenticated. Run `mobius auth login --profile <name>` or set --api-key / MOBIUS_API_KEY")
+
+// credentialError reports why a command that needs a credential cannot run,
+// or nil when it can.
+func (a *resolvedAuth) credentialError() error {
+	if a.Err != nil {
+		return a.Err
+	}
+	if a.APIKey == "" {
+		return errNotAuthenticated
+	}
+	return nil
+}
+
+// apiKeyOption is the client option that sends this credential. A key file
+// is read again before each request, so a renewed token is always sent.
+func (a *resolvedAuth) apiKeyOption() mobius.Option {
+	if a.Source == authSourceKeyFile {
+		return mobius.WithAPIKeyFunc(apiKeyFileFunc(a.KeyFile))
+	}
+	return mobius.WithAPIKey(a.APIKey)
 }
 
 // activeAuth caches the credential resolved for this invocation. Written by
@@ -77,16 +112,34 @@ func authMiddleware() cli.Middleware {
 // resolveAuth applies the precedence rules described on resolvedAuth. It is
 // pure — no side effects, no last-used touch, no warnings. authMiddleware
 // owns the side-effecting concerns so they fire exactly once per invocation.
+//
+// The flag parser folds MOBIUS_API_KEY into the --api-key value, so the flag
+// and the variable are told apart by apiKeyFlagSource, and the key file goes
+// between them. When the key file is set, nothing after it is consulted, even
+// if the file cannot be read.
 func resolveAuth(ctx *cli.Context) *resolvedAuth {
 	out := &resolvedAuth{}
+	apiKeySet := ctx.IsSet("api-key")
+	apiKey := ctx.String("api-key")
+	keyFile, keyFileSet := lookupAPIKeyFile()
 
-	if ctx.IsSet("api-key") {
-		out.APIKey = ctx.String("api-key")
-		out.Source = apiKeyFlagSource(out.APIKey)
-	} else if cred, err := authstore.ResolveProfile(ctx.String("profile")); err == nil && cred != nil && cred.Token != "" {
-		out.Source = authSourceProfile
-		out.Profile = cred
-		out.APIKey = cred.RequestToken()
+	switch {
+	case apiKeySet && apiKeyFlagSource(apiKey) == authSourceFlag:
+		out.Source = authSourceFlag
+		out.APIKey = apiKey
+	case keyFileSet:
+		out.Source = authSourceKeyFile
+		out.KeyFile = keyFile
+		out.APIKey, out.Err = readAPIKeyFile(keyFile)
+	case apiKeySet:
+		out.Source = authSourceEnv
+		out.APIKey = apiKey
+	default:
+		if cred, err := authstore.ResolveProfile(ctx.String("profile")); err == nil && cred != nil && cred.Token != "" {
+			out.Source = authSourceProfile
+			out.Profile = cred
+			out.APIKey = cred.RequestToken()
+		}
 	}
 
 	out.APIURL = pickURL(ctx, out.Profile)
@@ -143,14 +196,15 @@ func getActiveAuth() *resolvedAuth {
 	return activeAuth
 }
 
-// requireAuth fails fast when no credential has been resolved. It replaces
-// the generated `cli.RequireFlags("api-key")` so commands work whether the
-// user supplied --api-key or logged in via `mobius auth login`.
+// requireAuth fails fast when no credential has been resolved, or when the
+// key file cannot be used. It replaces the generated
+// `cli.RequireFlags("api-key")` so commands work whether the user supplied
+// --api-key, MOBIUS_API_KEY_FILE, or logged in via `mobius auth login`.
 func requireAuth() cli.Middleware {
 	return func(next cli.Handler) cli.Handler {
 		return func(ctx *cli.Context) error {
-			if authFor(ctx).APIKey == "" {
-				return errors.New("not authenticated. Run `mobius auth login --profile <name>` or set --api-key / MOBIUS_API_KEY")
+			if err := authFor(ctx).credentialError(); err != nil {
+				return err
 			}
 			return next(ctx)
 		}

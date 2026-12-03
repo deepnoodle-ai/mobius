@@ -26,6 +26,27 @@ Set your API key:
 export MOBIUS_API_KEY=mbx_your_api_key_here
 ```
 
+Or sign in from the browser with `mobius auth login --profile <name>`.
+
+The CLI uses the first credential it finds, in this order:
+
+1. The `--api-key` flag.
+2. `MOBIUS_API_KEY_FILE`, the path of a file that holds the key.
+3. `MOBIUS_API_KEY`.
+4. The saved profile (`--profile`, `MOBIUS_PROFILE`, or the default).
+
+`MOBIUS_API_KEY_FILE` is for a short-lived token that another program renews
+by replacing the file, as Mobius Developer does for each coding agent. The CLI
+reads the file on each command and again before each request, so it always
+sends the current token. Surrounding whitespace is ignored. When the variable
+is set and the file is missing, empty, or unreadable, the command fails with
+an error that names the variable. It never falls back to `MOBIUS_API_KEY` or a
+saved profile. To replace the file safely, write a temporary file in the same
+directory and rename it over the old one.
+
+`mobius auth status` shows which credential the next command uses, for example
+`Auth source: MOBIUS_API_KEY_FILE (/path/to/token)`. It never prints the key.
+
 Check the CLI is working:
 
 ```bash
@@ -72,7 +93,7 @@ runtime platform (Cloud Run revision, Kubernetes pod, Fly machine, Railway
 replica, Render instance) and falls back to a per-boot UUID. Override with
 `--instance-id` only when you need a fixed identifier across restarts.
 
-The stock worker registers built-in actions like `print`, `fail`, `json`, `time`, and `random`. Run `mobius worker --help` for the full worker flags. Global flags can also be provided via `MOBIUS_API_URL`, `MOBIUS_API_KEY`, and `MOBIUS_LOG_LEVEL`.
+The stock worker registers built-in actions like `print`, `fail`, `json`, `time`, and `random`. Run `mobius worker --help` for the full worker flags. Global flags can also be provided via `MOBIUS_API_URL`, `MOBIUS_API_KEY` (or `MOBIUS_API_KEY_FILE`), and `MOBIUS_LOG_LEVEL`.
 
 ## Documentation
 

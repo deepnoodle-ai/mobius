@@ -28,7 +28,7 @@ func newApp() *cli.App {
 			Help("Mobius API base URL"),
 		cli.String("api-key", "").
 			Env("MOBIUS_API_KEY").
-			Help("API key (mbx_...)"),
+			Help("API key (mbx_...). MOBIUS_API_KEY_FILE, a file that holds the key, takes precedence over MOBIUS_API_KEY"),
 		cli.String("profile", "").
 			Env("MOBIUS_PROFILE").
 			Help("Credential profile"),
@@ -75,13 +75,17 @@ func clientFromContext(ctx *cli.Context) (*mobius.Client, error) {
 
 // clientFromContextAs is clientFromContext with the X-Mobius-Client name and
 // version the client reports, so the worker can name itself apart from the
-// CLI in the server's usage logs.
+// CLI in the server's usage logs. It fails when MOBIUS_API_KEY_FILE is set but
+// cannot be used, so a request never goes out with no key or another one.
 func clientFromContextAs(ctx *cli.Context, name, version string) (*mobius.Client, error) {
 	auth := authFor(ctx)
+	if auth.Err != nil {
+		return nil, auth.Err
+	}
 	logger := newLogger(ctx.String("log-level"))
 	return mobius.NewClient(
 		mobius.WithBaseURL(auth.APIURL),
-		mobius.WithAPIKey(auth.APIKey),
+		auth.apiKeyOption(),
 		mobius.WithLogger(logger),
 		mobius.WithClientName(name, version),
 	)

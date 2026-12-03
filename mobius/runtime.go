@@ -105,7 +105,9 @@ func (c *Client) dialWorkerSocket(ctx context.Context, workerVersion string) (*w
 		return nil, nil, err
 	}
 	header := http.Header{}
-	c.setRequestHeaders(header)
+	if err := c.setRequestHeaders(ctx, header); err != nil {
+		return nil, nil, err
+	}
 	if !c.clientHeaderSet {
 		if workerVersion == "" {
 			workerVersion = sdkVersion()

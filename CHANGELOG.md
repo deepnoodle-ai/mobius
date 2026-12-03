@@ -10,6 +10,20 @@ the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- The `mobius` CLI reads its key from `MOBIUS_API_KEY_FILE`, after `--api-key`
+  and before `MOBIUS_API_KEY` and the saved profile. It reads the file on each
+  command and before each request; an unusable file is an error, never a
+  fallback. See README.md.
+- Go SDK: `WithAPIKeyFunc` supplies the API key before each request and worker
+  socket dial, for keys that are renewed while the client runs.
+
+### Security
+
+- `mobius worker` also removes `MOBIUS_API_KEY_FILE` from its environment at
+  startup, so commands a job starts do not learn the key file's path.
+
 ## [0.11.1] - 2026-12-02
 
 ### Added
