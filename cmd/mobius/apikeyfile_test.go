@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -230,6 +231,11 @@ func TestAPIKeyFileErrorsNeverFallBack(t *testing.T) {
 			wantErr: "Put the key in MOBIUS_API_KEY instead",
 		},
 		{
+			name:    "a key with surrounding whitespace instead of a path",
+			setup:   func(t *testing.T, dir string) string { return " mbx_SECRETVALUE123\n" },
+			wantErr: "holds a key, not a file path",
+		},
+		{
 			name:    "a directory",
 			setup:   func(t *testing.T, dir string) string { return dir },
 			wantErr: "is a directory",
@@ -339,25 +345,29 @@ func TestAuthStatusReportsUnusableAPIKeyFile(t *testing.T) {
 // A key put in MOBIUS_API_KEY_FILE by mistake is never echoed by `mobius auth
 // status`.
 func TestAuthStatusHidesAKeyInAPIKeyFile(t *testing.T) {
-	_, seen := keyFileEnv(t)
-	t.Setenv(apiKeyFileEnv, "mbx_SECRETVALUE123")
+	for _, value := range []string{"mbx_SECRETVALUE123", "  mbx_SECRETVALUE123\n"} {
+		t.Run(strconv.Quote(value), func(t *testing.T) {
+			_, seen := keyFileEnv(t)
+			t.Setenv(apiKeyFileEnv, value)
 
-	r := newApp().Test(t, cli.TestArgs("auth", "status"))
-	if !r.Success() {
-		t.Fatalf("auth status failed: %v\nstderr: %s", r.Err, r.Stderr)
+			r := newApp().Test(t, cli.TestArgs("auth", "status"))
+			if !r.Success() {
+				t.Fatalf("auth status failed: %v\nstderr: %s", r.Err, r.Stderr)
+			}
+			if strings.Contains(r.Stdout+r.Stderr, "SECRETVALUE") {
+				t.Fatalf("auth status printed the key:\n%s%s", r.Stdout, r.Stderr)
+			}
+			for _, want := range []string{
+				"Auth source: MOBIUS_API_KEY_FILE (hidden: the value looks like a key)",
+				"Authenticated: no (MOBIUS_API_KEY_FILE holds a key, not a file path. Put the key in MOBIUS_API_KEY instead)",
+			} {
+				if !strings.Contains(r.Stdout, want) {
+					t.Fatalf("stdout missing %q:\n%s", want, r.Stdout)
+				}
+			}
+			assertNoRequest(t, seen)
+		})
 	}
-	if strings.Contains(r.Stdout+r.Stderr, "SECRETVALUE") {
-		t.Fatalf("auth status printed the key:\n%s%s", r.Stdout, r.Stderr)
-	}
-	for _, want := range []string{
-		"Auth source: MOBIUS_API_KEY_FILE (hidden: the value looks like a key)",
-		"Authenticated: no (MOBIUS_API_KEY_FILE holds a key, not a file path. Put the key in MOBIUS_API_KEY instead)",
-	} {
-		if !strings.Contains(r.Stdout, want) {
-			t.Fatalf("stdout missing %q:\n%s", want, r.Stdout)
-		}
-	}
-	assertNoRequest(t, seen)
 }
 
 func TestValueLooksLikeKey(t *testing.T) {
@@ -365,6 +375,8 @@ func TestValueLooksLikeKey(t *testing.T) {
 		"mbx_abc":                 true,
 		"mbat_abc":                true,
 		"mber_abc":                true,
+		" mbx_abc":                true,
+		"\tmbat_abc\n":            true,
 		"/run/mobius/token/token": false,
 		"./mbx_abc":               false,
 		"tokens/mbat_abc":         false,

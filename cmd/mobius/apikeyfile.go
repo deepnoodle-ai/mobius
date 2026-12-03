@@ -51,8 +51,11 @@ var mobiusKeyPrefix = regexp.MustCompile(`^mb[a-z]{1,4}_`)
 // than a path: it starts like a Mobius key and has no path separator. It is
 // easy to set MOBIUS_API_KEY_FILE where MOBIUS_API_KEY was meant, and then
 // the value must not be echoed in an error or in `mobius auth status`, where
-// it would reach a terminal, a CI log, or a coding agent's transcript.
+// it would reach a terminal, a CI log, or a coding agent's transcript. The
+// check ignores surrounding whitespace, because a pasted key often carries a
+// stray space or newline.
 func valueLooksLikeKey(value string) bool {
+	value = strings.TrimSpace(value)
 	return mobiusKeyPrefix.MatchString(value) && !strings.ContainsAny(value, `/\`)
 }
 
