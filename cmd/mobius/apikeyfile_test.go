@@ -220,6 +220,16 @@ func TestAPIKeyFileErrorsNeverFallBack(t *testing.T) {
 			wantErr: "no spaces or line breaks",
 		},
 		{
+			name:    "a key instead of a path",
+			setup:   func(t *testing.T, dir string) string { return "mbx_SECRETVALUE123" },
+			wantErr: "holds a key, not a file path",
+		},
+		{
+			name:    "an agent token instead of a path",
+			setup:   func(t *testing.T, dir string) string { return "mbat_SECRETVALUE123" },
+			wantErr: "Put the key in MOBIUS_API_KEY instead",
+		},
+		{
 			name:    "a directory",
 			setup:   func(t *testing.T, dir string) string { return dir },
 			wantErr: "is a directory",
@@ -248,8 +258,8 @@ func TestAPIKeyFileErrorsNeverFallBack(t *testing.T) {
 			if !strings.Contains(msg, apiKeyFileEnv) || !strings.Contains(msg, tc.wantErr) {
 				t.Fatalf("error = %q, want it to name %s and say %q", msg, apiKeyFileEnv, tc.wantErr)
 			}
-			if strings.Contains(msg, "mbat_one") {
-				t.Fatalf("error leaks the file's contents: %q", msg)
+			if strings.Contains(msg, "mbat_one") || strings.Contains(msg, "SECRETVALUE") {
+				t.Fatalf("error leaks a key: %q", msg)
 			}
 			assertNoRequest(t, seen)
 		})
@@ -324,4 +334,45 @@ func TestAuthStatusReportsUnusableAPIKeyFile(t *testing.T) {
 		t.Fatalf("stdout missing the key file error:\n%s", r.Stdout)
 	}
 	assertNoRequest(t, seen)
+}
+
+// A key put in MOBIUS_API_KEY_FILE by mistake is never echoed by `mobius auth
+// status`.
+func TestAuthStatusHidesAKeyInAPIKeyFile(t *testing.T) {
+	_, seen := keyFileEnv(t)
+	t.Setenv(apiKeyFileEnv, "mbx_SECRETVALUE123")
+
+	r := newApp().Test(t, cli.TestArgs("auth", "status"))
+	if !r.Success() {
+		t.Fatalf("auth status failed: %v\nstderr: %s", r.Err, r.Stderr)
+	}
+	if strings.Contains(r.Stdout+r.Stderr, "SECRETVALUE") {
+		t.Fatalf("auth status printed the key:\n%s%s", r.Stdout, r.Stderr)
+	}
+	for _, want := range []string{
+		"Auth source: MOBIUS_API_KEY_FILE (hidden: the value looks like a key)",
+		"Authenticated: no (MOBIUS_API_KEY_FILE holds a key, not a file path. Put the key in MOBIUS_API_KEY instead)",
+	} {
+		if !strings.Contains(r.Stdout, want) {
+			t.Fatalf("stdout missing %q:\n%s", want, r.Stdout)
+		}
+	}
+	assertNoRequest(t, seen)
+}
+
+func TestValueLooksLikeKey(t *testing.T) {
+	for value, want := range map[string]bool{
+		"mbx_abc":                 true,
+		"mbat_abc":                true,
+		"mber_abc":                true,
+		"/run/mobius/token/token": false,
+		"./mbx_abc":               false,
+		"tokens/mbat_abc":         false,
+		"token":                   false,
+		"mobius_token":            false,
+	} {
+		if got := valueLooksLikeKey(value); got != want {
+			t.Errorf("valueLooksLikeKey(%q) = %v, want %v", value, got, want)
+		}
+	}
 }

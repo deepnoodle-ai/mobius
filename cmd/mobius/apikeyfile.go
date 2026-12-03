@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -42,12 +43,40 @@ func lookupAPIKeyFile() (string, bool) {
 	return os.LookupEnv(apiKeyFileEnv)
 }
 
+// mobiusKeyPrefix matches the start of a Mobius key or token: mbx_, mba_,
+// mbat_, mbc_, mbp_, mber_ and the like.
+var mobiusKeyPrefix = regexp.MustCompile(`^mb[a-z]{1,4}_`)
+
+// valueLooksLikeKey reports whether the variable's value is a key rather
+// than a path: it starts like a Mobius key and has no path separator. It is
+// easy to set MOBIUS_API_KEY_FILE where MOBIUS_API_KEY was meant, and then
+// the value must not be echoed in an error or in `mobius auth status`, where
+// it would reach a terminal, a CI log, or a coding agent's transcript.
+func valueLooksLikeKey(value string) bool {
+	return mobiusKeyPrefix.MatchString(value) && !strings.ContainsAny(value, `/\`)
+}
+
+// errKeyFileHoldsKey is the error for a MOBIUS_API_KEY_FILE that holds a key.
+// It does not echo the value.
+var errKeyFileHoldsKey = fmt.Errorf("%s holds a key, not a file path. Put the key in MOBIUS_API_KEY instead", apiKeyFileEnv)
+
+// keyFileForDisplay is the variable's value as `mobius auth status` shows it.
+func keyFileForDisplay(path string) string {
+	if valueLooksLikeKey(path) {
+		return "hidden: the value looks like a key"
+	}
+	return path
+}
+
 // readAPIKeyFile reads the key from path and trims surrounding whitespace.
 // Its errors name MOBIUS_API_KEY_FILE and the path but never the file's
-// contents.
+// contents, and never a path that looks like a key.
 func readAPIKeyFile(path string) (string, error) {
 	if path == "" {
 		return "", fmt.Errorf("%s is set but empty: set it to the path of a file that holds the API key, or unset it", apiKeyFileEnv)
+	}
+	if valueLooksLikeKey(path) {
+		return "", errKeyFileHoldsKey
 	}
 	f, err := os.Open(path)
 	if err != nil {

@@ -434,8 +434,9 @@ func runAuthStatus(ctx *cli.Context) error {
 	case authSourceProfile:
 		printSavedCredentialStatus(ctx, auth.Profile)
 	case authSourceKeyFile:
-		// The path is shown; the key never is.
-		ctx.Printf("Auth source: %s (%s)\n", apiKeyFileEnv, auth.KeyFile)
+		// The path is shown; the key never is, nor a value that looks like
+		// a key.
+		ctx.Printf("Auth source: %s (%s)\n", apiKeyFileEnv, keyFileForDisplay(auth.KeyFile))
 		if auth.Err != nil {
 			ctx.Printf("Authenticated: no (%v)\n", auth.Err)
 			return nil
