@@ -35,6 +35,9 @@ The CLI uses the first credential it finds, in this order:
 3. `MOBIUS_API_KEY`.
 4. The saved profile (`--profile`, `MOBIUS_PROFILE`, or the default).
 
+An `--api-key` value that equals `MOBIUS_API_KEY` counts as the variable, so
+`MOBIUS_API_KEY_FILE` wins over it.
+
 `MOBIUS_API_KEY_FILE` is for a short-lived token that another program renews
 by replacing the file, as Mobius Developer does for each coding agent. The CLI
 reads the file on each command and again before each request, so it always
