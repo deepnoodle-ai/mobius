@@ -10,6 +10,13 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-03
+
+Breaking: `ExternalAgentAccessToken.scope` is now a required response field,
+matching `mobius-cloud` `main` (`120068b15`). Strict parsers (such as Python's
+Pydantic model) reject token exchange responses from older Mobius servers that
+omit `scope`.
+
 ### Added
 
 - Synced `openapi.yaml` with `mobius-cloud` `main` (`120068b15`):
@@ -22,6 +29,11 @@ the minor version.
   fallback. See README.md.
 - Go SDK: `WithAPIKeyFunc` supplies the API key before each request and worker
   socket dial, for keys that are renewed while the client runs.
+
+### Changed
+
+- `ExternalAgentAccessToken.scope` is now required in the token exchange
+  response schema.
 
 ### Security
 
