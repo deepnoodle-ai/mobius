@@ -166,6 +166,8 @@ export interface paths {
         /**
          * Invoke action
          * @description Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
+         *
+         *     With an external agent's token, an action runs only during one of its desktop agent's turns. Until then every call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`.
          */
         post: operations["invokeAction"];
         delete?: never;
@@ -206,6 +208,8 @@ export interface paths {
          * @description Returns the full catalog of actions available to this org: org-owned HTTP actions and platform-provided integration actions (Slack, GitHub, etc.). The `available` flag indicates whether the action can currently be invoked. Custom HTTP actions are created and managed on the `/actions` resource.
          *
          *     Readiness is judged for the caller's own accounts. Pass `agent_id` to judge it as that agent's turns would: an action is ready when an account the agent holds a grant for backs it, including a team-managed one.
+         *
+         *     With an external agent's token, the list holds only the actions its desktop agent selected and can use: ready, backed by no connected account (org-shared included, since a desktop agent's work withholds company accounts), and outside the Computer group (`environment.*`, `computer.*`). `agent_id` is ignored. While desktop agents are off for the organization, or before the coding agent is a desktop agent, it answers 403 `forbidden`.
          */
         get: operations["listCatalogActions"];
         put?: never;
@@ -226,6 +230,8 @@ export interface paths {
         /**
          * Get action
          * @description Returns availability status, schemas, and metadata for a single catalog entry.
+         *
+         *     With an external agent's token, only an action its desktop agent selected and can use (as in the list) is found; any other is 404. While desktop agents are off for the organization, it answers 403 `forbidden`.
          */
         get: operations["getCatalogAction"];
         put?: never;
@@ -2536,7 +2542,7 @@ export interface paths {
          * Update channel read state
          * @description Moves the caller's read position forward to a message, or to the newest change when `message_id` is empty. It never moves backwards. Returns the stored position and the counts that follow.
          *
-         *     For an external agent the read position is its ack: its next stream replays the wakes after it. An external agent must send `message_id`. Without it the answer is 400 and the position does not move.
+         *     For an external agent the read position is its ack: its next stream replays the wakes after it. An external agent must send `message_id`. Without it the answer is 400 and the position does not move. An ack of one of the agent's wakes moves to that wake and acks every earlier wake too. An ack of any other message, such as the agent's own reply, moves the position at most to just before the agent's first unacked wake, so that wake comes again on the next stream. Every wake after the stored position comes again, also the wakes the client already handled. The client skips those by message ID.
          */
         patch: operations["updateChannelReadState"];
         trace?: never;
@@ -2672,6 +2678,8 @@ export interface paths {
         /**
          * Exchange a credential for an access token
          * @description Exchanges the agent's credential (`mba_`) for an access token (`mbat_`) that works for one hour. A project connection's credential gets the project token, or, with `external_agent_id`, the token of one of its external agents. The credential works until the external agent is disconnected; it does not expire when unused. A credential that does not work (disconnected or unknown) gets `401 grant_revoked`: stop, and connect again with a new pairing code. A `403` means the agent cannot act now (for example, external agents are off for the organization); retry later.
+         *
+         *     Two programs hold a token for one external agent: the client's bridge, and the coding agent's own process. `scope` asks for one or the other. A `bridge` token (the default) reaches every operation below. An `agent` token is for the coding agent's own process. It reaches channel reads, posts and reactions, and the agent's actions. Every other operation answers it `403 token_scope`: the stream, the read state, status, and the external agent itself. An `agent` token is only for an external agent, never a project connection (`400`), and only while desktop agents are on for the organization. While they are off, the answer is `403` with the code `agent_tokens_disabled`: this Mobius gives no agent tokens to the organization, and a client may remember that. Any other `403` keeps its meaning: retry later. An agent token already issued answers every request with the same `403 agent_tokens_disabled` from the moment the feature is turned off. The answer echoes `scope`. A client that asked for `agent` and reads no echo is talking to an older Mobius, and must not give the token to the agent.
          *
          *     The access token works only on the operations an external agent may call, on its own channel and on itself. Every such operation answers `401 token_expired` for a missing, altered, or expired token (exchange the credential again), `401 grant_revoked` when the connection has ended (stop), `403` when the agent cannot act now (retry later), and `404` for another channel or external agent. Any other operation answers `403`.
          */
@@ -6387,15 +6395,237 @@ export interface components {
             updated_at: string;
         };
         /**
-         * @description Present when the overall agent-turn budget was exhausted.
-         * @enum {string}
-         */
-        AgentTurnErrorScope: "agent_turn";
-        /**
          * @description Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
          * @enum {string}
          */
         AgentTurnOutputSource: "tool" | "text";
+        /** @description Assistant or caller text. */
+        SessionTextBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "text";
+            /** @description The text content. */
+            text: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description An extended-reasoning block produced by a reasoning model. */
+        SessionThinkingBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "thinking";
+            /** @description The reasoning text. */
+            thinking: string;
+            /** @description Provider signature for the reasoning block, when present. */
+            signature?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Canonical action resolved by a catalog tool dispatch. */
+        SessionResolvedAction: {
+            /** @description Canonical action name, before provider-safe wire-name mangling. */
+            name: string;
+            /** @description Resolved action arguments. Meta-router command wrappers are removed. */
+            input: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description A background helper that a step started, named for the person. */
+        SessionToolHelper: {
+            /** @description The helper's id. A result row names the same id in metadata.helper_result. */
+            id: string;
+            /** @description A short plain title for the person, such as "Welcome email". */
+            title: string;
+        };
+        /** @description Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments. */
+        SessionToolDisplay: {
+            /** @description What the tool does, in sentence case, for example "Export a PDF". */
+            label: string;
+            /** @description Phrase while the call runs, for example "Exporting a PDF…". */
+            running?: string;
+            /** @description Phrase once it succeeds, for example: Exported "Q3 update.pdf". */
+            done?: string;
+            /** @description Phrase for a group of these calls; "{n}" is replaced by the count. */
+            done_many?: string;
+            /** @description The one thing the call acted on, such as a file name. Never message bodies. */
+            subject?: string;
+            /** @description The artifact the call created or changed, when there is one. */
+            artifact_id?: string;
+            /** @description The first version of the document artifact_id belongs to, when the call made a document version. Revisions of one document share it. */
+            artifact_root_id?: string;
+            /** @description The private assistant exchange opened by this call, when there is one. Access is checked when opened. */
+            session_id?: string;
+            /** @description The integration's name as people know it, shown before the label, for example "GitHub". */
+            integration?: string;
+            /** @description Provider key for the integration icon, for example "github". */
+            integration_key?: string;
+            /** @description One safe line explaining a failure, only for Mobius's own tools. Empty for integration and third party tools, whose error text can quote private content. */
+            error?: string;
+            /** @description The background helper this step started. Present only on a subagent call that started one, never on a blocking call. */
+            helper?: components["schemas"]["SessionToolHelper"];
+        };
+        /** @description A tool call the agent issued. */
+        SessionToolUseBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tool_use";
+            /** @description Tool-call id; the matching tool_result references it. */
+            id: string;
+            /** @description Tool name. */
+            name: string;
+            /** @description Tool input arguments. */
+            input: {
+                [key: string]: unknown;
+            };
+            /** @description Known values are pending, running, ok, error, and cancelled; unknown values must be preserved. */
+            status?: string;
+            /** @description Latest in-flight progress snapshot. Absent on final transcript rows. */
+            progress?: {
+                [key: string]: unknown;
+            };
+            resolved_action?: components["schemas"]["SessionResolvedAction"];
+            display?: components["schemas"]["SessionToolDisplay"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One content block in a session transcript message — the canonical, frozen JSON shape Mobius persists and replays, discriminated by `type`. The variants are `text`, `thinking`, `tool_use`, `tool_result`, `image`, and `document`, plus host-managed `reminder` blocks when caller runtime context is explicitly included. Each variant permits provider-specific extra fields (citations, signatures, cache hints, and the like), and unknown fields are preserved rather than rejected, so the transcript round-trips losslessly across providers. */
+        SessionContentBlock: components["schemas"]["SessionTextBlock"] | components["schemas"]["SessionThinkingBlock"] | components["schemas"]["SessionToolUseBlock"] | components["schemas"]["SessionToolResultBlock"] | components["schemas"]["SessionImageBlock"] | components["schemas"]["SessionDocumentBlock"] | components["schemas"]["SessionReminderBlock"];
+        /** @description The result of a tool call. */
+        SessionToolResultBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "tool_result";
+            /** @description The tool_use id this result answers. */
+            tool_use_id: string;
+            /** @description Result payload — a string, or an array of typed sub-blocks using the same canonical block shape as a transcript message. */
+            content?: string | components["schemas"]["SessionContentBlock"][];
+            /** @description True when the tool reported a failure. */
+            is_error?: boolean;
+            display?: components["schemas"]["SessionToolDisplay"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Canonical image source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific extensions are preserved. */
+        SessionImageSource: {
+            /** @enum {string} */
+            type: "base64" | "url" | "artifact";
+            /** @description MIME type for base64 content. */
+            media_type?: string;
+            /** @description Base64 image payload. */
+            data?: string;
+            /**
+             * Format: uri
+             * @description Fetchable image URL for a URL source.
+             */
+            url?: string;
+            /** @description Mobius artifact id returned by the session attachment endpoint. */
+            artifact_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description An image block, e.g. multimodal caller input. */
+        SessionImageBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "image";
+            source?: components["schemas"]["SessionImageSource"];
+            /** @description Server-detected MIME type for an artifact-backed image. */
+            media_type?: string;
+            /** @description Original filename for an artifact-backed image. */
+            title?: string;
+            /**
+             * Format: int64
+             * @description Server-observed byte size for an artifact-backed image.
+             */
+            size_bytes?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Canonical document source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file` (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file references are not portable across model providers; artifact sources are resolved only after re-checking their session binding. */
+        SessionDocumentSource: {
+            /**
+             * @description Source discriminator; known values are base64, url, text, file, and artifact.
+             * @enum {string}
+             */
+            type: "base64" | "url" | "text" | "file" | "artifact";
+            /** @description MIME type for base64 or text content. */
+            media_type?: string;
+            /** @description Base64 payload or literal text, depending on source type. Inline payloads are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents must use an artifact source created by the session attachment endpoint. */
+            data?: string;
+            /**
+             * Format: uri
+             * @description Fetchable document URL for a URL source.
+             */
+            url?: string;
+            /** @description Provider-managed file identifier for a file source. */
+            file_id?: string;
+            /** @description Mobius artifact id returned by the session attachment endpoint. */
+            artifact_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A canonical document block. Mobius persists this provider-neutral block after translating supported caller dialects such as OpenAI `input_file` and Chat Completions `file` blocks. Base64 data stays in `source.data`; clients must not render or log that field. */
+        SessionDocumentBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "document";
+            source: components["schemas"]["SessionDocumentSource"];
+            /** @description Human-readable filename or document title, when supplied. */
+            title?: string;
+            /** @description Server-detected MIME type for an artifact-backed document. */
+            media_type?: string;
+            /**
+             * Format: int64
+             * @description Server-observed byte size for an artifact-backed document.
+             */
+            size_bytes?: number;
+            /** @description Parsed page count for an artifact-backed PDF. */
+            page_count?: number;
+            /** @description Optional model-facing context for the document. */
+            context?: string;
+            /** @description Provider citation options, when supported. */
+            citations?: {
+                [key: string]: unknown;
+            };
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description Host-managed runtime context returned only when the request explicitly includes caller-supplied context. */
+        SessionReminderBlock: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reminder";
+            /** @description Model-visible reminder name, including the `app-` namespace. */
+            name: string;
+            /**
+             * @description Reminder authority tier.
+             * @enum {string}
+             */
+            tier: "contextual" | "operator";
+            /** @description Reminder content rendered to the model. */
+            content: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /**
+         * @description Present when the overall agent-turn budget was exhausted.
+         * @enum {string}
+         */
+        AgentTurnErrorScope: "agent_turn";
         /** @description One attempt of an agent working on the session — the unit that produces a transcript. A turn is triggered by a direct send to the session or an inbound channel message (channel_exchange_id). Its messages are read via the turn's transcript endpoint. */
         AgentTurn: {
             /** @description Stable turn identifier. */
@@ -6839,209 +7069,6 @@ export interface components {
              */
             paused_at?: string;
         };
-        /** @description One content block in a session transcript message — the canonical, frozen JSON shape Mobius persists and replays, discriminated by `type`. The variants are `text`, `thinking`, `tool_use`, `tool_result`, `image`, and `document`, plus host-managed `reminder` blocks when caller runtime context is explicitly included. Each variant permits provider-specific extra fields (citations, signatures, cache hints, and the like), and unknown fields are preserved rather than rejected, so the transcript round-trips losslessly across providers. */
-        SessionContentBlock: components["schemas"]["SessionTextBlock"] | components["schemas"]["SessionThinkingBlock"] | components["schemas"]["SessionToolUseBlock"] | components["schemas"]["SessionToolResultBlock"] | components["schemas"]["SessionImageBlock"] | components["schemas"]["SessionDocumentBlock"] | components["schemas"]["SessionReminderBlock"];
-        /** @description Assistant or caller text. */
-        SessionTextBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "text";
-            /** @description The text content. */
-            text: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description An extended-reasoning block produced by a reasoning model. */
-        SessionThinkingBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "thinking";
-            /** @description The reasoning text. */
-            thinking: string;
-            /** @description Provider signature for the reasoning block, when present. */
-            signature?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description A tool call the agent issued. */
-        SessionToolUseBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "tool_use";
-            /** @description Tool-call id; the matching tool_result references it. */
-            id: string;
-            /** @description Tool name. */
-            name: string;
-            /** @description Tool input arguments. */
-            input: {
-                [key: string]: unknown;
-            };
-            /** @description Known values are pending, running, ok, error, and cancelled; unknown values must be preserved. */
-            status?: string;
-            /** @description Latest in-flight progress snapshot. Absent on final transcript rows. */
-            progress?: {
-                [key: string]: unknown;
-            };
-            resolved_action?: components["schemas"]["SessionResolvedAction"];
-            display?: components["schemas"]["SessionToolDisplay"];
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description Canonical action resolved by a catalog tool dispatch. */
-        SessionResolvedAction: {
-            /** @description Canonical action name, before provider-safe wire-name mangling. */
-            name: string;
-            /** @description Resolved action arguments. Meta-router command wrappers are removed. */
-            input: {
-                [key: string]: unknown;
-            };
-        };
-        /** @description Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments. */
-        SessionToolDisplay: {
-            /** @description What the tool does, in sentence case, for example "Export a PDF". */
-            label: string;
-            /** @description Phrase while the call runs, for example "Exporting a PDF…". */
-            running?: string;
-            /** @description Phrase once it succeeds, for example: Exported "Q3 update.pdf". */
-            done?: string;
-            /** @description Phrase for a group of these calls; "{n}" is replaced by the count. */
-            done_many?: string;
-            /** @description The one thing the call acted on, such as a file name. Never message bodies. */
-            subject?: string;
-            /** @description The artifact the call created or changed, when there is one. */
-            artifact_id?: string;
-            /** @description The first version of the document artifact_id belongs to, when the call made a document version. Revisions of one document share it. */
-            artifact_root_id?: string;
-            /** @description The private assistant exchange opened by this call, when there is one. Access is checked when opened. */
-            session_id?: string;
-            /** @description The integration's name as people know it, shown before the label, for example "GitHub". */
-            integration?: string;
-            /** @description Provider key for the integration icon, for example "github". */
-            integration_key?: string;
-            /** @description One safe line explaining a failure, only for Mobius's own tools. Empty for integration and third party tools, whose error text can quote private content. */
-            error?: string;
-            /** @description The background helper this step started. Present only on a subagent call that started one, never on a blocking call. */
-            helper?: components["schemas"]["SessionToolHelper"];
-        };
-        /** @description A background helper that a step started, named for the person. */
-        SessionToolHelper: {
-            /** @description The helper's id. A result row names the same id in metadata.helper_result. */
-            id: string;
-            /** @description A short plain title for the person, such as "Welcome email". */
-            title: string;
-        };
-        /** @description The result of a tool call. */
-        SessionToolResultBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "tool_result";
-            /** @description The tool_use id this result answers. */
-            tool_use_id: string;
-            /** @description Result payload — a string, or an array of typed sub-blocks using the same canonical block shape as a transcript message. */
-            content?: string | components["schemas"]["SessionContentBlock"][];
-            /** @description True when the tool reported a failure. */
-            is_error?: boolean;
-            display?: components["schemas"]["SessionToolDisplay"];
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description An image block, e.g. multimodal caller input. */
-        SessionImageBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "image";
-            source?: components["schemas"]["SessionImageSource"];
-            /** @description Server-detected MIME type for an artifact-backed image. */
-            media_type?: string;
-            /** @description Original filename for an artifact-backed image. */
-            title?: string;
-            /**
-             * Format: int64
-             * @description Server-observed byte size for an artifact-backed image.
-             */
-            size_bytes?: number;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description Canonical image source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific extensions are preserved. */
-        SessionImageSource: {
-            /** @enum {string} */
-            type: "base64" | "url" | "artifact";
-            /** @description MIME type for base64 content. */
-            media_type?: string;
-            /** @description Base64 image payload. */
-            data?: string;
-            /**
-             * Format: uri
-             * @description Fetchable image URL for a URL source.
-             */
-            url?: string;
-            /** @description Mobius artifact id returned by the session attachment endpoint. */
-            artifact_id?: string;
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description A canonical document block. Mobius persists this provider-neutral block after translating supported caller dialects such as OpenAI `input_file` and Chat Completions `file` blocks. Base64 data stays in `source.data`; clients must not render or log that field. */
-        SessionDocumentBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "document";
-            source: components["schemas"]["SessionDocumentSource"];
-            /** @description Human-readable filename or document title, when supplied. */
-            title?: string;
-            /** @description Server-detected MIME type for an artifact-backed document. */
-            media_type?: string;
-            /**
-             * Format: int64
-             * @description Server-observed byte size for an artifact-backed document.
-             */
-            size_bytes?: number;
-            /** @description Parsed page count for an artifact-backed PDF. */
-            page_count?: number;
-            /** @description Optional model-facing context for the document. */
-            context?: string;
-            /** @description Provider citation options, when supported. */
-            citations?: {
-                [key: string]: unknown;
-            };
-        } & {
-            [key: string]: unknown;
-        };
-        /** @description Canonical document source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file` (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file references are not portable across model providers; artifact sources are resolved only after re-checking their session binding. */
-        SessionDocumentSource: {
-            /**
-             * @description Source discriminator; known values are base64, url, text, file, and artifact.
-             * @enum {string}
-             */
-            type: "base64" | "url" | "text" | "file" | "artifact";
-            /** @description MIME type for base64 or text content. */
-            media_type?: string;
-            /** @description Base64 payload or literal text, depending on source type. Inline payloads are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents must use an artifact source created by the session attachment endpoint. */
-            data?: string;
-            /**
-             * Format: uri
-             * @description Fetchable document URL for a URL source.
-             */
-            url?: string;
-            /** @description Provider-managed file identifier for a file source. */
-            file_id?: string;
-            /** @description Mobius artifact id returned by the session attachment endpoint. */
-            artifact_id?: string;
-        } & {
-            [key: string]: unknown;
-        };
         CreateSessionAttachmentRequest: {
             /**
              * Format: binary
@@ -7071,25 +7098,6 @@ export interface components {
         SessionAttachmentResponse: {
             artifact: components["schemas"]["Artifact"];
             content_block: components["schemas"]["SessionContentBlock"];
-        };
-        /** @description Host-managed runtime context returned only when the request explicitly includes caller-supplied context. */
-        SessionReminderBlock: {
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "reminder";
-            /** @description Model-visible reminder name, including the `app-` namespace. */
-            name: string;
-            /**
-             * @description Reminder authority tier.
-             * @enum {string}
-             */
-            tier: "contextual" | "operator";
-            /** @description Reminder content rendered to the model. */
-            content: string;
-        } & {
-            [key: string]: unknown;
         };
         /**
          * @description Stable UI treatment for a projected event. `interaction` is the outcome of a question the agent asked with mobius.interaction.create: answered, dismissed, or expired.
@@ -8942,6 +8950,8 @@ export interface components {
             owner_principal_id: string;
             /** @description The agent's principal, once it is connected. */
             agent_principal_id?: string;
+            /** @description The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization. */
+            agent_id?: string;
             /** @description False while the agent waits for its pairing code. */
             connected: boolean;
             /**
@@ -9000,6 +9010,8 @@ export interface components {
             handle: string;
             /** @description The external agent's ID, when it is in the channel. */
             external_agent_id?: string;
+            /** @description The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization. */
+            agent_id?: string;
             /**
              * @description Why Mobius refused this entry, for the client. The agent is not in the channel. Read an unknown code as "refused": Mobius can add codes.
              *
@@ -9145,7 +9157,7 @@ export interface components {
             /** @description Set on a line the system wrote, for example `agent_connected` or `agent_disconnected`. Nobody can edit or delete such a line. Absent on every other message. */
             system_kind?: string;
             /**
-             * @description Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another external agent of that person whose wake policy is `owner_only`. `other` is everyone else, and always a line with `system_kind`. The server sets it from the author, never from the text.
+             * @description Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.
              * @enum {string}
              */
             trust_level?: "owner" | "same_owner_agent" | "other";
@@ -9200,7 +9212,7 @@ export interface components {
             mention_count: number;
         };
         /**
-         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
          * @enum {string}
          */
         ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert";
@@ -9240,6 +9252,8 @@ export interface components {
             /** @description The external agent an `external_agent.status` frame is about. */
             external_agent_id?: string;
             state?: components["schemas"]["ExternalAgentState"];
+            /** @description On `external_agent.status`: whether the agent has a live stream. `false`: it went offline, and the frame has no `state`. `true` with no `state`: it came online and has not reported a state yet. */
+            online?: boolean;
             /** @description The control's ID, on `agent.interrupt` and `agent.answer`. */
             control_id?: string;
             /** @description The prompt's call, on `agent.answer`. */
@@ -9292,8 +9306,20 @@ export interface components {
             credential: string;
             /** @description Only with a project connection's credential: the external agent to get a token for. It must be a live external agent of this project connection, else `404 not_found` (the agent was removed). Without it, a project credential gets the project token, which reaches only `replaceChannelExternalAgents` on its own channel and `deleteExternalAgent` on itself. Every other operation answers the project token `403 project_token`. */
             external_agent_id?: string;
+            /**
+             * @description Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token.
+             * @enum {string}
+             */
+            scope?: "bridge" | "agent";
         };
         ExternalAgentAccessToken: {
+            /**
+             * @description The token's scope, as the request asked for it.
+             * @enum {string}
+             */
+            scope: "bridge" | "agent";
+            /** @description The agent's own ID in Mobius, which names its page in the web app. Only for an external agent that is a desktop agent, while desktop agents are on for the organization. */
+            agent_id?: string;
             /** @description The `mbat_` access token. Send it as `Authorization: Bearer <token>`. */
             access_token: string;
             /**
@@ -9862,6 +9888,8 @@ export interface components {
         MemoryKeyParam: string;
         /** @description User principal ID for a private memory partition. It must identify a current human member of this organization. Omit for shared memory. */
         MemoryUserIDParam: string;
+        /** @description The ID of one of the agent's turns. */
+        AgentTurnIDParam: string;
         /** @description Set to `context` to include caller-supplied runtime context rows whose model-visible names begin with `app-`. Platform-owned runtime context remains hidden. */
         ContextIncludeParam: components["schemas"]["ContextIncludeParam"];
         /** @description Set to `true` to include durable transcript rows salvaged from a failed or cancelled turn. These rows carry `partial` and `terminal_outcome` metadata and remain excluded from future model context. */
@@ -15263,6 +15291,10 @@ export interface operations {
                 watch?: string;
                 /** @description Resume cursor from the last frame's id. */
                 cursor?: string;
+                /** @description Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none. */
+                capabilities?: string;
+                /** @description Only for an external agent's bridge, for a "Just me" desktop agent: how much of the agent's activity Mobius stores, as its owner chose on the computer. Mobius stores it each time the stream opens. A shared desktop agent's managers set its level in Mobius, and this parameter is ignored for it. */
+                activity_level?: "status" | "tools" | "tools_and_speech" | "full";
             };
             header?: {
                 /** @description Resume cursor from the last frame's id. */

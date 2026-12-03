@@ -4752,14 +4752,6 @@ class Skill(BaseModel):
     updated_at: AwareDatetime = Field(..., description='Last update timestamp.')
 
 
-class AgentTurnErrorScope(StrEnum):
-    """
-    Present when the overall agent-turn budget was exhausted.
-    """
-
-    agent_turn = 'agent_turn'
-
-
 class AgentTurnOutputSource(StrEnum):
     """
     Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
@@ -4767,6 +4759,330 @@ class AgentTurnOutputSource(StrEnum):
 
     tool = 'tool'
     text = 'text'
+
+
+class Type19(StrEnum):
+    text = 'text'
+
+
+class SessionTextBlock(BaseModel):
+    """
+    Assistant or caller text.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['text']
+    text: str = Field(..., description='The text content.')
+
+
+class Type20(StrEnum):
+    thinking = 'thinking'
+
+
+class SessionThinkingBlock(BaseModel):
+    """
+    An extended-reasoning block produced by a reasoning model.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['thinking']
+    thinking: str = Field(..., description='The reasoning text.')
+    signature: str | None = Field(
+        None, description='Provider signature for the reasoning block, when present.'
+    )
+
+
+class SessionResolvedAction(BaseModel):
+    """
+    Canonical action resolved by a catalog tool dispatch.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ...,
+        description='Canonical action name, before provider-safe wire-name mangling.',
+    )
+    input: dict[str, Any] = Field(
+        ...,
+        description='Resolved action arguments. Meta-router command wrappers are removed.',
+    )
+
+
+class SessionToolHelper(BaseModel):
+    """
+    A background helper that a step started, named for the person.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description="The helper's id. A result row names the same id in metadata.helper_result.",
+    )
+    title: str = Field(
+        ..., description='A short plain title for the person, such as "Welcome email".'
+    )
+
+
+class SessionToolDisplay(BaseModel):
+    """
+    Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    label: str = Field(
+        ...,
+        description='What the tool does, in sentence case, for example "Export a PDF".',
+    )
+    running: str | None = Field(
+        None, description='Phrase while the call runs, for example "Exporting a PDF…".'
+    )
+    done: str | None = Field(
+        None,
+        description='Phrase once it succeeds, for example: Exported "Q3 update.pdf".',
+    )
+    done_many: str | None = Field(
+        None,
+        description='Phrase for a group of these calls; "{n}" is replaced by the count.',
+    )
+    subject: str | None = Field(
+        None,
+        description='The one thing the call acted on, such as a file name. Never message bodies.',
+    )
+    artifact_id: str | None = Field(
+        None, description='The artifact the call created or changed, when there is one.'
+    )
+    artifact_root_id: str | None = Field(
+        None,
+        description='The first version of the document artifact_id belongs to, when the call made a document version. Revisions of one document share it.',
+    )
+    session_id: str | None = Field(
+        None,
+        description='The private assistant exchange opened by this call, when there is one. Access is checked when opened.',
+    )
+    integration: str | None = Field(
+        None,
+        description='The integration\'s name as people know it, shown before the label, for example "GitHub".',
+    )
+    integration_key: str | None = Field(
+        None, description='Provider key for the integration icon, for example "github".'
+    )
+    error: str | None = Field(
+        None,
+        description="One safe line explaining a failure, only for Mobius's own tools. Empty for integration and third party tools, whose error text can quote private content.",
+    )
+    helper: SessionToolHelper | None = Field(
+        None,
+        description='The background helper this step started. Present only on a subagent call that started one, never on a blocking call.',
+    )
+
+
+class Type21(StrEnum):
+    tool_use = 'tool_use'
+
+
+class SessionToolUseBlock(BaseModel):
+    """
+    A tool call the agent issued.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['tool_use']
+    id: str = Field(
+        ..., description='Tool-call id; the matching tool_result references it.'
+    )
+    name: str = Field(..., description='Tool name.')
+    input: dict[str, Any] = Field(..., description='Tool input arguments.')
+    status: str | None = Field(
+        None,
+        description='Known values are pending, running, ok, error, and cancelled; unknown values must be preserved.',
+    )
+    progress: dict[str, Any] | None = Field(
+        None,
+        description='Latest in-flight progress snapshot. Absent on final transcript rows.',
+    )
+    resolved_action: SessionResolvedAction | None = None
+    display: SessionToolDisplay | None = None
+
+
+class Type22(StrEnum):
+    tool_result = 'tool_result'
+
+
+class Type23(StrEnum):
+    base64 = 'base64'
+    url = 'url'
+    artifact = 'artifact'
+
+
+class SessionImageSource(BaseModel):
+    """
+    Canonical image source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific extensions are preserved.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Type23
+    media_type: str | None = Field(None, description='MIME type for base64 content.')
+    data: str | None = Field(None, description='Base64 image payload.')
+    url: AnyUrl | None = Field(
+        None, description='Fetchable image URL for a URL source.'
+    )
+    artifact_id: str | None = Field(
+        None,
+        description='Mobius artifact id returned by the session attachment endpoint.',
+    )
+
+
+class Type24(StrEnum):
+    image = 'image'
+
+
+class SessionImageBlock(BaseModel):
+    """
+    An image block, e.g. multimodal caller input.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['image']
+    source: SessionImageSource | None = None
+    media_type: str | None = Field(
+        None, description='Server-detected MIME type for an artifact-backed image.'
+    )
+    title: str | None = Field(
+        None, description='Original filename for an artifact-backed image.'
+    )
+    size_bytes: int | None = Field(
+        None, description='Server-observed byte size for an artifact-backed image.'
+    )
+
+
+class Type25(StrEnum):
+    """
+    Source discriminator; known values are base64, url, text, file, and artifact.
+    """
+
+    base64 = 'base64'
+    url = 'url'
+    text = 'text'
+    file = 'file'
+    artifact = 'artifact'
+
+
+class SessionDocumentSource(BaseModel):
+    """
+    Canonical document source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file` (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file references are not portable across model providers; artifact sources are resolved only after re-checking their session binding.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Type25 = Field(
+        ...,
+        description='Source discriminator; known values are base64, url, text, file, and artifact.',
+    )
+    media_type: str | None = Field(
+        None, description='MIME type for base64 or text content.'
+    )
+    data: str | None = Field(
+        None,
+        description='Base64 payload or literal text, depending on source type. Inline payloads are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents must use an artifact source created by the session attachment endpoint.',
+    )
+    url: AnyUrl | None = Field(
+        None, description='Fetchable document URL for a URL source.'
+    )
+    file_id: str | None = Field(
+        None, description='Provider-managed file identifier for a file source.'
+    )
+    artifact_id: str | None = Field(
+        None,
+        description='Mobius artifact id returned by the session attachment endpoint.',
+    )
+
+
+class Type26(StrEnum):
+    document = 'document'
+
+
+class SessionDocumentBlock(BaseModel):
+    """
+    A canonical document block. Mobius persists this provider-neutral block after translating supported caller dialects such as OpenAI `input_file` and Chat Completions `file` blocks. Base64 data stays in `source.data`; clients must not render or log that field.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['document']
+    source: SessionDocumentSource
+    title: str | None = Field(
+        None, description='Human-readable filename or document title, when supplied.'
+    )
+    media_type: str | None = Field(
+        None, description='Server-detected MIME type for an artifact-backed document.'
+    )
+    size_bytes: int | None = Field(
+        None, description='Server-observed byte size for an artifact-backed document.'
+    )
+    page_count: int | None = Field(
+        None, description='Parsed page count for an artifact-backed PDF.', ge=1
+    )
+    context: str | None = Field(
+        None, description='Optional model-facing context for the document.'
+    )
+    citations: dict[str, Any] | None = Field(
+        None, description='Provider citation options, when supported.'
+    )
+
+
+class Type27(StrEnum):
+    reminder = 'reminder'
+
+
+class Tier(StrEnum):
+    """
+    Reminder authority tier.
+    """
+
+    contextual = 'contextual'
+    operator = 'operator'
+
+
+class SessionReminderBlock(BaseModel):
+    """
+    Host-managed runtime context returned only when the request explicitly includes caller-supplied context.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['reminder']
+    name: str = Field(
+        ..., description='Model-visible reminder name, including the `app-` namespace.'
+    )
+    tier: Tier = Field(..., description='Reminder authority tier.')
+    content: str = Field(..., description='Reminder content rendered to the model.')
+
+
+class AgentTurnErrorScope(StrEnum):
+    """
+    Present when the overall agent-turn budget was exhausted.
+    """
+
+    agent_turn = 'agent_turn'
 
 
 class AgentTurnKind(StrEnum):
@@ -4964,6 +5280,22 @@ class EventType3(StrEnum):
     message_block_patch = 'message.block.patch'
 
 
+class MessageBlockPatchFrame(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    event_type: Literal['message.block.patch']
+    session_id: str
+    message_id: str
+    content_index: int = Field(..., ge=0)
+    status: str | None = Field(
+        None, description='Known values are pending, running, ok, error, and cancelled.'
+    )
+    progress: dict[str, Any] | None = None
+    resolved_action: SessionResolvedAction | None = None
+    display: SessionToolDisplay | None = None
+
+
 class EventType4(StrEnum):
     message_delta = 'message.delta'
 
@@ -5120,161 +5452,6 @@ class SessionTranscriptActionAwait(BaseModel):
     )
 
 
-class Type19(StrEnum):
-    text = 'text'
-
-
-class SessionTextBlock(BaseModel):
-    """
-    Assistant or caller text.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['text']
-    text: str = Field(..., description='The text content.')
-
-
-class Type20(StrEnum):
-    thinking = 'thinking'
-
-
-class SessionThinkingBlock(BaseModel):
-    """
-    An extended-reasoning block produced by a reasoning model.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['thinking']
-    thinking: str = Field(..., description='The reasoning text.')
-    signature: str | None = Field(
-        None, description='Provider signature for the reasoning block, when present.'
-    )
-
-
-class Type21(StrEnum):
-    tool_use = 'tool_use'
-
-
-class SessionResolvedAction(BaseModel):
-    """
-    Canonical action resolved by a catalog tool dispatch.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    name: str = Field(
-        ...,
-        description='Canonical action name, before provider-safe wire-name mangling.',
-    )
-    input: dict[str, Any] = Field(
-        ...,
-        description='Resolved action arguments. Meta-router command wrappers are removed.',
-    )
-
-
-class SessionToolHelper(BaseModel):
-    """
-    A background helper that a step started, named for the person.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    id: str = Field(
-        ...,
-        description="The helper's id. A result row names the same id in metadata.helper_result.",
-    )
-    title: str = Field(
-        ..., description='A short plain title for the person, such as "Welcome email".'
-    )
-
-
-class Type22(StrEnum):
-    tool_result = 'tool_result'
-
-
-class Type23(StrEnum):
-    image = 'image'
-
-
-class Type24(StrEnum):
-    base64 = 'base64'
-    url = 'url'
-    artifact = 'artifact'
-
-
-class SessionImageSource(BaseModel):
-    """
-    Canonical image source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific extensions are preserved.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Type24
-    media_type: str | None = Field(None, description='MIME type for base64 content.')
-    data: str | None = Field(None, description='Base64 image payload.')
-    url: AnyUrl | None = Field(
-        None, description='Fetchable image URL for a URL source.'
-    )
-    artifact_id: str | None = Field(
-        None,
-        description='Mobius artifact id returned by the session attachment endpoint.',
-    )
-
-
-class Type25(StrEnum):
-    document = 'document'
-
-
-class Type26(StrEnum):
-    """
-    Source discriminator; known values are base64, url, text, file, and artifact.
-    """
-
-    base64 = 'base64'
-    url = 'url'
-    text = 'text'
-    file = 'file'
-    artifact = 'artifact'
-
-
-class SessionDocumentSource(BaseModel):
-    """
-    Canonical document source descriptor. Known source types are `base64` (`media_type` plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file` (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file references are not portable across model providers; artifact sources are resolved only after re-checking their session binding.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Type26 = Field(
-        ...,
-        description='Source discriminator; known values are base64, url, text, file, and artifact.',
-    )
-    media_type: str | None = Field(
-        None, description='MIME type for base64 or text content.'
-    )
-    data: str | None = Field(
-        None,
-        description='Base64 payload or literal text, depending on source type. Inline payloads are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents must use an artifact source created by the session attachment endpoint.',
-    )
-    url: AnyUrl | None = Field(
-        None, description='Fetchable document URL for a URL source.'
-    )
-    file_id: str | None = Field(
-        None, description='Provider-managed file identifier for a file source.'
-    )
-    artifact_id: str | None = Field(
-        None,
-        description='Mobius artifact id returned by the session attachment endpoint.',
-    )
-
-
 class CreateSessionAttachmentRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -5316,35 +5493,6 @@ class CreateSessionArtifactReferenceRequest(BaseModel):
         ...,
         description='Identifier of an existing library artifact the caller can read.',
     )
-
-
-class Type27(StrEnum):
-    reminder = 'reminder'
-
-
-class Tier(StrEnum):
-    """
-    Reminder authority tier.
-    """
-
-    contextual = 'contextual'
-    operator = 'operator'
-
-
-class SessionReminderBlock(BaseModel):
-    """
-    Host-managed runtime context returned only when the request explicitly includes caller-supplied context.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['reminder']
-    name: str = Field(
-        ..., description='Model-visible reminder name, including the `app-` namespace.'
-    )
-    tier: Tier = Field(..., description='Reminder authority tier.')
-    content: str = Field(..., description='Reminder content rendered to the model.')
 
 
 class SessionEventProjectionKind(StrEnum):
@@ -7504,7 +7652,7 @@ class ChannelReactionSummary(BaseModel):
 
 class TrustLevel(StrEnum):
     """
-    Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another external agent of that person whose wake policy is `owner_only`. `other` is everyone else, and always a line with `system_kind`. The server sets it from the author, never from the text.
+    Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.
     """
 
     owner = 'owner'
@@ -7585,7 +7733,7 @@ class ChannelReadState(BaseModel):
 
 class ChannelStreamFrameType(StrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state (`external_agent_id`, `state`); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
@@ -7705,6 +7853,15 @@ class ConnectExternalAgentRequest(BaseModel):
     )
 
 
+class Scope2(StrEnum):
+    """
+    Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token.
+    """
+
+    bridge = 'bridge'
+    agent = 'agent'
+
+
 class ExchangeExternalAgentTokenRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -7719,11 +7876,31 @@ class ExchangeExternalAgentTokenRequest(BaseModel):
         description="Only with a project connection's credential: the external agent to get a token for. It must be a live external agent of this project connection, else `404 not_found` (the agent was removed). Without it, a project credential gets the project token, which reaches only `replaceChannelExternalAgents` on its own channel and `deleteExternalAgent` on itself. Every other operation answers the project token `403 project_token`.",
         max_length=64,
     )
+    scope: Scope2 | None = Field(
+        None,
+        description="Which program the token is for. `bridge` (the default) is the client's own connection. `agent` is the coding agent's own process: it never reaches the stream, the read state, status, or the external agent itself. A project connection's credential needs `external_agent_id` for an `agent` token.",
+    )
+
+
+class Scope3(StrEnum):
+    """
+    The token's scope, as the request asked for it.
+    """
+
+    bridge = 'bridge'
+    agent = 'agent'
 
 
 class ExternalAgentAccessToken(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
+    )
+    scope: Scope3 = Field(
+        ..., description="The token's scope, as the request asked for it."
+    )
+    agent_id: str | None = Field(
+        None,
+        description="The agent's own ID in Mobius, which names its page in the web app. Only for an external agent that is a desktop agent, while desktop agents are on for the organization.",
     )
     access_token: str = Field(
         ...,
@@ -8888,112 +9065,6 @@ class VoiceCallStartedFrame(BaseModel):
     voice_call: VoiceCallFrameCall
 
 
-class SessionToolDisplay(BaseModel):
-    """
-    Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    label: str = Field(
-        ...,
-        description='What the tool does, in sentence case, for example "Export a PDF".',
-    )
-    running: str | None = Field(
-        None, description='Phrase while the call runs, for example "Exporting a PDF…".'
-    )
-    done: str | None = Field(
-        None,
-        description='Phrase once it succeeds, for example: Exported "Q3 update.pdf".',
-    )
-    done_many: str | None = Field(
-        None,
-        description='Phrase for a group of these calls; "{n}" is replaced by the count.',
-    )
-    subject: str | None = Field(
-        None,
-        description='The one thing the call acted on, such as a file name. Never message bodies.',
-    )
-    artifact_id: str | None = Field(
-        None, description='The artifact the call created or changed, when there is one.'
-    )
-    artifact_root_id: str | None = Field(
-        None,
-        description='The first version of the document artifact_id belongs to, when the call made a document version. Revisions of one document share it.',
-    )
-    session_id: str | None = Field(
-        None,
-        description='The private assistant exchange opened by this call, when there is one. Access is checked when opened.',
-    )
-    integration: str | None = Field(
-        None,
-        description='The integration\'s name as people know it, shown before the label, for example "GitHub".',
-    )
-    integration_key: str | None = Field(
-        None, description='Provider key for the integration icon, for example "github".'
-    )
-    error: str | None = Field(
-        None,
-        description="One safe line explaining a failure, only for Mobius's own tools. Empty for integration and third party tools, whose error text can quote private content.",
-    )
-    helper: SessionToolHelper | None = Field(
-        None,
-        description='The background helper this step started. Present only on a subagent call that started one, never on a blocking call.',
-    )
-
-
-class SessionImageBlock(BaseModel):
-    """
-    An image block, e.g. multimodal caller input.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['image']
-    source: SessionImageSource | None = None
-    media_type: str | None = Field(
-        None, description='Server-detected MIME type for an artifact-backed image.'
-    )
-    title: str | None = Field(
-        None, description='Original filename for an artifact-backed image.'
-    )
-    size_bytes: int | None = Field(
-        None, description='Server-observed byte size for an artifact-backed image.'
-    )
-
-
-class SessionDocumentBlock(BaseModel):
-    """
-    A canonical document block. Mobius persists this provider-neutral block after translating supported caller dialects such as OpenAI `input_file` and Chat Completions `file` blocks. Base64 data stays in `source.data`; clients must not render or log that field.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['document']
-    source: SessionDocumentSource
-    title: str | None = Field(
-        None, description='Human-readable filename or document title, when supplied.'
-    )
-    media_type: str | None = Field(
-        None, description='Server-detected MIME type for an artifact-backed document.'
-    )
-    size_bytes: int | None = Field(
-        None, description='Server-observed byte size for an artifact-backed document.'
-    )
-    page_count: int | None = Field(
-        None, description='Parsed page count for an artifact-backed PDF.', ge=1
-    )
-    context: str | None = Field(
-        None, description='Optional model-facing context for the document.'
-    )
-    citations: dict[str, Any] | None = Field(
-        None, description='Provider citation options, when supported.'
-    )
-
-
 class SessionInputRequest(BaseModel):
     """
     Caller input for a session. `delivery` picks whether it starts a turn or steers the running one. `operation.timeout_seconds` must be at least one and takes precedence for the admitted turn.
@@ -9635,6 +9706,10 @@ class ExternalAgent(BaseModel):
     agent_principal_id: str | None = Field(
         None, description="The agent's principal, once it is connected."
     )
+    agent_id: str | None = Field(
+        None,
+        description="The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization.",
+    )
     connected: bool = Field(
         ..., description='False while the agent waits for its pairing code.'
     )
@@ -9692,6 +9767,10 @@ class ProjectExternalAgentResult(BaseModel):
     handle: str = Field(..., description='The handle as the list sent it.')
     external_agent_id: str | None = Field(
         None, description="The external agent's ID, when it is in the channel."
+    )
+    agent_id: str | None = Field(
+        None,
+        description="The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization.",
     )
     code: Code | None = Field(
         None,
@@ -9792,7 +9871,7 @@ class ChannelMessage(BaseModel):
     )
     trust_level: TrustLevel | None = Field(
         None,
-        description='Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another external agent of that person whose wake policy is `owner_only`. `other` is everyone else, and always a line with `system_kind`. The server sets it from the author, never from the text.',
+        description="Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.",
     )
 
 
@@ -9837,6 +9916,10 @@ class ChannelStreamFrame(BaseModel):
         description='The external agent an `external_agent.status` frame is about.',
     )
     state: ExternalAgentState | None = None
+    online: bool | None = Field(
+        None,
+        description='On `external_agent.status`: whether the agent has a live stream. `false`: it went offline, and the frame has no `state`. `true` with no `state`: it came online and has not reported a state yet.',
+    )
     control_id: str | None = Field(
         None, description="The control's ID, on `agent.interrupt` and `agent.answer`."
     )
@@ -10273,50 +10356,8 @@ class DeletedAgentListResponse(BaseModel):
     total: int = Field(..., description='How many deleted agents the organization has.')
 
 
-class MessageBlockPatchFrame(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    event_type: Literal['message.block.patch']
-    session_id: str
-    message_id: str
-    content_index: int = Field(..., ge=0)
-    status: str | None = Field(
-        None, description='Known values are pending, running, ok, error, and cancelled.'
-    )
-    progress: dict[str, Any] | None = None
-    resolved_action: SessionResolvedAction | None = None
-    display: SessionToolDisplay | None = None
-
-
 class InteractionUpsertFrame(Interaction):
     event_type: Literal['interaction.upsert']
-
-
-class SessionToolUseBlock(BaseModel):
-    """
-    A tool call the agent issued.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['tool_use']
-    id: str = Field(
-        ..., description='Tool-call id; the matching tool_result references it.'
-    )
-    name: str = Field(..., description='Tool name.')
-    input: dict[str, Any] = Field(..., description='Tool input arguments.')
-    status: str | None = Field(
-        None,
-        description='Known values are pending, running, ok, error, and cancelled; unknown values must be preserved.',
-    )
-    progress: dict[str, Any] | None = Field(
-        None,
-        description='Latest in-flight progress snapshot. Absent on final transcript rows.',
-    )
-    resolved_action: SessionResolvedAction | None = None
-    display: SessionToolDisplay | None = None
 
 
 class RoutineAcceptance(BaseModel):
@@ -10381,6 +10422,26 @@ class ApplyBlueprintRequest(BaseModel):
     )
     mode: BlueprintApplyMode | None = None
     resources: BlueprintResources
+
+
+class SessionToolResultBlock(BaseModel):
+    """
+    The result of a tool call.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    type: Literal['tool_result']
+    tool_use_id: str = Field(..., description='The tool_use id this result answers.')
+    content: str | list[SessionContentBlock] | None = Field(
+        None,
+        description='Result payload — a string, or an array of typed sub-blocks using the same canonical block shape as a transcript message.',
+    )
+    is_error: bool | None = Field(
+        None, description='True when the tool reported a failure.'
+    )
+    display: SessionToolDisplay | None = None
 
 
 class SessionTranscriptMessage(BaseModel):
@@ -10451,26 +10512,6 @@ class MessageBlockFrame(BaseModel):
     message_id: str
     content_index: int = Field(..., ge=0)
     block: SessionContentBlock
-
-
-class SessionToolResultBlock(BaseModel):
-    """
-    The result of a tool call.
-    """
-
-    model_config = ConfigDict(
-        extra='allow',
-    )
-    type: Literal['tool_result']
-    tool_use_id: str = Field(..., description='The tool_use id this result answers.')
-    content: str | list[SessionContentBlock] | None = Field(
-        None,
-        description='Result payload — a string, or an array of typed sub-blocks using the same canonical block shape as a transcript message.',
-    )
-    is_error: bool | None = Field(
-        None, description='True when the tool reported a failure.'
-    )
-    display: SessionToolDisplay | None = None
 
 
 class SessionAttachmentResponse(BaseModel):
@@ -10595,10 +10636,6 @@ class SessionInputAck(BaseModel):
     )
 
 
-class MessageUpsertFrame(SessionTranscriptMessage):
-    event_type: Literal['message.upsert']
-
-
 class SessionContentBlock(
     RootModel[
         SessionTextBlock
@@ -10623,6 +10660,10 @@ class SessionContentBlock(
         description='One content block in a session transcript message — the canonical, frozen JSON shape Mobius persists and replays, discriminated by `type`. The variants are `text`, `thinking`, `tool_use`, `tool_result`, `image`, and `document`, plus host-managed `reminder` blocks when caller runtime context is explicitly included. Each variant permits provider-specific extra fields (citations, signatures, cache hints, and the like), and unknown fields are preserved rather than rejected, so the transcript round-trips losslessly across providers.',
         discriminator='type',
     )
+
+
+class MessageUpsertFrame(SessionTranscriptMessage):
+    event_type: Literal['message.upsert']
 
 
 class SessionTranscriptFrame(
@@ -10655,9 +10696,9 @@ class SessionTranscriptFrame(
     ) = Field(..., discriminator='event_type')
 
 
+SessionToolResultBlock.model_rebuild()
 SessionTranscriptMessage.model_rebuild()
 MessageBlockFrame.model_rebuild()
-SessionToolResultBlock.model_rebuild()
 SessionAttachmentResponse.model_rebuild()
 SessionMessage.model_rebuild()
 MessageUpsertFrame.model_rebuild()

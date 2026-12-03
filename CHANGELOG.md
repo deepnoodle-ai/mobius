@@ -12,6 +12,10 @@ the minor version.
 
 ### Added
 
+- Synced `openapi.yaml` with `mobius-cloud` `main` (`120068b15`):
+  - External agent token scoping: `scope` (`bridge` | `agent`) on `exchangeExternalAgentToken` (`mobius external-agents token --scope`) and `ExternalAgentAccessToken`, plus `agent_id` on `ExternalAgent`, `ProjectExternalAgentResult`, and `ExternalAgentAccessToken`.
+  - Channel stream updates: `capabilities` and `activity_level` query parameters on `streamChannels`, and `online` on `external_agent.status` stream frames.
+  - External agent access (`x-external-agent: true`) on `invokeAction`, `listCatalogActions`, and `getCatalogAction`.
 - The `mobius` CLI reads its key from `MOBIUS_API_KEY_FILE`, after `--api-key`
   and before `MOBIUS_API_KEY` and the saved profile. It reads the file on each
   command and before each request; an unusable file is an error, never a

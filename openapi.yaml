@@ -497,13 +497,14 @@ paths:
   /v1/actions/{action_name}/invoke:
     post:
       operationId: invokeAction
+      x-external-agent: true
       tags:
       - actions
       summary: Invoke action
-      description: Invokes a catalog action through the same job-backed execution surface
-        an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius
-        server workers; worker-backed custom actions are dispatched to compatible customer
-        workers.
+      description: |-
+        Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
+
+        With an external agent's token, an action runs only during one of its desktop agent's turns. Until then every call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`.
       parameters:
       - $ref: '#/components/parameters/ActionNameParam'
       requestBody:
@@ -580,6 +581,7 @@ paths:
   /v1/catalog/actions:
     get:
       operationId: listCatalogActions
+      x-external-agent: true
       tags:
       - catalog
       summary: List actions
@@ -587,6 +589,8 @@ paths:
         Returns the full catalog of actions available to this org: org-owned HTTP actions and platform-provided integration actions (Slack, GitHub, etc.). The `available` flag indicates whether the action can currently be invoked. Custom HTTP actions are created and managed on the `/actions` resource.
 
         Readiness is judged for the caller's own accounts. Pass `agent_id` to judge it as that agent's turns would: an action is ready when an account the agent holds a grant for backs it, including a team-managed one.
+
+        With an external agent's token, the list holds only the actions its desktop agent selected and can use: ready, backed by no connected account (org-shared included, since a desktop agent's work withholds company accounts), and outside the Computer group (`environment.*`, `computer.*`). `agent_id` is ignored. While desktop agents are off for the organization, or before the coding agent is a desktop agent, it answers 403 `forbidden`.
       parameters:
       - name: agent_id
         in: query
@@ -607,11 +611,14 @@ paths:
   /v1/catalog/actions/{action_name}:
     get:
       operationId: getCatalogAction
+      x-external-agent: true
       tags:
       - catalog
       summary: Get action
-      description: Returns availability status, schemas, and metadata for a single catalog
-        entry.
+      description: |-
+        Returns availability status, schemas, and metadata for a single catalog entry.
+
+        With an external agent's token, only an action its desktop agent selected and can use (as in the list) is found; any other is 404. While desktop agents are off for the organization, it answers 403 `forbidden`.
       parameters:
       - $ref: '#/components/parameters/ActionNameParam'
       responses:
@@ -5699,6 +5706,28 @@ paths:
         description: Resume cursor from the last frame's id.
         schema:
           type: string
+      - name: capabilities
+        in: query
+        description: 'Only for an external agent''s bridge: what the client can do, comma
+          separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities
+          it knows each time the stream opens, and drops the rest. A stream without the parameter
+          declares none.'
+        schema:
+          type: string
+          maxLength: 256
+      - name: activity_level
+        in: query
+        description: 'Only for an external agent''s bridge, for a "Just me" desktop agent:
+          how much of the agent''s activity Mobius stores, as its owner chose on the computer.
+          Mobius stores it each time the stream opens. A shared desktop agent''s managers
+          set its level in Mobius, and this parameter is ignored for it.'
+        schema:
+          type: string
+          enum:
+          - status
+          - tools
+          - tools_and_speech
+          - full
       - name: Last-Event-ID
         in: header
         description: Resume cursor from the last frame's id.
@@ -5961,7 +5990,7 @@ paths:
       description: |-
         Moves the caller's read position forward to a message, or to the newest change when `message_id` is empty. It never moves backwards. Returns the stored position and the counts that follow.
 
-        For an external agent the read position is its ack: its next stream replays the wakes after it. An external agent must send `message_id`. Without it the answer is 400 and the position does not move.
+        For an external agent the read position is its ack: its next stream replays the wakes after it. An external agent must send `message_id`. Without it the answer is 400 and the position does not move. An ack of one of the agent's wakes moves to that wake and acks every earlier wake too. An ack of any other message, such as the agent's own reply, moves the position at most to just before the agent's first unacked wake, so that wake comes again on the next stream. Every wake after the stored position comes again, also the wakes the client already handled. The client skips those by message ID.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
       requestBody:
@@ -6221,6 +6250,8 @@ paths:
       summary: Exchange a credential for an access token
       description: |-
         Exchanges the agent's credential (`mba_`) for an access token (`mbat_`) that works for one hour. A project connection's credential gets the project token, or, with `external_agent_id`, the token of one of its external agents. The credential works until the external agent is disconnected; it does not expire when unused. A credential that does not work (disconnected or unknown) gets `401 grant_revoked`: stop, and connect again with a new pairing code. A `403` means the agent cannot act now (for example, external agents are off for the organization); retry later.
+
+        Two programs hold a token for one external agent: the client's bridge, and the coding agent's own process. `scope` asks for one or the other. A `bridge` token (the default) reaches every operation below. An `agent` token is for the coding agent's own process. It reaches channel reads, posts and reactions, and the agent's actions. Every other operation answers it `403 token_scope`: the stream, the read state, status, and the external agent itself. An `agent` token is only for an external agent, never a project connection (`400`), and only while desktop agents are on for the organization. While they are off, the answer is `403` with the code `agent_tokens_disabled`: this Mobius gives no agent tokens to the organization, and a client may remember that. Any other `403` keeps its meaning: retry later. An agent token already issued answers every request with the same `403 agent_tokens_disabled` from the moment the feature is turned off. The answer echoes `scope`. A client that asked for `agent` and reads no echo is talking to an older Mobius, and must not give the token to the agent.
 
         The access token works only on the operations an external agent may call, on its own channel and on itself. Every such operation answers `401 token_expired` for a missing, altered, or expired token (exchange the credential again), `401 grant_revoked` when the connection has ended (stop), `403` when the agent cannot act now (retry later), and `404` for another channel or external agent. Any other operation answers `403`.
       security: []
@@ -7349,6 +7380,14 @@ components:
       schema:
         type: string
         maxLength: 200
+    AgentTurnIDParam:
+      name: turn_id
+      in: path
+      required: true
+      description: The ID of one of the agent's turns.
+      schema:
+        type: string
+        maxLength: 64
     ContextIncludeParam:
       name: include
       in: query
@@ -14034,11 +14073,6 @@ components:
         updated_by: user_2f9s3k4m5n6p7q8r
         created_at: '2026-06-15T14:30:00Z'
         updated_at: '2026-06-15T14:30:00Z'
-    AgentTurnErrorScope:
-      type: string
-      enum:
-      - agent_turn
-      description: Present when the overall agent-turn budget was exhausted.
     AgentTurnOutputSource:
       type: string
       enum:
@@ -14047,6 +14081,368 @@ components:
       description: 'Provenance of a completed turn''s structured `output`: `tool` when the
         agent submitted it through the reserved `mobius_submit_output` tool, or `text` when
         Mobius accepted a schema-valid final message as a fallback.'
+    SessionTextBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - text
+      description: Assistant or caller text.
+      properties:
+        type:
+          type: string
+          enum:
+          - text
+        text:
+          type: string
+          description: The text content.
+    SessionThinkingBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - thinking
+      description: An extended-reasoning block produced by a reasoning model.
+      properties:
+        type:
+          type: string
+          enum:
+          - thinking
+        thinking:
+          type: string
+          description: The reasoning text.
+        signature:
+          type: string
+          description: Provider signature for the reasoning block, when present.
+    SessionResolvedAction:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - input
+      description: Canonical action resolved by a catalog tool dispatch.
+      properties:
+        name:
+          type: string
+          description: Canonical action name, before provider-safe wire-name mangling.
+        input:
+          type: object
+          additionalProperties: true
+          description: Resolved action arguments. Meta-router command wrappers are removed.
+    SessionToolHelper:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - title
+      description: A background helper that a step started, named for the person.
+      properties:
+        id:
+          type: string
+          description: The helper's id. A result row names the same id in metadata.helper_result.
+        title:
+          type: string
+          description: A short plain title for the person, such as "Welcome email".
+    SessionToolDisplay:
+      type: object
+      additionalProperties: false
+      required:
+      - label
+      description: Plain-language phrasing for a tool call, recorded when the call is made.
+        Clients show these words instead of the tool name or its arguments.
+      properties:
+        label:
+          type: string
+          description: What the tool does, in sentence case, for example "Export a PDF".
+        running:
+          type: string
+          description: Phrase while the call runs, for example "Exporting a PDF…".
+        done:
+          type: string
+          description: 'Phrase once it succeeds, for example: Exported "Q3 update.pdf".'
+        done_many:
+          type: string
+          description: Phrase for a group of these calls; "{n}" is replaced by the count.
+        subject:
+          type: string
+          description: The one thing the call acted on, such as a file name. Never message
+            bodies.
+        artifact_id:
+          type: string
+          description: The artifact the call created or changed, when there is one.
+        artifact_root_id:
+          type: string
+          description: The first version of the document artifact_id belongs to, when the
+            call made a document version. Revisions of one document share it.
+        session_id:
+          type: string
+          description: The private assistant exchange opened by this call, when there is one.
+            Access is checked when opened.
+        integration:
+          type: string
+          description: The integration's name as people know it, shown before the label, for
+            example "GitHub".
+        integration_key:
+          type: string
+          description: Provider key for the integration icon, for example "github".
+        error:
+          type: string
+          description: One safe line explaining a failure, only for Mobius's own tools. Empty
+            for integration and third party tools, whose error text can quote private content.
+        helper:
+          $ref: '#/components/schemas/SessionToolHelper'
+          description: The background helper this step started. Present only on a subagent
+            call that started one, never on a blocking call.
+    SessionToolUseBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - id
+      - name
+      - input
+      description: A tool call the agent issued.
+      properties:
+        type:
+          type: string
+          enum:
+          - tool_use
+        id:
+          type: string
+          description: Tool-call id; the matching tool_result references it.
+        name:
+          type: string
+          description: Tool name.
+        input:
+          type: object
+          additionalProperties: true
+          description: Tool input arguments.
+        status:
+          type: string
+          description: Known values are pending, running, ok, error, and cancelled; unknown
+            values must be preserved.
+        progress:
+          type: object
+          additionalProperties: true
+          description: Latest in-flight progress snapshot. Absent on final transcript rows.
+        resolved_action:
+          $ref: '#/components/schemas/SessionResolvedAction'
+        display:
+          $ref: '#/components/schemas/SessionToolDisplay'
+    SessionContentBlock:
+      oneOf:
+      - $ref: '#/components/schemas/SessionTextBlock'
+      - $ref: '#/components/schemas/SessionThinkingBlock'
+      - $ref: '#/components/schemas/SessionToolUseBlock'
+      - $ref: '#/components/schemas/SessionToolResultBlock'
+      - $ref: '#/components/schemas/SessionImageBlock'
+      - $ref: '#/components/schemas/SessionDocumentBlock'
+      - $ref: '#/components/schemas/SessionReminderBlock'
+      discriminator:
+        propertyName: type
+        mapping:
+          text: '#/components/schemas/SessionTextBlock'
+          thinking: '#/components/schemas/SessionThinkingBlock'
+          tool_use: '#/components/schemas/SessionToolUseBlock'
+          tool_result: '#/components/schemas/SessionToolResultBlock'
+          image: '#/components/schemas/SessionImageBlock'
+          document: '#/components/schemas/SessionDocumentBlock'
+          reminder: '#/components/schemas/SessionReminderBlock'
+      description: One content block in a session transcript message — the canonical, frozen
+        JSON shape Mobius persists and replays, discriminated by `type`. The variants are
+        `text`, `thinking`, `tool_use`, `tool_result`, `image`, and `document`, plus host-managed
+        `reminder` blocks when caller runtime context is explicitly included. Each variant
+        permits provider-specific extra fields (citations, signatures, cache hints, and the
+        like), and unknown fields are preserved rather than rejected, so the transcript round-trips
+        losslessly across providers.
+    SessionToolResultBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - tool_use_id
+      description: The result of a tool call.
+      properties:
+        type:
+          type: string
+          enum:
+          - tool_result
+        tool_use_id:
+          type: string
+          description: The tool_use id this result answers.
+        content:
+          description: Result payload — a string, or an array of typed sub-blocks using the
+            same canonical block shape as a transcript message.
+          oneOf:
+          - type: string
+          - type: array
+            items:
+              $ref: '#/components/schemas/SessionContentBlock'
+        is_error:
+          type: boolean
+          description: True when the tool reported a failure.
+        display:
+          $ref: '#/components/schemas/SessionToolDisplay'
+    SessionImageSource:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      description: Canonical image source descriptor. Known source types are `base64` (`media_type`
+        plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific
+        extensions are preserved.
+      properties:
+        type:
+          type: string
+          enum:
+          - base64
+          - url
+          - artifact
+        media_type:
+          type: string
+          description: MIME type for base64 content.
+        data:
+          type: string
+          description: Base64 image payload.
+        url:
+          type: string
+          format: uri
+          description: Fetchable image URL for a URL source.
+        artifact_id:
+          type: string
+          description: Mobius artifact id returned by the session attachment endpoint.
+    SessionImageBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      description: An image block, e.g. multimodal caller input.
+      properties:
+        type:
+          type: string
+          enum:
+          - image
+        source:
+          $ref: '#/components/schemas/SessionImageSource'
+        media_type:
+          type: string
+          description: Server-detected MIME type for an artifact-backed image.
+        title:
+          type: string
+          description: Original filename for an artifact-backed image.
+        size_bytes:
+          type: integer
+          format: int64
+          description: Server-observed byte size for an artifact-backed image.
+    SessionDocumentSource:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      description: Canonical document source descriptor. Known source types are `base64` (`media_type`
+        plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file`
+        (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file
+        references are not portable across model providers; artifact sources are resolved
+        only after re-checking their session binding.
+      properties:
+        type:
+          type: string
+          enum:
+          - base64
+          - url
+          - text
+          - file
+          - artifact
+          description: Source discriminator; known values are base64, url, text, file, and
+            artifact.
+        media_type:
+          type: string
+          description: MIME type for base64 or text content.
+        data:
+          type: string
+          description: Base64 payload or literal text, depending on source type. Inline payloads
+            are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents
+            must use an artifact source created by the session attachment endpoint.
+        url:
+          type: string
+          format: uri
+          description: Fetchable document URL for a URL source.
+        file_id:
+          type: string
+          description: Provider-managed file identifier for a file source.
+        artifact_id:
+          type: string
+          description: Mobius artifact id returned by the session attachment endpoint.
+    SessionDocumentBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - source
+      description: A canonical document block. Mobius persists this provider-neutral block
+        after translating supported caller dialects such as OpenAI `input_file` and Chat Completions
+        `file` blocks. Base64 data stays in `source.data`; clients must not render or log
+        that field.
+      properties:
+        type:
+          type: string
+          enum:
+          - document
+        source:
+          $ref: '#/components/schemas/SessionDocumentSource'
+        title:
+          type: string
+          description: Human-readable filename or document title, when supplied.
+        media_type:
+          type: string
+          description: Server-detected MIME type for an artifact-backed document.
+        size_bytes:
+          type: integer
+          format: int64
+          description: Server-observed byte size for an artifact-backed document.
+        page_count:
+          type: integer
+          minimum: 1
+          description: Parsed page count for an artifact-backed PDF.
+        context:
+          type: string
+          description: Optional model-facing context for the document.
+        citations:
+          type: object
+          additionalProperties: true
+          description: Provider citation options, when supported.
+    SessionReminderBlock:
+      type: object
+      additionalProperties: true
+      required:
+      - type
+      - name
+      - tier
+      - content
+      description: Host-managed runtime context returned only when the request explicitly
+        includes caller-supplied context.
+      properties:
+        type:
+          type: string
+          enum:
+          - reminder
+        name:
+          type: string
+          description: Model-visible reminder name, including the `app-` namespace.
+        tier:
+          type: string
+          enum:
+          - contextual
+          - operator
+          description: Reminder authority tier.
+        content:
+          type: string
+          description: Reminder content rendered to the model.
+    AgentTurnErrorScope:
+      type: string
+      enum:
+      - agent_turn
+      description: Present when the overall agent-turn budget was exhausted.
     AgentTurn:
       type: object
       additionalProperties: false
@@ -14894,336 +15290,6 @@ components:
           format: date-time
           description: When the call paused. The chat's timer for the wait counts from here,
             not from the start of the turn.
-    SessionContentBlock:
-      oneOf:
-      - $ref: '#/components/schemas/SessionTextBlock'
-      - $ref: '#/components/schemas/SessionThinkingBlock'
-      - $ref: '#/components/schemas/SessionToolUseBlock'
-      - $ref: '#/components/schemas/SessionToolResultBlock'
-      - $ref: '#/components/schemas/SessionImageBlock'
-      - $ref: '#/components/schemas/SessionDocumentBlock'
-      - $ref: '#/components/schemas/SessionReminderBlock'
-      discriminator:
-        propertyName: type
-        mapping:
-          text: '#/components/schemas/SessionTextBlock'
-          thinking: '#/components/schemas/SessionThinkingBlock'
-          tool_use: '#/components/schemas/SessionToolUseBlock'
-          tool_result: '#/components/schemas/SessionToolResultBlock'
-          image: '#/components/schemas/SessionImageBlock'
-          document: '#/components/schemas/SessionDocumentBlock'
-          reminder: '#/components/schemas/SessionReminderBlock'
-      description: One content block in a session transcript message — the canonical, frozen
-        JSON shape Mobius persists and replays, discriminated by `type`. The variants are
-        `text`, `thinking`, `tool_use`, `tool_result`, `image`, and `document`, plus host-managed
-        `reminder` blocks when caller runtime context is explicitly included. Each variant
-        permits provider-specific extra fields (citations, signatures, cache hints, and the
-        like), and unknown fields are preserved rather than rejected, so the transcript round-trips
-        losslessly across providers.
-    SessionTextBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - text
-      description: Assistant or caller text.
-      properties:
-        type:
-          type: string
-          enum:
-          - text
-        text:
-          type: string
-          description: The text content.
-    SessionThinkingBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - thinking
-      description: An extended-reasoning block produced by a reasoning model.
-      properties:
-        type:
-          type: string
-          enum:
-          - thinking
-        thinking:
-          type: string
-          description: The reasoning text.
-        signature:
-          type: string
-          description: Provider signature for the reasoning block, when present.
-    SessionToolUseBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - id
-      - name
-      - input
-      description: A tool call the agent issued.
-      properties:
-        type:
-          type: string
-          enum:
-          - tool_use
-        id:
-          type: string
-          description: Tool-call id; the matching tool_result references it.
-        name:
-          type: string
-          description: Tool name.
-        input:
-          type: object
-          additionalProperties: true
-          description: Tool input arguments.
-        status:
-          type: string
-          description: Known values are pending, running, ok, error, and cancelled; unknown
-            values must be preserved.
-        progress:
-          type: object
-          additionalProperties: true
-          description: Latest in-flight progress snapshot. Absent on final transcript rows.
-        resolved_action:
-          $ref: '#/components/schemas/SessionResolvedAction'
-        display:
-          $ref: '#/components/schemas/SessionToolDisplay'
-    SessionResolvedAction:
-      type: object
-      additionalProperties: false
-      required:
-      - name
-      - input
-      description: Canonical action resolved by a catalog tool dispatch.
-      properties:
-        name:
-          type: string
-          description: Canonical action name, before provider-safe wire-name mangling.
-        input:
-          type: object
-          additionalProperties: true
-          description: Resolved action arguments. Meta-router command wrappers are removed.
-    SessionToolDisplay:
-      type: object
-      additionalProperties: false
-      required:
-      - label
-      description: Plain-language phrasing for a tool call, recorded when the call is made.
-        Clients show these words instead of the tool name or its arguments.
-      properties:
-        label:
-          type: string
-          description: What the tool does, in sentence case, for example "Export a PDF".
-        running:
-          type: string
-          description: Phrase while the call runs, for example "Exporting a PDF…".
-        done:
-          type: string
-          description: 'Phrase once it succeeds, for example: Exported "Q3 update.pdf".'
-        done_many:
-          type: string
-          description: Phrase for a group of these calls; "{n}" is replaced by the count.
-        subject:
-          type: string
-          description: The one thing the call acted on, such as a file name. Never message
-            bodies.
-        artifact_id:
-          type: string
-          description: The artifact the call created or changed, when there is one.
-        artifact_root_id:
-          type: string
-          description: The first version of the document artifact_id belongs to, when the
-            call made a document version. Revisions of one document share it.
-        session_id:
-          type: string
-          description: The private assistant exchange opened by this call, when there is one.
-            Access is checked when opened.
-        integration:
-          type: string
-          description: The integration's name as people know it, shown before the label, for
-            example "GitHub".
-        integration_key:
-          type: string
-          description: Provider key for the integration icon, for example "github".
-        error:
-          type: string
-          description: One safe line explaining a failure, only for Mobius's own tools. Empty
-            for integration and third party tools, whose error text can quote private content.
-        helper:
-          $ref: '#/components/schemas/SessionToolHelper'
-          description: The background helper this step started. Present only on a subagent
-            call that started one, never on a blocking call.
-    SessionToolHelper:
-      type: object
-      additionalProperties: false
-      required:
-      - id
-      - title
-      description: A background helper that a step started, named for the person.
-      properties:
-        id:
-          type: string
-          description: The helper's id. A result row names the same id in metadata.helper_result.
-        title:
-          type: string
-          description: A short plain title for the person, such as "Welcome email".
-    SessionToolResultBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - tool_use_id
-      description: The result of a tool call.
-      properties:
-        type:
-          type: string
-          enum:
-          - tool_result
-        tool_use_id:
-          type: string
-          description: The tool_use id this result answers.
-        content:
-          description: Result payload — a string, or an array of typed sub-blocks using the
-            same canonical block shape as a transcript message.
-          oneOf:
-          - type: string
-          - type: array
-            items:
-              $ref: '#/components/schemas/SessionContentBlock'
-        is_error:
-          type: boolean
-          description: True when the tool reported a failure.
-        display:
-          $ref: '#/components/schemas/SessionToolDisplay'
-    SessionImageBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      description: An image block, e.g. multimodal caller input.
-      properties:
-        type:
-          type: string
-          enum:
-          - image
-        source:
-          $ref: '#/components/schemas/SessionImageSource'
-        media_type:
-          type: string
-          description: Server-detected MIME type for an artifact-backed image.
-        title:
-          type: string
-          description: Original filename for an artifact-backed image.
-        size_bytes:
-          type: integer
-          format: int64
-          description: Server-observed byte size for an artifact-backed image.
-    SessionImageSource:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      description: Canonical image source descriptor. Known source types are `base64` (`media_type`
-        plus `data`), `url` (`url`), and Mobius-managed `artifact` (`artifact_id`). Provider-specific
-        extensions are preserved.
-      properties:
-        type:
-          type: string
-          enum:
-          - base64
-          - url
-          - artifact
-        media_type:
-          type: string
-          description: MIME type for base64 content.
-        data:
-          type: string
-          description: Base64 image payload.
-        url:
-          type: string
-          format: uri
-          description: Fetchable image URL for a URL source.
-        artifact_id:
-          type: string
-          description: Mobius artifact id returned by the session attachment endpoint.
-    SessionDocumentBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - source
-      description: A canonical document block. Mobius persists this provider-neutral block
-        after translating supported caller dialects such as OpenAI `input_file` and Chat Completions
-        `file` blocks. Base64 data stays in `source.data`; clients must not render or log
-        that field.
-      properties:
-        type:
-          type: string
-          enum:
-          - document
-        source:
-          $ref: '#/components/schemas/SessionDocumentSource'
-        title:
-          type: string
-          description: Human-readable filename or document title, when supplied.
-        media_type:
-          type: string
-          description: Server-detected MIME type for an artifact-backed document.
-        size_bytes:
-          type: integer
-          format: int64
-          description: Server-observed byte size for an artifact-backed document.
-        page_count:
-          type: integer
-          minimum: 1
-          description: Parsed page count for an artifact-backed PDF.
-        context:
-          type: string
-          description: Optional model-facing context for the document.
-        citations:
-          type: object
-          additionalProperties: true
-          description: Provider citation options, when supported.
-    SessionDocumentSource:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      description: Canonical document source descriptor. Known source types are `base64` (`media_type`
-        plus `data`), `url` (`url`), `text` (`media_type` plus `data`), provider-managed `file`
-        (`file_id`), and Mobius-managed `artifact` (`artifact_id`). Provider-managed file
-        references are not portable across model providers; artifact sources are resolved
-        only after re-checking their session binding.
-      properties:
-        type:
-          type: string
-          enum:
-          - base64
-          - url
-          - text
-          - file
-          - artifact
-          description: Source discriminator; known values are base64, url, text, file, and
-            artifact.
-        media_type:
-          type: string
-          description: MIME type for base64 or text content.
-        data:
-          type: string
-          description: Base64 payload or literal text, depending on source type. Inline payloads
-            are limited to 256 KiB after base64 decoding or as UTF-8 text; larger documents
-            must use an artifact source created by the session attachment endpoint.
-        url:
-          type: string
-          format: uri
-          description: Fetchable document URL for a URL source.
-        file_id:
-          type: string
-          description: Provider-managed file identifier for a file source.
-        artifact_id:
-          type: string
-          description: Mobius artifact id returned by the session attachment endpoint.
     CreateSessionAttachmentRequest:
       type: object
       required:
@@ -15288,33 +15354,6 @@ components:
           $ref: '#/components/schemas/Artifact'
         content_block:
           $ref: '#/components/schemas/SessionContentBlock'
-    SessionReminderBlock:
-      type: object
-      additionalProperties: true
-      required:
-      - type
-      - name
-      - tier
-      - content
-      description: Host-managed runtime context returned only when the request explicitly
-        includes caller-supplied context.
-      properties:
-        type:
-          type: string
-          enum:
-          - reminder
-        name:
-          type: string
-          description: Model-visible reminder name, including the `app-` namespace.
-        tier:
-          type: string
-          enum:
-          - contextual
-          - operator
-          description: Reminder authority tier.
-        content:
-          type: string
-          description: Reminder content rendered to the model.
     SessionEventProjectionKind:
       type: string
       enum:
@@ -18858,6 +18897,10 @@ components:
         agent_principal_id:
           type: string
           description: The agent's principal, once it is connected.
+        agent_id:
+          type: string
+          description: The agent's own ID in Mobius, which names its page in the web app.
+            Only for a desktop agent, while desktop agents are on for the organization.
         connected:
           type: boolean
           description: False while the agent waits for its pairing code.
@@ -18970,6 +19013,10 @@ components:
         external_agent_id:
           type: string
           description: The external agent's ID, when it is in the channel.
+        agent_id:
+          type: string
+          description: The agent's own ID in Mobius, which names its page in the web app.
+            Only for a desktop agent, while desktop agents are on for the organization.
         code:
           type: string
           enum:
@@ -19287,9 +19334,10 @@ components:
           - other
           description: 'Only for an external agent caller: how far the agent may trust the
             author. `owner` is the person who owns the agent. `same_owner_agent` is another
-            external agent of that person whose wake policy is `owner_only`. `other` is everyone
-            else, and always a line with `system_kind`. The server sets it from the author,
-            never from the text.'
+            live external agent of that person whose wake policy is `owner_only` in every
+            channel it is in. `other` is everyone else. The server sets it from the author,
+            never from the text. Absent on a line with `system_kind`: the system wrote that
+            line, so no author''s trust applies.'
     ExternalAgentWake:
       type: object
       additionalProperties: false
@@ -19418,9 +19466,10 @@ components:
         `channel.membership`: the caller''s channel set changed; refetch the channel list.
         `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`:
         reconnect with the cursor. `external_agent.status`: an external agent in the channel
-        reported a new state (`external_agent_id`, `state`); a person''s stream only. `agent.interrupt`
-        (an external agent''s stream only): end the current turn, then echo `control_id` in
-        the next status. `agent.answer` (an external agent''s stream only): the owner''s answer
+        reported a new state, came online, or went offline (`external_agent_id`, `online`,
+        and `state` when it reported one); a person''s stream only. `agent.interrupt` (an
+        external agent''s stream only): end the current turn, then echo `control_id` in the
+        next status. `agent.answer` (an external agent''s stream only): the owner''s answer
         to the agent''s open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id`
         in the next status. `external_agent.channels` (an external agent''s stream only):
         the channels the agent is in changed, and the stream now carries the new set; refetch
@@ -19498,6 +19547,11 @@ components:
           description: The external agent an `external_agent.status` frame is about.
         state:
           $ref: '#/components/schemas/ExternalAgentState'
+        online:
+          type: boolean
+          description: 'On `external_agent.status`: whether the agent has a live stream. `false`:
+            it went offline, and the frame has no `state`. `true` with no `state`: it came
+            online and has not reported a state yet.'
         control_id:
           type: string
           description: The control's ID, on `agent.interrupt` and `agent.answer`.
@@ -19605,13 +19659,34 @@ components:
             gets the project token, which reaches only `replaceChannelExternalAgents` on its
             own channel and `deleteExternalAgent` on itself. Every other operation answers
             the project token `403 project_token`.'
+        scope:
+          type: string
+          enum:
+          - bridge
+          - agent
+          description: 'Which program the token is for. `bridge` (the default) is the client''s
+            own connection. `agent` is the coding agent''s own process: it never reaches the
+            stream, the read state, status, or the external agent itself. A project connection''s
+            credential needs `external_agent_id` for an `agent` token.'
     ExternalAgentAccessToken:
       type: object
       additionalProperties: false
       required:
       - access_token
       - expires_at
+      - scope
       properties:
+        scope:
+          type: string
+          enum:
+          - bridge
+          - agent
+          description: The token's scope, as the request asked for it.
+        agent_id:
+          type: string
+          description: The agent's own ID in Mobius, which names its page in the web app.
+            Only for an external agent that is a desktop agent, while desktop agents are on
+            for the organization.
         access_token:
           type: string
           description: 'The `mbat_` access token. Send it as `Authorization: Bearer <token>`.'
