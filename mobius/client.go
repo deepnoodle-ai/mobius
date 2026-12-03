@@ -119,13 +119,14 @@ func WithAPIKey(key string) Option {
 // WithAPIKeyFunc sets a function that returns the API key. The client calls
 // it before each request, and before each worker socket dial, so a key that
 // is renewed while the client runs (for example a short-lived token in a file
-// that another process replaces) is always the one sent. When fn returns an
+// that another process replaces) is the one sent. When fn returns an
 // error, the request is not sent and the call returns that error. The last of
 // WithAPIKey and WithAPIKeyFunc wins.
 //
 // fn must be safe for concurrent use and fast: a worker pool calls it from
-// many goroutines, on every request and every heartbeat. Guard any cache it
-// keeps with a lock.
+// many goroutines, on every request and each worker socket dial. Guard any
+// cache it keeps with a lock. Automatic retries of one request reuse the key
+// from its first attempt.
 func WithAPIKeyFunc(fn func(ctx context.Context) (string, error)) Option {
 	return func(c *Client) { c.apiKey, c.apiKeyFunc = "", fn }
 }

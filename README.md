@@ -40,8 +40,9 @@ An `--api-key` value that equals `MOBIUS_API_KEY` counts as the variable, so
 
 `MOBIUS_API_KEY_FILE` is for a short-lived token that another program renews
 by replacing the file, as Mobius Developer does for each coding agent. The CLI
-reads the file on each command and again before each request, so it always
-sends the current token. Surrounding whitespace is ignored. When the variable
+reads the file on each command and again before each request, so it sends
+the current token. Automatic retries of a request reuse the token from its
+first attempt. Surrounding whitespace is ignored. When the variable
 is set and the file is missing, empty, or unreadable, the command fails with
 an error that names the variable. It never falls back to `MOBIUS_API_KEY` or a
 saved profile. To replace the file safely, write a temporary file in the same
