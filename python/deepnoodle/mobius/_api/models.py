@@ -508,6 +508,17 @@ class AgentVisibility(StrEnum):
     project = 'project'
 
 
+class DesktopTurnActivityLevel(StrEnum):
+    """
+    How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+    """
+
+    status = 'status'
+    tools = 'tools'
+    tools_and_speech = 'tools_and_speech'
+    full = 'full'
+
+
 class AgentEmailReplies(StrEnum):
     """
     Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
@@ -1478,6 +1489,13 @@ class InvokeActionRequest(BaseModel):
         None,
         description='When true, validates the input but does not execute. Applies to read-only actions only.',
     )
+    call_id: str | None = Field(
+        None,
+        description="The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice.",
+        max_length=128,
+        min_length=1,
+        pattern='^[A-Za-z0-9._:-]+$',
+    )
 
 
 class Status(StrEnum):
@@ -1488,6 +1506,15 @@ class Status(StrEnum):
     active = 'active'
     completed = 'completed'
     failed = 'failed'
+
+
+class WaitingFor(StrEnum):
+    """
+    Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+    """
+
+    approval = 'approval'
+    event = 'event'
 
 
 class ActionInvocationResult(BaseModel):
@@ -1509,6 +1536,13 @@ class ActionInvocationResult(BaseModel):
     )
     error: str | None = Field(
         None, description='Error message. Present when status is "failed".'
+    )
+    waiting_for: WaitingFor | None = Field(
+        None,
+        description="Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.",
+    )
+    interaction_id: str | None = Field(
+        None, description='The approval a call with `waiting_for` `approval` waits on.'
     )
 
 
@@ -4688,6 +4722,293 @@ class UpdateAgentEmailMessageRequest(BaseModel):
     )
 
 
+class DesktopTurnStatus(StrEnum):
+    """
+    Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+    """
+
+    queued = 'queued'
+    held = 'held'
+    running = 'running'
+    waiting = 'waiting'
+    completed = 'completed'
+    failed = 'failed'
+    declined = 'declined'
+    expired = 'expired'
+    cancelled = 'cancelled'
+
+
+class DesktopTurnEndReason(StrEnum):
+    """
+    Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+    """
+
+    declined = 'declined'
+    expired = 'expired'
+    cancelled = 'cancelled'
+    agent_failed = 'agent_failed'
+    computer_offline = 'computer_offline'
+    deadline = 'deadline'
+    disconnected = 'disconnected'
+
+
+class DesktopTurnOriginKind(StrEnum):
+    """
+    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+    """
+
+    channel_message = 'channel_message'
+    local = 'local'
+    chat = 'chat'
+    routine_occurrence = 'routine_occurrence'
+    workflow_step = 'workflow_step'
+    agent_invoke = 'agent_invoke'
+    assistant_ask = 'assistant_ask'
+
+
+class DesktopTurnOrigin(BaseModel):
+    """
+    Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: DesktopTurnOriginKind
+    channel_id: str | None = Field(
+        None, description='For `channel_message`, the channel.'
+    )
+    thread_root_id: str | None = Field(
+        None, description='For `channel_message`, the thread the answer goes in.'
+    )
+    message_id: str | None = Field(
+        None, description='For `channel_message`, the message that sent the turn.'
+    )
+    seq: int | None = Field(
+        None,
+        description="For `channel_message`, the message's position in the channel.",
+    )
+    project_id: str | None = Field(
+        None,
+        description='The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one.',
+    )
+
+
+class DesktopTurnSenderKind(StrEnum):
+    """
+    Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+    """
+
+    person = 'person'
+    agent = 'agent'
+    external_agent = 'external_agent'
+    routine = 'routine'
+    workflow = 'workflow'
+
+
+class DesktopTurnTrustLevel(StrEnum):
+    """
+    How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+    """
+
+    owner = 'owner'
+    same_owner_agent = 'same_owner_agent'
+    other = 'other'
+
+
+class DesktopTurnSender(BaseModel):
+    """
+    The sender of a desktop turn, for the computer's "Accept work from" check.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    principal_id: str = Field(..., description="The sender's principal ID.")
+    kind: DesktopTurnSenderKind
+    display_name: str = Field(..., description="The sender's name, for display.")
+    handle: str | None = Field(
+        None, description='For an agent sender, its handle without the @.'
+    )
+    trust_level: DesktopTurnTrustLevel
+
+
+class DesktopTurnContextMessage(BaseModel):
+    """
+    One earlier message of the origin's thread, for context.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message_id: str = Field(..., description="The message's ID.")
+    seq: int = Field(..., description="The message's position in the channel.")
+    author_principal_id: str = Field(..., description="The author's principal ID.")
+    author_display_name: str = Field(..., description="The author's name, for display.")
+    text: str = Field(..., description='The message text.')
+    system_kind: str | None = Field(
+        None,
+        description='Set on a line the system wrote. Absent on every other message.',
+    )
+    trust_level: DesktopTurnTrustLevel
+    created_at: AwareDatetime = Field(..., description='When the message was posted.')
+
+
+class DesktopTurnPrompt(BaseModel):
+    """
+    What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    text: str = Field(
+        ..., description='The request, such as the message that named the agent.'
+    )
+    context: list[DesktopTurnContextMessage] = Field(
+        ..., description="Earlier messages of the origin's thread, oldest first."
+    )
+
+
+class Execution(StrEnum):
+    """
+    Where the turn runs. Always `desktop` on this API.
+    """
+
+    desktop = 'desktop'
+
+
+class CreateLocalDesktopTurnRequest(BaseModel):
+    """
+    A local turn for the owner's own prompt.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    context_id: str = Field(
+        ...,
+        description='The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID.',
+        max_length=128,
+        min_length=1,
+    )
+    prompt_text: str | None = Field(
+        None,
+        description='The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer.',
+        max_length=16384,
+    )
+    project_id: str | None = Field(
+        None,
+        description='The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to.',
+        max_length=64,
+    )
+
+
+class AcceptDesktopTurnRequest(BaseModel):
+    """
+    Optional details of where the computer runs the turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    context_id: str | None = Field(
+        None,
+        description='The ID of the CLI context the turn runs in.',
+        max_length=128,
+        min_length=1,
+    )
+
+
+class DesktopTurnReasonRequest(BaseModel):
+    """
+    A short reason that people may see.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reason: str = Field(
+        ...,
+        description='Plain text, at most 200 characters. Do not include secrets.',
+        max_length=200,
+        min_length=1,
+    )
+
+
+class DesktopTurnMessageStatus(StrEnum):
+    """
+    `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+    """
+
+    streaming = 'streaming'
+    final = 'final'
+
+
+class DesktopTurnMessageRole(StrEnum):
+    """
+    `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+    """
+
+    assistant = 'assistant'
+    tool = 'tool'
+
+
+class Result(StrEnum):
+    """
+    `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+    """
+
+    stored = 'stored'
+    held = 'held'
+    stale = 'stale'
+    final = 'final'
+
+
+class DesktopTurnMessageResult(BaseModel):
+    """
+    What Mobius did with one message.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The message's client ID.")
+    revision: int = Field(
+        ..., description='The revision Mobius now holds for the message.'
+    )
+    result: Result = Field(
+        ...,
+        description="`stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.",
+    )
+
+
+class DesktopTurnMessagesResult(BaseModel):
+    """
+    The outcome of a messages request.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[DesktopTurnMessageResult] = Field(
+        ..., description='One entry for each message sent, in the order sent.'
+    )
+    dropped_blocks: int = Field(
+        ...,
+        description="Blocks dropped because they were above the turn's activity level, or images and documents.",
+        ge=0,
+    )
+    bytes_used: int = Field(
+        ..., description="Bytes of the turn's activity Mobius has stored.", ge=0
+    )
+    bytes_budget: int = Field(..., description="The turn's byte budget.", ge=0)
+    gap: bool = Field(
+        ...,
+        description='True once the budget is spent and Mobius has stored its gap marker.',
+    )
+
+
 class Source3(StrEnum):
     """
     Where the skill comes from. Every stored skill is `custom`, managed by the organization.
@@ -7421,6 +7742,24 @@ class UpsertRowResult(BaseModel):
     )
 
 
+class ProjectColor(StrEnum):
+    """
+    The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+    """
+
+    blue = 'blue'
+    cyan = 'cyan'
+    grape = 'grape'
+    green = 'green'
+    indigo = 'indigo'
+    lime = 'lime'
+    orange = 'orange'
+    pink = 'pink'
+    red = 'red'
+    teal = 'teal'
+    violet = 'violet'
+
+
 class ChannelVisibility(StrEnum):
     """
     Chosen at creation and never changed.
@@ -7687,18 +8026,121 @@ class ExternalAgentWake(BaseModel):
     )
 
 
+class ChannelLiveReply(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID.',
+    )
+    principal_id: str = Field(..., description='Who is writing the reply.')
+    can_stop: bool = Field(
+        ...,
+        description="Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin.",
+    )
+
+
+class ChannelLiveReplyWrite(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reply_id: str = Field(
+        ...,
+        description="Your live reply, as the thread's `live_replies` names it. Send it back with each later write.",
+    )
+
+
+class ChannelLiveReplyStepState(StrEnum):
+    """
+    Treat a state you do not know as `done`.
+    """
+
+    running = 'running'
+    done = 'done'
+    failed = 'failed'
+    stopped = 'stopped'
+
+
 class CreateChannelMessageRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    body: str = Field(..., description='Markdown, up to 40,000 characters.')
+    body: str = Field(
+        ...,
+        description='Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file.',
+    )
     thread_root_id: str | None = Field(
         None, description="Reply in this message's thread."
+    )
+    upload_ids: list[str] | None = Field(
+        None,
+        description="Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.",
+        max_length=10,
     )
     mentions: list[str] | None = Field(
         None,
         description='People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text.',
         max_length=50,
+    )
+
+
+class Kind17(StrEnum):
+    """
+    What the attachment is. Ignore a kind you do not know.
+    """
+
+    library_file = 'library_file'
+
+
+class View(StrEnum):
+    """
+    How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+    """
+
+    image = 'image'
+    video = 'video'
+    audio = 'audio'
+    chart = 'chart'
+    diagram = 'diagram'
+    page = 'page'
+    html = 'html'
+    none = 'none'
+
+
+class State4(StrEnum):
+    """
+    `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+    """
+
+    available = 'available'
+    deleted = 'deleted'
+
+
+class ChannelAttachment(BaseModel):
+    """
+    A file posted with a channel message, in the Library file card shape.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Kind17 = Field(
+        ..., description='What the attachment is. Ignore a kind you do not know.'
+    )
+    id: str = Field(..., description="The Library file's ID.")
+    name: str = Field(..., description="The file's name.")
+    mime_type: str = Field(
+        ..., description="The file's media type. Empty once the file is deleted."
+    )
+    size_bytes: int = Field(..., description="The file's size in bytes.")
+    view: View = Field(
+        ...,
+        description="How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.",
+    )
+    state: State4 = Field(
+        ...,
+        description='`deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.',
     )
 
 
@@ -7733,7 +8175,7 @@ class ChannelReadState(BaseModel):
 
 class ChannelStreamFrameType(StrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
@@ -7748,6 +8190,7 @@ class ChannelStreamFrameType(StrEnum):
     agent_answer = 'agent.answer'
     external_agent_channels = 'external_agent.channels'
     channel_alert = 'channel.alert'
+    live_reply_stop = 'live_reply.stop'
 
 
 class ChannelAlertReason(StrEnum):
@@ -7763,7 +8206,7 @@ class ChannelAlertReason(StrEnum):
 
 class ChannelChangeKind(StrEnum):
     """
-    What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+    What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
     """
 
     message_posted = 'message.posted'
@@ -7787,7 +8230,7 @@ class Decision(StrEnum):
     deny = 'deny'
 
 
-class Kind17(StrEnum):
+class Kind18(StrEnum):
     """
     `project` for a project connection: the credential pairs the project, which sends its external agents with `replaceChannelExternalAgents`. The owner can approve the commands of those agents that send a prompt. Absent means `agent`.
     """
@@ -7824,7 +8267,7 @@ class ExternalAgentConnection(BaseModel):
     owner_name: str = Field(
         ..., description='The first name of the person who connected the agent.'
     )
-    kind: Kind17 | None = Field(
+    kind: Kind18 | None = Field(
         None,
         description='`project` for a project connection: the credential pairs the project, which sends its external agents with `replaceChannelExternalAgents`. The owner can approve the commands of those agents that send a prompt. Absent means `agent`.',
     )
@@ -8060,14 +8503,36 @@ class LibraryPlaceKind(StrEnum):
     project = 'project'
 
 
+class LibraryPlaceSection(StrEnum):
+    """
+    Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+    """
+
+    team = 'team'
+    person = 'person'
+    space = 'space'
+    project = 'project'
+    channel = 'channel'
+
+
+class LibraryFileSort(StrEnum):
+    """
+    How a file listing is ordered.
+    """
+
+    path = 'path'
+    newest = 'newest'
+
+
 class LibraryPlace(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: LibraryPlaceKind
+    section: LibraryPlaceSection | None = None
     id: str | None = Field(
         None,
-        description='The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person.',
+        description="The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first.",
     )
     name: str | None = Field(
         None,
@@ -8079,42 +8544,38 @@ class LibraryPlace(BaseModel):
     )
 
 
-class LibraryFile(BaseModel):
+class LibraryFilePostedIn(BaseModel):
+    """
+    The channel message a file was posted with. Absent for a file that was not posted with a message.
+    """
+
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: str = Field(..., description='Library file ID (`file_...`).')
-    place: LibraryPlace
-    path: str = Field(
-        ..., description="The file's address within its place, folder included."
-    )
-    name: str = Field(
-        ..., description='The file name, which is the last segment of the path.'
-    )
-    parent_path: str = Field(
-        ..., description='The folder part of the path; empty at the root of the place.'
-    )
-    root_id: str = Field(..., description='The artifact lineage at this address.')
-    head_artifact_id: str | None = Field(
+    channel_id: str = Field(..., description="The channel's ID.")
+    message_id: str = Field(..., description="The message's ID.")
+    seq: int | None = Field(
         None,
-        description='The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted.',
+        description="The message's sequence number in the channel, to find and scroll to it.",
     )
-    viewer_actions: ViewerActions | None = None
-    created_at: AwareDatetime
-    updated_at: AwareDatetime | None = None
-    trashed_at: AwareDatetime | None = Field(
+    thread_root_id: str | None = Field(
         None,
-        description='When the file entered reversible trash. Absent for an active file.',
+        description='The first message of the thread, when the message is a reply in one. Absent otherwise.',
     )
 
 
-class LibraryFileListResponse(BaseModel):
+class LibraryFilePoster(BaseModel):
+    """
+    Who posted a file with a channel message. Absent when `posted_in` is.
+    """
+
     model_config = ConfigDict(
         extra='forbid',
     )
-    items: list[LibraryFile]
-    has_more: bool
-    next_cursor: str | None = None
+    principal_id: str = Field(..., description="The poster's principal ID.")
+    display_name: str = Field(
+        ..., description="The poster's name when the file was read."
+    )
 
 
 class LibraryFileVersion(BaseModel):
@@ -8325,24 +8786,6 @@ class ProjectTypeRef(BaseModel):
     )
 
 
-class ProjectColor(StrEnum):
-    """
-    The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
-    """
-
-    blue = 'blue'
-    cyan = 'cyan'
-    grape = 'grape'
-    green = 'green'
-    indigo = 'indigo'
-    lime = 'lime'
-    orange = 'orange'
-    pink = 'pink'
-    red = 'red'
-    teal = 'teal'
-    violet = 'violet'
-
-
 class ProjectViewer(BaseModel):
     """
     What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
@@ -8380,7 +8823,7 @@ class ProjectLeftOutItem(BaseModel):
     reason: str = Field(..., description='Why the copy left it out.')
 
 
-class Kind18(StrEnum):
+class Kind19(StrEnum):
     """
     What matched.
     """
@@ -8406,7 +8849,7 @@ class ProjectSearchMatch(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    kind: Kind18 = Field(..., description='What matched.')
+    kind: Kind19 = Field(..., description='What matched.')
     file_id: str = Field(..., description='The project file.')
     artifact_id: str = Field(
         ..., description="The file's current version, which holds the match."
@@ -8888,6 +9331,117 @@ class AgentToolManifest(BaseModel):
     warnings: list[AgentManifestWarning] = Field(
         ..., description='Non-fatal issues encountered while resolving the manifest.'
     )
+
+
+class DesktopTurn(BaseModel):
+    """
+    One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The turn's ID.")
+    agent_id: str = Field(..., description="The desktop agent's ID.")
+    session_id: str = Field(
+        ...,
+        description="The session the turn belongs to. A thread's turns for one agent share a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`, which sends `agent.interrupt` on the agent's stream.",
+    )
+    execution: Execution = Field(
+        ..., description='Where the turn runs. Always `desktop` on this API.'
+    )
+    status: DesktopTurnStatus
+    origin: DesktopTurnOrigin
+    sender: DesktopTurnSender
+    prompt: DesktopTurnPrompt
+    hop_count: int = Field(
+        ...,
+        description="How many agent turns led to this one: 0 for a person's request. An answer to a turn of hop 6 wakes no agent.",
+        ge=0,
+        le=6,
+    )
+    activity_level: DesktopTurnActivityLevel
+    output_schema: dict[str, Any] | None = Field(
+        None,
+        description="A JSON Schema the answer's structured output must match, or null when the turn wants no structured output.",
+    )
+    deadline_at: AwareDatetime = Field(
+        ...,
+        description='When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.',
+    )
+    created_at: AwareDatetime = Field(..., description='When Mobius queued the turn.')
+    held_at: AwareDatetime | None = Field(
+        None,
+        description="When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.",
+    )
+    accepted_at: AwareDatetime | None = Field(
+        None, description='When the computer accepted the turn, or null.'
+    )
+    finished_at: AwareDatetime | None = Field(
+        None, description='When the turn finished, or null while it is not finished.'
+    )
+    end_reason: DesktopTurnEndReason | None = None
+    reason: str | None = Field(
+        None,
+        description='The reason the computer gave with `hold`, `decline`, or `fail`.',
+        max_length=200,
+    )
+    answer_message_id: str | None = Field(
+        None, description='On a completed turn, the client ID of the answer message.'
+    )
+    approved_by: str | None = Field(
+        None,
+        description='On a held turn that a person approved in Mobius, that person\'s principal ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn only when this is a person you expect.',
+    )
+    output: dict[str, Any] | None = Field(
+        None,
+        description='On a completed turn that has an `output_schema`, the validated structured output.',
+    )
+    output_source: AgentTurnOutputSource | None = None
+
+
+class DesktopTurnListResponse(BaseModel):
+    """
+    A page of a desktop agent's turns, oldest first.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[DesktopTurn] = Field(..., description='The turns on this page.')
+    has_more: bool | None = Field(
+        None, description='True when more turns exist past this page.'
+    )
+    next_cursor: str | None = Field(
+        None,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
+    )
+
+
+class CompleteDesktopTurnRequest(BaseModel):
+    """
+    The answer that ends a desktop turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message_id: str = Field(
+        ...,
+        description='The client ID of an already-sent message that is the answer.',
+        max_length=128,
+        min_length=1,
+    )
+    revision: int = Field(
+        ...,
+        description='The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.',
+        ge=1,
+    )
+    output: dict[str, Any] | None = Field(
+        None,
+        description="The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`.",
+    )
+    output_source: AgentTurnOutputSource | None = None
 
 
 class AgentTurn(BaseModel):
@@ -9837,6 +10391,10 @@ class ChannelMessage(BaseModel):
         None, description='When the text last changed. Null if never edited.'
     )
     reactions: list[ChannelReactionSummary]
+    attachments: list[ChannelAttachment] | None = Field(
+        None,
+        description='The files posted with the message, in order. Absent when it has none, and on a deleted message. Whoever can read the channel can open them through the Library file and artifact routes.',
+    )
     created_at: AwareDatetime = Field(..., description='When the message was posted.')
     session_id: str | None = Field(
         None,
@@ -9851,7 +10409,11 @@ class ChannelMessage(BaseModel):
     )
     working_agent_ids: list[str] | None = Field(
         None,
-        description="For a thread's first message: the principals of the assistants working in the thread now.",
+        description="For a thread's first message: the principals of the assistants and other writers working in the thread now.",
+    )
+    live_replies: list[ChannelLiveReply] | None = Field(
+        None,
+        description="For a thread's first message: the replies being written in the thread now, in the order they started. Each one is posted as a message when it is finished.",
     )
     agent_wakes: list[ExternalAgentWake] | None = Field(
         None,
@@ -9873,6 +10435,18 @@ class ChannelMessage(BaseModel):
         None,
         description="Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.",
     )
+
+
+class ChannelLiveReplyStep(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Names the step within its live reply.')
+    label: str = Field(
+        ...,
+        description='One paragraph of at most 200 characters, such as "Searched the web" or "Reading q3-forecast.pdf". Clients wrap it.',
+    )
+    state: ChannelLiveReplyStepState
 
 
 class ChannelMessageListResponse(BaseModel):
@@ -9923,12 +10497,62 @@ class ChannelStreamFrame(BaseModel):
     control_id: str | None = Field(
         None, description="The control's ID, on `agent.interrupt` and `agent.answer`."
     )
+    turn_id: str | None = Field(
+        None,
+        description="On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.",
+    )
     call_id: str | None = Field(
         None, description="The prompt's call, on `agent.answer`."
+    )
+    reply_id: str | None = Field(
+        None, description='The live reply a `live_reply.stop` frame stopped.'
+    )
+    thread_root_id: str | None = Field(
+        None, description='The thread of the live reply, on `live_reply.stop`.'
     )
     decision: Decision | None = Field(
         None, description="The owner's answer, on `agent.answer`."
     )
+
+
+class LibraryFile(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Library file ID (`file_...`).')
+    place: LibraryPlace
+    path: str = Field(
+        ..., description="The file's address within its place, folder included."
+    )
+    name: str = Field(
+        ..., description='The file name, which is the last segment of the path.'
+    )
+    parent_path: str = Field(
+        ..., description='The folder part of the path; empty at the root of the place.'
+    )
+    root_id: str = Field(..., description='The artifact lineage at this address.')
+    head_artifact_id: str | None = Field(
+        None,
+        description='The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted.',
+    )
+    viewer_actions: ViewerActions | None = None
+    posted_in: LibraryFilePostedIn | None = None
+    posted_by: LibraryFilePoster | None = None
+    created_at: AwareDatetime
+    updated_at: AwareDatetime | None = None
+    trashed_at: AwareDatetime | None = Field(
+        None,
+        description='When the file entered reversible trash. Absent for an active file.',
+    )
+
+
+class LibraryFileListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[LibraryFile]
+    has_more: bool
+    next_cursor: str | None = None
 
 
 class Project(BaseModel):
@@ -10397,6 +11021,40 @@ class ProjectExternalAgentList(BaseModel):
     external_agents: list[ProjectExternalAgentResult]
 
 
+class SetChannelLiveReplyRequest(BaseModel):
+    """
+    The whole state of your live reply. What you leave out is empty.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    revision: int = Field(
+        ...,
+        description='Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.',
+        ge=0,
+    )
+    text: str | None = Field(
+        None,
+        description='The reply so far, in channel Markdown. It can be empty.',
+        max_length=40000,
+    )
+    status: str | None = Field(
+        None,
+        description='One line for what happens now, such as "Importing 3 of 12 files". Empty: readers see their client\'s word for working.',
+        max_length=80,
+    )
+    steps: list[ChannelLiveReplyStep] | None = Field(
+        None,
+        description='Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`.',
+        max_length=50,
+    )
+    reply_id: str | None = Field(
+        None,
+        description='The `reply_id` the first write answered. Send none to start a live reply.',
+    )
+
+
 class ApplyBlueprintRequest(BaseModel):
     """
     A desired blueprint plus the apply mode.
@@ -10422,6 +11080,49 @@ class ApplyBlueprintRequest(BaseModel):
     )
     mode: BlueprintApplyMode | None = None
     resources: BlueprintResources
+
+
+class DesktopTurnMessage(BaseModel):
+    """
+    One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description="The client's ID for the message, stable across revisions, such as Claude Code's `message.id` (with a suffix for a tool result).",
+        max_length=128,
+        min_length=1,
+        pattern='^[A-Za-z0-9._:-]+$',
+    )
+    revision: int = Field(
+        ..., description='Goes up each time the message changes.', ge=1
+    )
+    role: DesktopTurnMessageRole
+    status: DesktopTurnMessageStatus
+    blocks: list[SessionContentBlock] = Field(
+        ...,
+        description="The message's content, in the transcript's own block shape.",
+        max_length=64,
+    )
+
+
+class DesktopTurnMessagesRequest(BaseModel):
+    """
+    A batch of whole messages for a running turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    messages: list[DesktopTurnMessage] = Field(
+        ...,
+        description='At most 50 messages and 256 KB in all.',
+        max_length=50,
+        min_length=1,
+    )
 
 
 class SessionToolResultBlock(BaseModel):
@@ -10696,6 +11397,7 @@ class SessionTranscriptFrame(
     ) = Field(..., discriminator='event_type')
 
 
+DesktopTurnMessage.model_rebuild()
 SessionToolResultBlock.model_rebuild()
 SessionTranscriptMessage.model_rebuild()
 MessageBlockFrame.model_rebuild()

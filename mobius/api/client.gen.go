@@ -341,6 +341,24 @@ func (e ActionInvocationResultStatus) Valid() bool {
 	}
 }
 
+// Defines values for ActionInvocationResultWaitingFor.
+const (
+	ActionInvocationResultWaitingForApproval ActionInvocationResultWaitingFor = "approval"
+	ActionInvocationResultWaitingForEvent    ActionInvocationResultWaitingFor = "event"
+)
+
+// Valid indicates whether the value is a known member of the ActionInvocationResultWaitingFor enum.
+func (e ActionInvocationResultWaitingFor) Valid() bool {
+	switch e {
+	case ActionInvocationResultWaitingForApproval:
+		return true
+	case ActionInvocationResultWaitingForEvent:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActionPermissionGroupSource.
 const (
 	ActionPermissionGroupSourceCustom      ActionPermissionGroupSource = "custom"
@@ -1067,6 +1085,75 @@ func (e ChannelAlertReason) Valid() bool {
 	}
 }
 
+// Defines values for ChannelAttachmentKind.
+const (
+	ChannelAttachmentKindLibraryFile ChannelAttachmentKind = "library_file"
+)
+
+// Valid indicates whether the value is a known member of the ChannelAttachmentKind enum.
+func (e ChannelAttachmentKind) Valid() bool {
+	switch e {
+	case ChannelAttachmentKindLibraryFile:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelAttachmentState.
+const (
+	ChannelAttachmentStateAvailable ChannelAttachmentState = "available"
+	ChannelAttachmentStateDeleted   ChannelAttachmentState = "deleted"
+)
+
+// Valid indicates whether the value is a known member of the ChannelAttachmentState enum.
+func (e ChannelAttachmentState) Valid() bool {
+	switch e {
+	case ChannelAttachmentStateAvailable:
+		return true
+	case ChannelAttachmentStateDeleted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelAttachmentView.
+const (
+	ChannelAttachmentViewAudio   ChannelAttachmentView = "audio"
+	ChannelAttachmentViewChart   ChannelAttachmentView = "chart"
+	ChannelAttachmentViewDiagram ChannelAttachmentView = "diagram"
+	ChannelAttachmentViewHtml    ChannelAttachmentView = "html"
+	ChannelAttachmentViewImage   ChannelAttachmentView = "image"
+	ChannelAttachmentViewNone    ChannelAttachmentView = "none"
+	ChannelAttachmentViewPage    ChannelAttachmentView = "page"
+	ChannelAttachmentViewVideo   ChannelAttachmentView = "video"
+)
+
+// Valid indicates whether the value is a known member of the ChannelAttachmentView enum.
+func (e ChannelAttachmentView) Valid() bool {
+	switch e {
+	case ChannelAttachmentViewAudio:
+		return true
+	case ChannelAttachmentViewChart:
+		return true
+	case ChannelAttachmentViewDiagram:
+		return true
+	case ChannelAttachmentViewHtml:
+		return true
+	case ChannelAttachmentViewImage:
+		return true
+	case ChannelAttachmentViewNone:
+		return true
+	case ChannelAttachmentViewPage:
+		return true
+	case ChannelAttachmentViewVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelAuthorKind.
 const (
 	ChannelAuthorKindAgent         ChannelAuthorKind = "agent"
@@ -1130,6 +1217,30 @@ func (e ChannelChangeKind) Valid() bool {
 	case ChannelChangeKindReactionAdded:
 		return true
 	case ChannelChangeKindReactionRemoved:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ChannelLiveReplyStepState.
+const (
+	ChannelLiveReplyStepStateDone    ChannelLiveReplyStepState = "done"
+	ChannelLiveReplyStepStateFailed  ChannelLiveReplyStepState = "failed"
+	ChannelLiveReplyStepStateRunning ChannelLiveReplyStepState = "running"
+	ChannelLiveReplyStepStateStopped ChannelLiveReplyStepState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the ChannelLiveReplyStepState enum.
+func (e ChannelLiveReplyStepState) Valid() bool {
+	switch e {
+	case ChannelLiveReplyStepStateDone:
+		return true
+	case ChannelLiveReplyStepStateFailed:
+		return true
+	case ChannelLiveReplyStepStateRunning:
+		return true
+	case ChannelLiveReplyStepStateStopped:
 		return true
 	default:
 		return false
@@ -1205,6 +1316,7 @@ const (
 	ChannelStreamFrameTypeChannelTyping         ChannelStreamFrameType = "channel.typing"
 	ChannelStreamFrameTypeExternalAgentChannels ChannelStreamFrameType = "external_agent.channels"
 	ChannelStreamFrameTypeExternalAgentStatus   ChannelStreamFrameType = "external_agent.status"
+	ChannelStreamFrameTypeLiveReplyStop         ChannelStreamFrameType = "live_reply.stop"
 	ChannelStreamFrameTypeStreamEnd             ChannelStreamFrameType = "stream.end"
 	ChannelStreamFrameTypeStreamReady           ChannelStreamFrameType = "stream.ready"
 )
@@ -1231,6 +1343,8 @@ func (e ChannelStreamFrameType) Valid() bool {
 	case ChannelStreamFrameTypeExternalAgentChannels:
 		return true
 	case ChannelStreamFrameTypeExternalAgentStatus:
+		return true
+	case ChannelStreamFrameTypeLiveReplyStop:
 		return true
 	case ChannelStreamFrameTypeStreamEnd:
 		return true
@@ -1607,6 +1721,258 @@ func (e DeliveryChannelKind) Valid() bool {
 	case DeliveryChannelKindEmail:
 		return true
 	case DeliveryChannelKindInboxOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnExecution.
+const (
+	DesktopTurnExecutionDesktop DesktopTurnExecution = "desktop"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnExecution enum.
+func (e DesktopTurnExecution) Valid() bool {
+	switch e {
+	case DesktopTurnExecutionDesktop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnActivityLevel.
+const (
+	DesktopTurnActivityLevelFull           DesktopTurnActivityLevel = "full"
+	DesktopTurnActivityLevelStatus         DesktopTurnActivityLevel = "status"
+	DesktopTurnActivityLevelTools          DesktopTurnActivityLevel = "tools"
+	DesktopTurnActivityLevelToolsAndSpeech DesktopTurnActivityLevel = "tools_and_speech"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnActivityLevel enum.
+func (e DesktopTurnActivityLevel) Valid() bool {
+	switch e {
+	case DesktopTurnActivityLevelFull:
+		return true
+	case DesktopTurnActivityLevelStatus:
+		return true
+	case DesktopTurnActivityLevelTools:
+		return true
+	case DesktopTurnActivityLevelToolsAndSpeech:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnEndReason.
+const (
+	DesktopTurnEndReasonAgentFailed     DesktopTurnEndReason = "agent_failed"
+	DesktopTurnEndReasonCancelled       DesktopTurnEndReason = "cancelled"
+	DesktopTurnEndReasonComputerOffline DesktopTurnEndReason = "computer_offline"
+	DesktopTurnEndReasonDeadline        DesktopTurnEndReason = "deadline"
+	DesktopTurnEndReasonDeclined        DesktopTurnEndReason = "declined"
+	DesktopTurnEndReasonDisconnected    DesktopTurnEndReason = "disconnected"
+	DesktopTurnEndReasonExpired         DesktopTurnEndReason = "expired"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnEndReason enum.
+func (e DesktopTurnEndReason) Valid() bool {
+	switch e {
+	case DesktopTurnEndReasonAgentFailed:
+		return true
+	case DesktopTurnEndReasonCancelled:
+		return true
+	case DesktopTurnEndReasonComputerOffline:
+		return true
+	case DesktopTurnEndReasonDeadline:
+		return true
+	case DesktopTurnEndReasonDeclined:
+		return true
+	case DesktopTurnEndReasonDisconnected:
+		return true
+	case DesktopTurnEndReasonExpired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnMessageResultResult.
+const (
+	DesktopTurnMessageResultResultFinal  DesktopTurnMessageResultResult = "final"
+	DesktopTurnMessageResultResultHeld   DesktopTurnMessageResultResult = "held"
+	DesktopTurnMessageResultResultStale  DesktopTurnMessageResultResult = "stale"
+	DesktopTurnMessageResultResultStored DesktopTurnMessageResultResult = "stored"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnMessageResultResult enum.
+func (e DesktopTurnMessageResultResult) Valid() bool {
+	switch e {
+	case DesktopTurnMessageResultResultFinal:
+		return true
+	case DesktopTurnMessageResultResultHeld:
+		return true
+	case DesktopTurnMessageResultResultStale:
+		return true
+	case DesktopTurnMessageResultResultStored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnMessageRole.
+const (
+	DesktopTurnMessageRoleAssistant DesktopTurnMessageRole = "assistant"
+	DesktopTurnMessageRoleTool      DesktopTurnMessageRole = "tool"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnMessageRole enum.
+func (e DesktopTurnMessageRole) Valid() bool {
+	switch e {
+	case DesktopTurnMessageRoleAssistant:
+		return true
+	case DesktopTurnMessageRoleTool:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnMessageStatus.
+const (
+	DesktopTurnMessageStatusFinal     DesktopTurnMessageStatus = "final"
+	DesktopTurnMessageStatusStreaming DesktopTurnMessageStatus = "streaming"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnMessageStatus enum.
+func (e DesktopTurnMessageStatus) Valid() bool {
+	switch e {
+	case DesktopTurnMessageStatusFinal:
+		return true
+	case DesktopTurnMessageStatusStreaming:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnOriginKind.
+const (
+	DesktopTurnOriginKindAgentInvoke       DesktopTurnOriginKind = "agent_invoke"
+	DesktopTurnOriginKindAssistantAsk      DesktopTurnOriginKind = "assistant_ask"
+	DesktopTurnOriginKindChannelMessage    DesktopTurnOriginKind = "channel_message"
+	DesktopTurnOriginKindChat              DesktopTurnOriginKind = "chat"
+	DesktopTurnOriginKindLocal             DesktopTurnOriginKind = "local"
+	DesktopTurnOriginKindRoutineOccurrence DesktopTurnOriginKind = "routine_occurrence"
+	DesktopTurnOriginKindWorkflowStep      DesktopTurnOriginKind = "workflow_step"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnOriginKind enum.
+func (e DesktopTurnOriginKind) Valid() bool {
+	switch e {
+	case DesktopTurnOriginKindAgentInvoke:
+		return true
+	case DesktopTurnOriginKindAssistantAsk:
+		return true
+	case DesktopTurnOriginKindChannelMessage:
+		return true
+	case DesktopTurnOriginKindChat:
+		return true
+	case DesktopTurnOriginKindLocal:
+		return true
+	case DesktopTurnOriginKindRoutineOccurrence:
+		return true
+	case DesktopTurnOriginKindWorkflowStep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnSenderKind.
+const (
+	DesktopTurnSenderKindAgent         DesktopTurnSenderKind = "agent"
+	DesktopTurnSenderKindExternalAgent DesktopTurnSenderKind = "external_agent"
+	DesktopTurnSenderKindPerson        DesktopTurnSenderKind = "person"
+	DesktopTurnSenderKindRoutine       DesktopTurnSenderKind = "routine"
+	DesktopTurnSenderKindWorkflow      DesktopTurnSenderKind = "workflow"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnSenderKind enum.
+func (e DesktopTurnSenderKind) Valid() bool {
+	switch e {
+	case DesktopTurnSenderKindAgent:
+		return true
+	case DesktopTurnSenderKindExternalAgent:
+		return true
+	case DesktopTurnSenderKindPerson:
+		return true
+	case DesktopTurnSenderKindRoutine:
+		return true
+	case DesktopTurnSenderKindWorkflow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnStatus.
+const (
+	DesktopTurnStatusCancelled DesktopTurnStatus = "cancelled"
+	DesktopTurnStatusCompleted DesktopTurnStatus = "completed"
+	DesktopTurnStatusDeclined  DesktopTurnStatus = "declined"
+	DesktopTurnStatusExpired   DesktopTurnStatus = "expired"
+	DesktopTurnStatusFailed    DesktopTurnStatus = "failed"
+	DesktopTurnStatusHeld      DesktopTurnStatus = "held"
+	DesktopTurnStatusQueued    DesktopTurnStatus = "queued"
+	DesktopTurnStatusRunning   DesktopTurnStatus = "running"
+	DesktopTurnStatusWaiting   DesktopTurnStatus = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnStatus enum.
+func (e DesktopTurnStatus) Valid() bool {
+	switch e {
+	case DesktopTurnStatusCancelled:
+		return true
+	case DesktopTurnStatusCompleted:
+		return true
+	case DesktopTurnStatusDeclined:
+		return true
+	case DesktopTurnStatusExpired:
+		return true
+	case DesktopTurnStatusFailed:
+		return true
+	case DesktopTurnStatusHeld:
+		return true
+	case DesktopTurnStatusQueued:
+		return true
+	case DesktopTurnStatusRunning:
+		return true
+	case DesktopTurnStatusWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DesktopTurnTrustLevel.
+const (
+	DesktopTurnTrustLevelOther          DesktopTurnTrustLevel = "other"
+	DesktopTurnTrustLevelOwner          DesktopTurnTrustLevel = "owner"
+	DesktopTurnTrustLevelSameOwnerAgent DesktopTurnTrustLevel = "same_owner_agent"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnTrustLevel enum.
+func (e DesktopTurnTrustLevel) Valid() bool {
+	switch e {
+	case DesktopTurnTrustLevelOther:
+		return true
+	case DesktopTurnTrustLevelOwner:
+		return true
+	case DesktopTurnTrustLevelSameOwnerAgent:
 		return true
 	default:
 		return false
@@ -2234,6 +2600,24 @@ func (e InteractionUpsertFrameEventType) Valid() bool {
 	}
 }
 
+// Defines values for LibraryFileSort.
+const (
+	LibraryFileSortNewest LibraryFileSort = "newest"
+	LibraryFileSortPath   LibraryFileSort = "path"
+)
+
+// Valid indicates whether the value is a known member of the LibraryFileSort enum.
+func (e LibraryFileSort) Valid() bool {
+	switch e {
+	case LibraryFileSortNewest:
+		return true
+	case LibraryFileSortPath:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LibraryPlaceKind.
 const (
 	LibraryPlaceKindPerson  LibraryPlaceKind = "person"
@@ -2252,6 +2636,33 @@ func (e LibraryPlaceKind) Valid() bool {
 	case LibraryPlaceKindSpace:
 		return true
 	case LibraryPlaceKindTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LibraryPlaceSection.
+const (
+	LibraryPlaceSectionChannel LibraryPlaceSection = "channel"
+	LibraryPlaceSectionPerson  LibraryPlaceSection = "person"
+	LibraryPlaceSectionProject LibraryPlaceSection = "project"
+	LibraryPlaceSectionSpace   LibraryPlaceSection = "space"
+	LibraryPlaceSectionTeam    LibraryPlaceSection = "team"
+)
+
+// Valid indicates whether the value is a known member of the LibraryPlaceSection enum.
+func (e LibraryPlaceSection) Valid() bool {
+	switch e {
+	case LibraryPlaceSectionChannel:
+		return true
+	case LibraryPlaceSectionPerson:
+		return true
+	case LibraryPlaceSectionProject:
+		return true
+	case LibraryPlaceSectionSpace:
+		return true
+	case LibraryPlaceSectionTeam:
 		return true
 	default:
 		return false
@@ -4790,6 +5201,12 @@ type APIKeyListResponse struct {
 	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
+// AcceptDesktopTurnRequest Optional details of where the computer runs the turn.
+type AcceptDesktopTurnRequest struct {
+	// ContextId The ID of the CLI context the turn runs in.
+	ContextId *string `json:"context_id,omitempty"`
+}
+
 // AccessEntry One entry on a space's or a project's access list.
 type AccessEntry struct {
 	// AddedAt When the entry was added.
@@ -5210,6 +5627,9 @@ type ActionInvocationResult struct {
 	// Error Error message. Present when status is "failed".
 	Error *string `json:"error,omitempty"`
 
+	// InteractionId The approval a call with `waiting_for` `approval` waits on.
+	InteractionId *string `json:"interaction_id,omitempty"`
+
 	// JobId Job created for this direct invocation.
 	JobId *string `json:"job_id,omitempty"`
 
@@ -5218,10 +5638,16 @@ type ActionInvocationResult struct {
 
 	// Status Invocation status: `active`, `completed`, or `failed`.
 	Status ActionInvocationResultStatus `json:"status"`
+
+	// WaitingFor Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+	WaitingFor *ActionInvocationResultWaitingFor `json:"waiting_for,omitempty"`
 }
 
 // ActionInvocationResultStatus Invocation status: `active`, `completed`, or `failed`.
 type ActionInvocationResultStatus string
+
+// ActionInvocationResultWaitingFor Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+type ActionInvocationResultWaitingFor string
 
 // ActionPermissionGroup defines model for ActionPermissionGroup.
 type ActionPermissionGroup struct {
@@ -6772,6 +7198,39 @@ type ChannelAccess string
 // ChannelAlertReason Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
 type ChannelAlertReason string
 
+// ChannelAttachment A file posted with a channel message, in the Library file card shape.
+type ChannelAttachment struct {
+	// Id The Library file's ID.
+	Id string `json:"id"`
+
+	// Kind What the attachment is. Ignore a kind you do not know.
+	Kind ChannelAttachmentKind `json:"kind"`
+
+	// MimeType The file's media type. Empty once the file is deleted.
+	MimeType string `json:"mime_type"`
+
+	// Name The file's name.
+	Name string `json:"name"`
+
+	// SizeBytes The file's size in bytes.
+	SizeBytes int64 `json:"size_bytes"`
+
+	// State `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+	State ChannelAttachmentState `json:"state"`
+
+	// View How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+	View ChannelAttachmentView `json:"view"`
+}
+
+// ChannelAttachmentKind What the attachment is. Ignore a kind you do not know.
+type ChannelAttachmentKind string
+
+// ChannelAttachmentState `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+type ChannelAttachmentState string
+
+// ChannelAttachmentView How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+type ChannelAttachmentView string
+
 // ChannelAuthor defines model for ChannelAuthor.
 type ChannelAuthor struct {
 	// AvatarUrl The author's picture, when they have one.
@@ -6790,7 +7249,7 @@ type ChannelAuthor struct {
 // ChannelAuthorKind What kind of principal wrote a message or holds a membership. An `external_agent` is an agent that a person runs outside Mobius, connected to the channel.
 type ChannelAuthorKind string
 
-// ChannelChangeKind What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+// ChannelChangeKind What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
 type ChannelChangeKind string
 
 // ChannelCurrentMember The caller's membership. Null when the caller is not a member.
@@ -6803,6 +7262,39 @@ type ChannelCurrentMember struct {
 
 	// Role A member's role in the channel.
 	Role ChannelRole `json:"role"`
+}
+
+// ChannelLiveReply defines model for ChannelLiveReply.
+type ChannelLiveReply struct {
+	// CanStop Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin.
+	CanStop bool `json:"can_stop"`
+
+	// Id Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID.
+	Id string `json:"id"`
+
+	// PrincipalId Who is writing the reply.
+	PrincipalId string `json:"principal_id"`
+}
+
+// ChannelLiveReplyStep defines model for ChannelLiveReplyStep.
+type ChannelLiveReplyStep struct {
+	// Id Names the step within its live reply.
+	Id string `json:"id"`
+
+	// Label One paragraph of at most 200 characters, such as "Searched the web" or "Reading q3-forecast.pdf". Clients wrap it.
+	Label string `json:"label"`
+
+	// State Treat a state you do not know as `done`.
+	State ChannelLiveReplyStepState `json:"state"`
+}
+
+// ChannelLiveReplyStepState Treat a state you do not know as `done`.
+type ChannelLiveReplyStepState string
+
+// ChannelLiveReplyWrite defines model for ChannelLiveReplyWrite.
+type ChannelLiveReplyWrite struct {
+	// ReplyId Your live reply, as the thread's `live_replies` names it. Send it back with each later write.
+	ReplyId string `json:"reply_id"`
 }
 
 // ChannelMember defines model for ChannelMember.
@@ -6846,7 +7338,10 @@ type ChannelMemberListResponse struct {
 type ChannelMessage struct {
 	// AgentWakes One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it.
 	AgentWakes *[]ExternalAgentWake `json:"agent_wakes,omitempty"`
-	Author     ChannelAuthor        `json:"author"`
+
+	// Attachments The files posted with the message, in order. Absent when it has none, and on a deleted message. Whoever can read the channel can open them through the Library file and artifact routes.
+	Attachments *[]ChannelAttachment `json:"attachments,omitempty"`
+	Author      ChannelAuthor        `json:"author"`
 
 	// Body Markdown text. Empty for a deleted message.
 	Body string `json:"body"`
@@ -6871,6 +7366,9 @@ type ChannelMessage struct {
 
 	// LastReplyAt When the newest reply was posted. Null without replies.
 	LastReplyAt *time.Time `json:"last_reply_at,omitempty"`
+
+	// LiveReplies For a thread's first message: the replies being written in the thread now, in the order they started. Each one is posted as a message when it is finished.
+	LiveReplies *[]ChannelLiveReply `json:"live_replies,omitempty"`
 
 	// Mentions Principal IDs the message mentions.
 	Mentions  []string                 `json:"mentions"`
@@ -6903,7 +7401,7 @@ type ChannelMessage struct {
 	// UnresolvedMentions Only in the answer to create: the `@handles` in the text that name no connected external agent, without the @, in the order named. Empty when every `@handle` names one.
 	UnresolvedMentions *[]string `json:"unresolved_mentions,omitempty"`
 
-	// WorkingAgentIds For a thread's first message: the principals of the assistants working in the thread now.
+	// WorkingAgentIds For a thread's first message: the principals of the assistants and other writers working in the thread now.
 	WorkingAgentIds *[]string `json:"working_agent_ids,omitempty"`
 }
 
@@ -6985,7 +7483,7 @@ type ChannelStreamFrame struct {
 	// ExternalAgentId The external agent an `external_agent.status` frame is about.
 	ExternalAgentId *string `json:"external_agent_id,omitempty"`
 
-	// Kind What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+	// Kind What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
 	Kind *ChannelChangeKind `json:"kind,omitempty"`
 
 	// LastReadSeq The caller's new read position, on `channel.read`.
@@ -6998,20 +7496,29 @@ type ChannelStreamFrame struct {
 	// Reason Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later.
 	Reason *string `json:"reason,omitempty"`
 
+	// ReplyId The live reply a `live_reply.stop` frame stopped.
+	ReplyId *string `json:"reply_id,omitempty"`
+
 	// Seq The change's sequence number.
 	Seq *int64 `json:"seq,omitempty"`
 
 	// State What an Online external agent is doing. `waiting`: it waits on its owner, such as for a permission prompt. `idle`: between turns.
 	State *ExternalAgentState `json:"state,omitempty"`
 
-	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+	// ThreadRootId The thread of the live reply, on `live_reply.stop`.
+	ThreadRootId *string `json:"thread_root_id,omitempty"`
+
+	// TurnId On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.
+	TurnId *string `json:"turn_id,omitempty"`
+
+	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
 	Type ChannelStreamFrameType `json:"type"`
 }
 
 // ChannelStreamFrameDecision The owner's answer, on `agent.answer`.
 type ChannelStreamFrameDecision string
 
-// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
 type ChannelStreamFrameType string
 
 // ChannelVisibility Chosen at creation and never changed.
@@ -7137,6 +7644,21 @@ type ColumnRollupFn string
 
 // ColumnType Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
 type ColumnType string
+
+// CompleteDesktopTurnRequest The answer that ends a desktop turn.
+type CompleteDesktopTurnRequest struct {
+	// MessageId The client ID of an already-sent message that is the answer.
+	MessageId string `json:"message_id"`
+
+	// Output The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`.
+	Output *map[string]interface{} `json:"output,omitempty"`
+
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
+
+	// Revision The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.
+	Revision int64 `json:"revision"`
+}
 
 // CompleteSessionPDFUploadRequest defines model for CompleteSessionPDFUploadRequest.
 type CompleteSessionPDFUploadRequest struct {
@@ -7411,7 +7933,7 @@ type CreateArtifactRequestConvert string
 
 // CreateChannelMessageRequest defines model for CreateChannelMessageRequest.
 type CreateChannelMessageRequest struct {
-	// Body Markdown, up to 40,000 characters.
+	// Body Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file.
 	Body string `json:"body"`
 
 	// Mentions People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text.
@@ -7419,6 +7941,9 @@ type CreateChannelMessageRequest struct {
 
 	// ThreadRootId Reply in this message's thread.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
+
+	// UploadIds Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.
+	UploadIds *[]string `json:"upload_ids,omitempty"`
 }
 
 // CreateInteractionRequest Creates an interaction. `consumer` names what is waiting on its resolution; when omitted, completion records the response and nothing else acts on it.
@@ -7507,6 +8032,18 @@ type CreateLibraryFolderRequest struct {
 
 	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
+}
+
+// CreateLocalDesktopTurnRequest A local turn for the owner's own prompt.
+type CreateLocalDesktopTurnRequest struct {
+	// ContextId The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID.
+	ContextId string `json:"context_id"`
+
+	// ProjectId The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// PromptText The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer.
+	PromptText *string `json:"prompt_text,omitempty"`
 }
 
 // CreatePrincipalRequest defines model for CreatePrincipalRequest.
@@ -7738,6 +8275,252 @@ type DeliveryChannel struct {
 
 // DeliveryChannelKind defines model for DeliveryChannel.Kind.
 type DeliveryChannelKind string
+
+// DesktopTurn One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame.
+type DesktopTurn struct {
+	// AcceptedAt When the computer accepted the turn, or null.
+	AcceptedAt *time.Time `json:"accepted_at,omitempty"`
+
+	// ActivityLevel How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+	ActivityLevel DesktopTurnActivityLevel `json:"activity_level"`
+
+	// AgentId The desktop agent's ID.
+	AgentId string `json:"agent_id"`
+
+	// AnswerMessageId On a completed turn, the client ID of the answer message.
+	AnswerMessageId *string `json:"answer_message_id,omitempty"`
+
+	// ApprovedBy On a held turn that a person approved in Mobius, that person's principal ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn only when this is a person you expect.
+	ApprovedBy *string `json:"approved_by,omitempty"`
+
+	// CreatedAt When Mobius queued the turn.
+	CreatedAt time.Time `json:"created_at"`
+
+	// DeadlineAt When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.
+	DeadlineAt time.Time `json:"deadline_at"`
+
+	// EndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+	EndReason *DesktopTurnEndReason `json:"end_reason,omitempty"`
+
+	// Execution Where the turn runs. Always `desktop` on this API.
+	Execution DesktopTurnExecution `json:"execution"`
+
+	// FinishedAt When the turn finished, or null while it is not finished.
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+
+	// HeldAt When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.
+	HeldAt *time.Time `json:"held_at,omitempty"`
+
+	// HopCount How many agent turns led to this one: 0 for a person's request. An answer to a turn of hop 6 wakes no agent.
+	HopCount int `json:"hop_count"`
+
+	// Id The turn's ID.
+	Id string `json:"id"`
+
+	// Origin Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`.
+	Origin DesktopTurnOrigin `json:"origin"`
+
+	// Output On a completed turn that has an `output_schema`, the validated structured output.
+	Output *map[string]interface{} `json:"output,omitempty"`
+
+	// OutputSchema A JSON Schema the answer's structured output must match, or null when the turn wants no structured output.
+	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
+
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
+
+	// Prompt What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
+	Prompt DesktopTurnPrompt `json:"prompt"`
+
+	// Reason The reason the computer gave with `hold`, `decline`, or `fail`.
+	Reason *string `json:"reason,omitempty"`
+
+	// Sender The sender of a desktop turn, for the computer's "Accept work from" check.
+	Sender DesktopTurnSender `json:"sender"`
+
+	// SessionId The session the turn belongs to. A thread's turns for one agent share a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`, which sends `agent.interrupt` on the agent's stream.
+	SessionId string `json:"session_id"`
+
+	// Status Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+	Status DesktopTurnStatus `json:"status"`
+}
+
+// DesktopTurnExecution Where the turn runs. Always `desktop` on this API.
+type DesktopTurnExecution string
+
+// DesktopTurnActivityLevel How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+type DesktopTurnActivityLevel string
+
+// DesktopTurnContextMessage One earlier message of the origin's thread, for context.
+type DesktopTurnContextMessage struct {
+	// AuthorDisplayName The author's name, for display.
+	AuthorDisplayName string `json:"author_display_name"`
+
+	// AuthorPrincipalId The author's principal ID.
+	AuthorPrincipalId string `json:"author_principal_id"`
+
+	// CreatedAt When the message was posted.
+	CreatedAt time.Time `json:"created_at"`
+
+	// MessageId The message's ID.
+	MessageId string `json:"message_id"`
+
+	// Seq The message's position in the channel.
+	Seq int64 `json:"seq"`
+
+	// SystemKind Set on a line the system wrote. Absent on every other message.
+	SystemKind *string `json:"system_kind,omitempty"`
+
+	// Text The message text.
+	Text string `json:"text"`
+
+	// TrustLevel How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+	TrustLevel DesktopTurnTrustLevel `json:"trust_level"`
+}
+
+// DesktopTurnEndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+type DesktopTurnEndReason string
+
+// DesktopTurnListResponse A page of a desktop agent's turns, oldest first.
+type DesktopTurnListResponse struct {
+	// HasMore True when more turns exist past this page.
+	HasMore *bool `json:"has_more,omitempty"`
+
+	// Items The turns on this page.
+	Items []DesktopTurn `json:"items"`
+
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor,omitempty"`
+}
+
+// DesktopTurnMessage One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones.
+type DesktopTurnMessage struct {
+	// Blocks The message's content, in the transcript's own block shape.
+	Blocks []SessionContentBlock `json:"blocks"`
+
+	// Id The client's ID for the message, stable across revisions, such as Claude Code's `message.id` (with a suffix for a tool result).
+	Id string `json:"id"`
+
+	// Revision Goes up each time the message changes.
+	Revision int64 `json:"revision"`
+
+	// Role `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+	Role DesktopTurnMessageRole `json:"role"`
+
+	// Status `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+	Status DesktopTurnMessageStatus `json:"status"`
+}
+
+// DesktopTurnMessageResult What Mobius did with one message.
+type DesktopTurnMessageResult struct {
+	// Id The message's client ID.
+	Id string `json:"id"`
+
+	// Result `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+	Result DesktopTurnMessageResultResult `json:"result"`
+
+	// Revision The revision Mobius now holds for the message.
+	Revision int64 `json:"revision"`
+}
+
+// DesktopTurnMessageResultResult `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+type DesktopTurnMessageResultResult string
+
+// DesktopTurnMessageRole `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+type DesktopTurnMessageRole string
+
+// DesktopTurnMessageStatus `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+type DesktopTurnMessageStatus string
+
+// DesktopTurnMessagesRequest A batch of whole messages for a running turn.
+type DesktopTurnMessagesRequest struct {
+	// Messages At most 50 messages and 256 KB in all.
+	Messages []DesktopTurnMessage `json:"messages"`
+}
+
+// DesktopTurnMessagesResult The outcome of a messages request.
+type DesktopTurnMessagesResult struct {
+	// BytesBudget The turn's byte budget.
+	BytesBudget int64 `json:"bytes_budget"`
+
+	// BytesUsed Bytes of the turn's activity Mobius has stored.
+	BytesUsed int64 `json:"bytes_used"`
+
+	// DroppedBlocks Blocks dropped because they were above the turn's activity level, or images and documents.
+	DroppedBlocks int `json:"dropped_blocks"`
+
+	// Gap True once the budget is spent and Mobius has stored its gap marker.
+	Gap bool `json:"gap"`
+
+	// Items One entry for each message sent, in the order sent.
+	Items []DesktopTurnMessageResult `json:"items"`
+}
+
+// DesktopTurnOrigin Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`.
+type DesktopTurnOrigin struct {
+	// ChannelId For `channel_message`, the channel.
+	ChannelId *string `json:"channel_id,omitempty"`
+
+	// Kind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+	Kind DesktopTurnOriginKind `json:"kind"`
+
+	// MessageId For `channel_message`, the message that sent the turn.
+	MessageId *string `json:"message_id,omitempty"`
+
+	// ProjectId The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// Seq For `channel_message`, the message's position in the channel.
+	Seq *int64 `json:"seq,omitempty"`
+
+	// ThreadRootId For `channel_message`, the thread the answer goes in.
+	ThreadRootId *string `json:"thread_root_id,omitempty"`
+}
+
+// DesktopTurnOriginKind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+type DesktopTurnOriginKind string
+
+// DesktopTurnPrompt What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
+type DesktopTurnPrompt struct {
+	// Context Earlier messages of the origin's thread, oldest first.
+	Context []DesktopTurnContextMessage `json:"context"`
+
+	// Text The request, such as the message that named the agent.
+	Text string `json:"text"`
+}
+
+// DesktopTurnReasonRequest A short reason that people may see.
+type DesktopTurnReasonRequest struct {
+	// Reason Plain text, at most 200 characters. Do not include secrets.
+	Reason string `json:"reason"`
+}
+
+// DesktopTurnSender The sender of a desktop turn, for the computer's "Accept work from" check.
+type DesktopTurnSender struct {
+	// DisplayName The sender's name, for display.
+	DisplayName string `json:"display_name"`
+
+	// Handle For an agent sender, its handle without the @.
+	Handle *string `json:"handle,omitempty"`
+
+	// Kind Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+	Kind DesktopTurnSenderKind `json:"kind"`
+
+	// PrincipalId The sender's principal ID.
+	PrincipalId string `json:"principal_id"`
+
+	// TrustLevel How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+	TrustLevel DesktopTurnTrustLevel `json:"trust_level"`
+}
+
+// DesktopTurnSenderKind Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+type DesktopTurnSenderKind string
+
+// DesktopTurnStatus Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+type DesktopTurnStatus string
+
+// DesktopTurnTrustLevel How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+type DesktopTurnTrustLevel string
 
 // EmailDelivery defines model for EmailDelivery.
 type EmailDelivery struct {
@@ -8932,6 +9715,9 @@ type InteractionValue4 = bool
 
 // InvokeActionRequest Request body for user-driven action invocation.
 type InvokeActionRequest struct {
+	// CallId The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice.
+	CallId *string `json:"call_id,omitempty"`
+
 	// DryRun When true, validates the input but does not execute. Applies to read-only actions only.
 	DryRun *bool `json:"dry_run,omitempty"`
 
@@ -8961,6 +9747,12 @@ type LibraryFile struct {
 	// Path The file's address within its place, folder included.
 	Path  string       `json:"path"`
 	Place LibraryPlace `json:"place"`
+
+	// PostedBy Who posted a file with a channel message. Absent when `posted_in` is.
+	PostedBy *LibraryFilePoster `json:"posted_by,omitempty"`
+
+	// PostedIn The channel message a file was posted with. Absent for a file that was not posted with a message.
+	PostedIn *LibraryFilePostedIn `json:"posted_in,omitempty"`
 
 	// RootId The artifact lineage at this address.
 	RootId string `json:"root_id"`
@@ -8993,6 +9785,33 @@ type LibraryFileListResponse struct {
 	Items      []LibraryFile `json:"items"`
 	NextCursor *string       `json:"next_cursor,omitempty"`
 }
+
+// LibraryFilePostedIn The channel message a file was posted with. Absent for a file that was not posted with a message.
+type LibraryFilePostedIn struct {
+	// ChannelId The channel's ID.
+	ChannelId string `json:"channel_id"`
+
+	// MessageId The message's ID.
+	MessageId string `json:"message_id"`
+
+	// Seq The message's sequence number in the channel, to find and scroll to it.
+	Seq *int64 `json:"seq,omitempty"`
+
+	// ThreadRootId The first message of the thread, when the message is a reply in one. Absent otherwise.
+	ThreadRootId *string `json:"thread_root_id,omitempty"`
+}
+
+// LibraryFilePoster Who posted a file with a channel message. Absent when `posted_in` is.
+type LibraryFilePoster struct {
+	// DisplayName The poster's name when the file was read.
+	DisplayName string `json:"display_name"`
+
+	// PrincipalId The poster's principal ID.
+	PrincipalId string `json:"principal_id"`
+}
+
+// LibraryFileSort How a file listing is ordered.
+type LibraryFileSort string
 
 // LibraryFileVersion defines model for LibraryFileVersion.
 type LibraryFileVersion struct {
@@ -9063,7 +9882,7 @@ type LibraryPlace struct {
 	// DisplayPath The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.
 	DisplayPath *string `json:"display_path,omitempty"`
 
-	// Id The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person.
+	// Id The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first.
 	Id *string `json:"id,omitempty"`
 
 	// Kind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
@@ -9071,10 +9890,16 @@ type LibraryPlace struct {
 
 	// Name The space's name, for `space`, or the project's, for `project`.
 	Name *string `json:"name,omitempty"`
+
+	// Section Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+	Section *LibraryPlaceSection `json:"section,omitempty"`
 }
 
 // LibraryPlaceKind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
 type LibraryPlaceKind string
+
+// LibraryPlaceSection Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+type LibraryPlaceSection string
 
 // MemoryContextMode Automatic memory delivery mode for agent turns.
 type MemoryContextMode string
@@ -11516,6 +12341,24 @@ type SetBlueprintProtectionRequest struct {
 	Protected bool `json:"protected"`
 }
 
+// SetChannelLiveReplyRequest The whole state of your live reply. What you leave out is empty.
+type SetChannelLiveReplyRequest struct {
+	// ReplyId The `reply_id` the first write answered. Send none to start a live reply.
+	ReplyId *string `json:"reply_id,omitempty"`
+
+	// Revision Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.
+	Revision int64 `json:"revision"`
+
+	// Status One line for what happens now, such as "Importing 3 of 12 files". Empty: readers see their client's word for working.
+	Status *string `json:"status,omitempty"`
+
+	// Steps Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`.
+	Steps *[]ChannelLiveReplyStep `json:"steps,omitempty"`
+
+	// Text The reply so far, in channel Markdown. It can be empty.
+	Text *string `json:"text,omitempty"`
+}
+
 // ShownTurnRevision defines model for ShownTurnRevision.
 type ShownTurnRevision struct {
 	Revision int64  `json:"revision"`
@@ -12593,6 +13436,9 @@ type ActionNameParam = string
 // AfterSequenceParam defines model for AfterSequenceParam.
 type AfterSequenceParam = int64
 
+// AgentTurnIDParam defines model for AgentTurnIDParam.
+type AgentTurnIDParam = string
+
 // ArtifactIdParam defines model for ArtifactIdParam.
 type ArtifactIdParam = string
 
@@ -12872,6 +13718,18 @@ type GetAgentToolsParams struct {
 	AllowedActions *string `form:"allowed_actions,omitempty" json:"allowed_actions,omitempty"`
 }
 
+// ListAgentTurnsParams defines parameters for ListAgentTurns.
+type ListAgentTurnsParams struct {
+	// Status Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished.
+	Status *DesktopTurnStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // ListAPIKeysParams defines parameters for ListAPIKeys.
 type ListAPIKeysParams struct {
 	// Limit Maximum number of items to return
@@ -13094,10 +13952,13 @@ type ListInteractionsParams struct {
 // ListLibraryFilesParams defines parameters for ListLibraryFiles.
 type ListLibraryFilesParams struct {
 	// Place Narrow to one place. Omit for every place the caller can read.
-	Place *LibraryPlaceKind `form:"place,omitempty" json:"place,omitempty"`
+	Place *LibraryPlaceSection `form:"place,omitempty" json:"place,omitempty"`
 
-	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
+	// PlaceId The space ID, when `place` is `space`, the project ID, when it is `project`, or the channel ID, when it is `channel`.
 	PlaceId *string `form:"place_id,omitempty" json:"place_id,omitempty"`
+
+	// Sort `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it.
+	Sort *LibraryFileSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Folder Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root.
 	Folder *string `form:"folder,omitempty" json:"folder,omitempty"`
@@ -13523,6 +14384,27 @@ type RestoreAgentJSONRequestBody = RestoreAgentRequest
 // ReplaceAgentSkillAssignmentsJSONRequestBody defines body for ReplaceAgentSkillAssignments for application/json ContentType.
 type ReplaceAgentSkillAssignmentsJSONRequestBody = ReplaceSkillsRequest
 
+// CreateLocalAgentTurnJSONRequestBody defines body for CreateLocalAgentTurn for application/json ContentType.
+type CreateLocalAgentTurnJSONRequestBody = CreateLocalDesktopTurnRequest
+
+// AcceptAgentTurnJSONRequestBody defines body for AcceptAgentTurn for application/json ContentType.
+type AcceptAgentTurnJSONRequestBody = AcceptDesktopTurnRequest
+
+// CompleteAgentTurnJSONRequestBody defines body for CompleteAgentTurn for application/json ContentType.
+type CompleteAgentTurnJSONRequestBody = CompleteDesktopTurnRequest
+
+// DeclineAgentTurnJSONRequestBody defines body for DeclineAgentTurn for application/json ContentType.
+type DeclineAgentTurnJSONRequestBody = DesktopTurnReasonRequest
+
+// FailAgentTurnJSONRequestBody defines body for FailAgentTurn for application/json ContentType.
+type FailAgentTurnJSONRequestBody = DesktopTurnReasonRequest
+
+// HoldAgentTurnJSONRequestBody defines body for HoldAgentTurn for application/json ContentType.
+type HoldAgentTurnJSONRequestBody = DesktopTurnReasonRequest
+
+// UpsertAgentTurnMessagesJSONRequestBody defines body for UpsertAgentTurnMessages for application/json ContentType.
+type UpsertAgentTurnMessagesJSONRequestBody = DesktopTurnMessagesRequest
+
 // CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
 type CreateAPIKeyJSONRequestBody = CreateAPIKeyRequest
 
@@ -13546,6 +14428,9 @@ type AddChannelReactionJSONRequestBody = ChannelReactionRequest
 
 // UpdateChannelReadStateJSONRequestBody defines body for UpdateChannelReadState for application/json ContentType.
 type UpdateChannelReadStateJSONRequestBody = UpdateChannelReadStateRequest
+
+// SetChannelLiveReplyJSONRequestBody defines body for SetChannelLiveReply for application/json ContentType.
+type SetChannelLiveReplyJSONRequestBody = SetChannelLiveReplyRequest
 
 // ConnectExternalAgentJSONRequestBody defines body for ConnectExternalAgent for application/json ContentType.
 type ConnectExternalAgentJSONRequestBody = ConnectExternalAgentRequest
@@ -16678,6 +17563,47 @@ type ClientInterface interface {
 	// GetAgentTools request
 	GetAgentTools(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListAgentTurns request
+	ListAgentTurns(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateLocalAgentTurnWithBody request with any body
+	CreateLocalAgentTurnWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateLocalAgentTurn(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAgentTurn request
+	GetAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptAgentTurnWithBody request with any body
+	AcceptAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	AcceptAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteAgentTurnWithBody request with any body
+	CompleteAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CompleteAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineAgentTurnWithBody request with any body
+	DeclineAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DeclineAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FailAgentTurnWithBody request with any body
+	FailAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	FailAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HoldAgentTurnWithBody request with any body
+	HoldAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	HoldAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpsertAgentTurnMessagesWithBody request with any body
+	UpsertAgentTurnMessagesWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpsertAgentTurnMessages(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAPIKeys request
 	ListAPIKeys(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -16781,6 +17707,14 @@ type ClientInterface interface {
 	UpdateChannelReadStateWithBody(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateChannelReadState(ctx context.Context, channelId ChannelID, body UpdateChannelReadStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteChannelLiveReply request
+	DeleteChannelLiveReply(ctx context.Context, channelId ChannelID, threadRootId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetChannelLiveReplyWithBody request with any body
+	SetChannelLiveReplyWithBody(ctx context.Context, channelId ChannelID, threadRootId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	SetChannelLiveReply(ctx context.Context, channelId ChannelID, threadRootId string, body SetChannelLiveReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ConnectExternalAgentWithBody request with any body
 	ConnectExternalAgentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17845,6 +18779,198 @@ func (c *Client) GetAgentTools(ctx context.Context, resourceId IDParam, params *
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListAgentTurns(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentTurnsRequest(c.Server, resourceId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateLocalAgentTurnWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLocalAgentTurnRequestWithBody(c.Server, resourceId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateLocalAgentTurn(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLocalAgentTurnRequest(c.Server, resourceId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentTurnRequest(c.Server, resourceId, turnId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AcceptAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) AcceptAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptAgentTurnRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CompleteAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CompleteAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAgentTurnRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeclineAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeclineAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineAgentTurnRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FailAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFailAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) FailAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFailAgentTurnRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) HoldAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHoldAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) HoldAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHoldAgentTurnRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpsertAgentTurnMessagesWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertAgentTurnMessagesRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpsertAgentTurnMessages(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertAgentTurnMessagesRequest(c.Server, resourceId, turnId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListAPIKeys(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAPIKeysRequest(c.Server, params)
 	if err != nil {
@@ -18279,6 +19405,42 @@ func (c *Client) UpdateChannelReadStateWithBody(ctx context.Context, channelId C
 
 func (c *Client) UpdateChannelReadState(ctx context.Context, channelId ChannelID, body UpdateChannelReadStateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateChannelReadStateRequest(c.Server, channelId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteChannelLiveReply(ctx context.Context, channelId ChannelID, threadRootId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteChannelLiveReplyRequest(c.Server, channelId, threadRootId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetChannelLiveReplyWithBody(ctx context.Context, channelId ChannelID, threadRootId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChannelLiveReplyRequestWithBody(c.Server, channelId, threadRootId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) SetChannelLiveReply(ctx context.Context, channelId ChannelID, threadRootId string, body SetChannelLiveReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetChannelLiveReplyRequest(c.Server, channelId, threadRootId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22405,6 +23567,503 @@ func NewGetAgentToolsRequest(server string, resourceId IDParam, params *GetAgent
 	return req, nil
 }
 
+// NewListAgentTurnsRequest generates requests for ListAgentTurns
+func NewListAgentTurnsRequest(server string, resourceId IDParam, params *ListAgentTurnsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateLocalAgentTurnRequest calls the generic CreateLocalAgentTurn builder with application/json body
+func NewCreateLocalAgentTurnRequest(server string, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateLocalAgentTurnRequestWithBody(server, resourceId, "application/json", bodyReader)
+}
+
+// NewCreateLocalAgentTurnRequestWithBody generates requests for CreateLocalAgentTurn with any type of body
+func NewCreateLocalAgentTurnRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAgentTurnRequest generates requests for GetAgentTurn
+func NewGetAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptAgentTurnRequest calls the generic AcceptAgentTurn builder with application/json body
+func NewAcceptAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewAcceptAgentTurnRequestWithBody generates requests for AcceptAgentTurn with any type of body
+func NewAcceptAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/accept", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCompleteAgentTurnRequest calls the generic CompleteAgentTurn builder with application/json body
+func NewCompleteAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewCompleteAgentTurnRequestWithBody generates requests for CompleteAgentTurn with any type of body
+func NewCompleteAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/complete", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeclineAgentTurnRequest calls the generic DeclineAgentTurn builder with application/json body
+func NewDeclineAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclineAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewDeclineAgentTurnRequestWithBody generates requests for DeclineAgentTurn with any type of body
+func NewDeclineAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/decline", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFailAgentTurnRequest calls the generic FailAgentTurn builder with application/json body
+func NewFailAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFailAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewFailAgentTurnRequestWithBody generates requests for FailAgentTurn with any type of body
+func NewFailAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/fail", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewHoldAgentTurnRequest calls the generic HoldAgentTurn builder with application/json body
+func NewHoldAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHoldAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewHoldAgentTurnRequestWithBody generates requests for HoldAgentTurn with any type of body
+func NewHoldAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/hold", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpsertAgentTurnMessagesRequest calls the generic UpsertAgentTurnMessages builder with application/json body
+func NewUpsertAgentTurnMessagesRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpsertAgentTurnMessagesRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+}
+
+// NewUpsertAgentTurnMessagesRequestWithBody generates requests for UpsertAgentTurnMessages with any type of body
+func NewUpsertAgentTurnMessagesRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "turn_id", turnId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/agents/%s/turns/%s/messages", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListAPIKeysRequest generates requests for ListAPIKeys
 func NewListAPIKeysRequest(server string, params *ListAPIKeysParams) (*http.Request, error) {
 	var err error
@@ -24183,6 +25842,101 @@ func NewUpdateChannelReadStateRequestWithBody(server string, channelId ChannelID
 	return req, nil
 }
 
+// NewDeleteChannelLiveReplyRequest generates requests for DeleteChannelLiveReply
+func NewDeleteChannelLiveReplyRequest(server string, channelId ChannelID, threadRootId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "channel_id", channelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "thread_root_id", threadRootId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/channels/%s/threads/%s/live-reply", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetChannelLiveReplyRequest calls the generic SetChannelLiveReply builder with application/json body
+func NewSetChannelLiveReplyRequest(server string, channelId ChannelID, threadRootId string, body SetChannelLiveReplyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetChannelLiveReplyRequestWithBody(server, channelId, threadRootId, "application/json", bodyReader)
+}
+
+// NewSetChannelLiveReplyRequestWithBody generates requests for SetChannelLiveReply with any type of body
+func NewSetChannelLiveReplyRequestWithBody(server string, channelId ChannelID, threadRootId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "channel_id", channelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "thread_root_id", threadRootId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/channels/%s/threads/%s/live-reply", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewConnectExternalAgentRequest calls the generic ConnectExternalAgent builder with application/json body
 func NewConnectExternalAgentRequest(server string, body ConnectExternalAgentJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24786,6 +26540,18 @@ func NewListLibraryFilesRequest(server string, params *ListLibraryFilesParams) (
 		if params.PlaceId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "place_id", *params.PlaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Sort != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sort", *params.Sort, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30494,6 +32260,47 @@ type ClientWithResponsesInterface interface {
 	// GetAgentToolsWithResponse request
 	GetAgentToolsWithResponse(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*GetAgentToolsResponse, error)
 
+	// ListAgentTurnsWithResponse request
+	ListAgentTurnsWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error)
+
+	// CreateLocalAgentTurnWithBodyWithResponse request with any body
+	CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
+
+	CreateLocalAgentTurnWithResponse(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
+
+	// GetAgentTurnWithResponse request
+	GetAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error)
+
+	// AcceptAgentTurnWithBodyWithResponse request with any body
+	AcceptAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
+
+	AcceptAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
+
+	// CompleteAgentTurnWithBodyWithResponse request with any body
+	CompleteAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
+
+	CompleteAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
+
+	// DeclineAgentTurnWithBodyWithResponse request with any body
+	DeclineAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
+
+	DeclineAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
+
+	// FailAgentTurnWithBodyWithResponse request with any body
+	FailAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
+
+	FailAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
+
+	// HoldAgentTurnWithBodyWithResponse request with any body
+	HoldAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
+
+	HoldAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
+
+	// UpsertAgentTurnMessagesWithBodyWithResponse request with any body
+	UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
+
+	UpsertAgentTurnMessagesWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
+
 	// ListAPIKeysWithResponse request
 	ListAPIKeysWithResponse(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error)
 
@@ -30597,6 +32404,14 @@ type ClientWithResponsesInterface interface {
 	UpdateChannelReadStateWithBodyWithResponse(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateChannelReadStateResponse, error)
 
 	UpdateChannelReadStateWithResponse(ctx context.Context, channelId ChannelID, body UpdateChannelReadStateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateChannelReadStateResponse, error)
+
+	// DeleteChannelLiveReplyWithResponse request
+	DeleteChannelLiveReplyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, reqEditors ...RequestEditorFn) (*DeleteChannelLiveReplyResponse, error)
+
+	// SetChannelLiveReplyWithBodyWithResponse request with any body
+	SetChannelLiveReplyWithBodyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChannelLiveReplyResponse, error)
+
+	SetChannelLiveReplyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, body SetChannelLiveReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChannelLiveReplyResponse, error)
 
 	// ConnectExternalAgentWithBodyWithResponse request with any body
 	ConnectExternalAgentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConnectExternalAgentResponse, error)
@@ -32329,6 +34144,325 @@ func (r GetAgentToolsResponse) ContentType() string {
 	return ""
 }
 
+type ListAgentTurnsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurnListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAgentTurnsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAgentTurnsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAgentTurnsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateLocalAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *DesktopTurn
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateLocalAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateLocalAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateLocalAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompleteAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeclineAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclineAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclineAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclineAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FailAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r FailAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FailAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FailAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HoldAgentTurnResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurn
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r HoldAgentTurnResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HoldAgentTurnResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HoldAgentTurnResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpsertAgentTurnMessagesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *DesktopTurnMessagesResult
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r UpsertAgentTurnMessagesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpsertAgentTurnMessagesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpsertAgentTurnMessagesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAPIKeysResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33342,6 +35476,76 @@ func (r UpdateChannelReadStateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateChannelReadStateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteChannelLiveReplyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON503      *ServiceUnavailable
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteChannelLiveReplyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteChannelLiveReplyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteChannelLiveReplyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetChannelLiveReplyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ChannelLiveReplyWrite
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+	JSON503      *ServiceUnavailable
+}
+
+// Status returns HTTPResponse.Status
+func (r SetChannelLiveReplyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetChannelLiveReplyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetChannelLiveReplyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37780,6 +39984,143 @@ func (c *ClientWithResponses) GetAgentToolsWithResponse(ctx context.Context, res
 	return ParseGetAgentToolsResponse(rsp)
 }
 
+// ListAgentTurnsWithResponse request returning *ListAgentTurnsResponse
+func (c *ClientWithResponses) ListAgentTurnsWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error) {
+	rsp, err := c.ListAgentTurns(ctx, resourceId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAgentTurnsResponse(rsp)
+}
+
+// CreateLocalAgentTurnWithBodyWithResponse request with arbitrary body returning *CreateLocalAgentTurnResponse
+func (c *ClientWithResponses) CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
+	rsp, err := c.CreateLocalAgentTurnWithBody(ctx, resourceId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLocalAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateLocalAgentTurnWithResponse(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
+	rsp, err := c.CreateLocalAgentTurn(ctx, resourceId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateLocalAgentTurnResponse(rsp)
+}
+
+// GetAgentTurnWithResponse request returning *GetAgentTurnResponse
+func (c *ClientWithResponses) GetAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error) {
+	rsp, err := c.GetAgentTurn(ctx, resourceId, turnId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentTurnResponse(rsp)
+}
+
+// AcceptAgentTurnWithBodyWithResponse request with arbitrary body returning *AcceptAgentTurnResponse
+func (c *ClientWithResponses) AcceptAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
+	rsp, err := c.AcceptAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) AcceptAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
+	rsp, err := c.AcceptAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptAgentTurnResponse(rsp)
+}
+
+// CompleteAgentTurnWithBodyWithResponse request with arbitrary body returning *CompleteAgentTurnResponse
+func (c *ClientWithResponses) CompleteAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
+	rsp, err := c.CompleteAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) CompleteAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
+	rsp, err := c.CompleteAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteAgentTurnResponse(rsp)
+}
+
+// DeclineAgentTurnWithBodyWithResponse request with arbitrary body returning *DeclineAgentTurnResponse
+func (c *ClientWithResponses) DeclineAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
+	rsp, err := c.DeclineAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) DeclineAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
+	rsp, err := c.DeclineAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineAgentTurnResponse(rsp)
+}
+
+// FailAgentTurnWithBodyWithResponse request with arbitrary body returning *FailAgentTurnResponse
+func (c *ClientWithResponses) FailAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
+	rsp, err := c.FailAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFailAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) FailAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
+	rsp, err := c.FailAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFailAgentTurnResponse(rsp)
+}
+
+// HoldAgentTurnWithBodyWithResponse request with arbitrary body returning *HoldAgentTurnResponse
+func (c *ClientWithResponses) HoldAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
+	rsp, err := c.HoldAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHoldAgentTurnResponse(rsp)
+}
+
+func (c *ClientWithResponses) HoldAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
+	rsp, err := c.HoldAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHoldAgentTurnResponse(rsp)
+}
+
+// UpsertAgentTurnMessagesWithBodyWithResponse request with arbitrary body returning *UpsertAgentTurnMessagesResponse
+func (c *ClientWithResponses) UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
+	rsp, err := c.UpsertAgentTurnMessagesWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpsertAgentTurnMessagesResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpsertAgentTurnMessagesWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
+	rsp, err := c.UpsertAgentTurnMessages(ctx, resourceId, turnId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpsertAgentTurnMessagesResponse(rsp)
+}
+
 // ListAPIKeysWithResponse request returning *ListAPIKeysResponse
 func (c *ClientWithResponses) ListAPIKeysWithResponse(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error) {
 	rsp, err := c.ListAPIKeys(ctx, params, reqEditors...)
@@ -38104,6 +40445,32 @@ func (c *ClientWithResponses) UpdateChannelReadStateWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseUpdateChannelReadStateResponse(rsp)
+}
+
+// DeleteChannelLiveReplyWithResponse request returning *DeleteChannelLiveReplyResponse
+func (c *ClientWithResponses) DeleteChannelLiveReplyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, reqEditors ...RequestEditorFn) (*DeleteChannelLiveReplyResponse, error) {
+	rsp, err := c.DeleteChannelLiveReply(ctx, channelId, threadRootId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteChannelLiveReplyResponse(rsp)
+}
+
+// SetChannelLiveReplyWithBodyWithResponse request with arbitrary body returning *SetChannelLiveReplyResponse
+func (c *ClientWithResponses) SetChannelLiveReplyWithBodyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetChannelLiveReplyResponse, error) {
+	rsp, err := c.SetChannelLiveReplyWithBody(ctx, channelId, threadRootId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChannelLiveReplyResponse(rsp)
+}
+
+func (c *ClientWithResponses) SetChannelLiveReplyWithResponse(ctx context.Context, channelId ChannelID, threadRootId string, body SetChannelLiveReplyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetChannelLiveReplyResponse, error) {
+	rsp, err := c.SetChannelLiveReply(ctx, channelId, threadRootId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetChannelLiveReplyResponse(rsp)
 }
 
 // ConnectExternalAgentWithBodyWithResponse request with arbitrary body returning *ConnectExternalAgentResponse
@@ -41556,6 +43923,583 @@ func ParseGetAgentToolsResponse(rsp *http.Response) (*GetAgentToolsResponse, err
 	return response, nil
 }
 
+// ParseListAgentTurnsResponse parses an HTTP response from a ListAgentTurnsWithResponse call
+func ParseListAgentTurnsResponse(rsp *http.Response) (*ListAgentTurnsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAgentTurnsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurnListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateLocalAgentTurnResponse parses an HTTP response from a CreateLocalAgentTurnWithResponse call
+func ParseCreateLocalAgentTurnResponse(rsp *http.Response) (*CreateLocalAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateLocalAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAgentTurnResponse parses an HTTP response from a GetAgentTurnWithResponse call
+func ParseGetAgentTurnResponse(rsp *http.Response) (*GetAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptAgentTurnResponse parses an HTTP response from a AcceptAgentTurnWithResponse call
+func ParseAcceptAgentTurnResponse(rsp *http.Response) (*AcceptAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteAgentTurnResponse parses an HTTP response from a CompleteAgentTurnWithResponse call
+func ParseCompleteAgentTurnResponse(rsp *http.Response) (*CompleteAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeclineAgentTurnResponse parses an HTTP response from a DeclineAgentTurnWithResponse call
+func ParseDeclineAgentTurnResponse(rsp *http.Response) (*DeclineAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclineAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFailAgentTurnResponse parses an HTTP response from a FailAgentTurnWithResponse call
+func ParseFailAgentTurnResponse(rsp *http.Response) (*FailAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FailAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHoldAgentTurnResponse parses an HTTP response from a HoldAgentTurnWithResponse call
+func ParseHoldAgentTurnResponse(rsp *http.Response) (*HoldAgentTurnResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HoldAgentTurnResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurn
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpsertAgentTurnMessagesResponse parses an HTTP response from a UpsertAgentTurnMessagesWithResponse call
+func ParseUpsertAgentTurnMessagesResponse(rsp *http.Response) (*UpsertAgentTurnMessagesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpsertAgentTurnMessagesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DesktopTurnMessagesResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListAPIKeysResponse parses an HTTP response from a ListAPIKeysWithResponse call
 func ParseListAPIKeysResponse(rsp *http.Response) (*ListAPIKeysResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43163,6 +46107,128 @@ func ParseUpdateChannelReadStateResponse(rsp *http.Response) (*UpdateChannelRead
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteChannelLiveReplyResponse parses an HTTP response from a DeleteChannelLiveReplyWithResponse call
+func ParseDeleteChannelLiveReplyResponse(rsp *http.Response) (*DeleteChannelLiveReplyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteChannelLiveReplyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetChannelLiveReplyResponse parses an HTTP response from a SetChannelLiveReplyWithResponse call
+func ParseSetChannelLiveReplyResponse(rsp *http.Response) (*SetChannelLiveReplyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetChannelLiveReplyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChannelLiveReplyWrite
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 

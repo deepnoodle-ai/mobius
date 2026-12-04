@@ -235,7 +235,8 @@ func registerLibraryCommands(app *cli.App) {
 		Description("List library files").
 		Flags(
 			cli.String("place", "").Help("Narrow to one place. Omit for every place the caller can read."),
-			cli.String("place-id", "").Help("The space ID, when `place` is `space`, or the project ID, when it is `project`."),
+			cli.String("place-id", "").Help("The space ID, when `place` is `space`, the project ID, when it is `project`, or the channel ID, when it is `channel`."),
+			cli.String("sort", "").Help("`path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it."),
 			cli.String("folder", "").Help("Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root."),
 			cli.Bool("recursive", "").Help("Include files in subfolders of `folder`. With `false`, only files whose folder is exactly `folder` are returned."),
 			cli.Bool("no-recursive", "").Help("Turn off --recursive, which the server applies by default."),
@@ -253,12 +254,16 @@ func registerLibraryCommands(app *cli.App) {
 			client := mc.RawClient()
 			params := &api.ListLibraryFilesParams{}
 			if ctx.IsSet("place") {
-				v := api.LibraryPlaceKind(ctx.String("place"))
+				v := api.LibraryPlaceSection(ctx.String("place"))
 				params.Place = &v
 			}
 			if ctx.IsSet("place-id") {
 				v := ctx.String("place-id")
 				params.PlaceId = &v
+			}
+			if ctx.IsSet("sort") {
+				v := api.LibraryFileSort(ctx.String("sort"))
+				params.Sort = &v
 			}
 			if ctx.IsSet("folder") {
 				v := ctx.String("folder")
