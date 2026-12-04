@@ -59,6 +59,7 @@ func registerActionsCommands(app *cli.App) {
 		Description("Invoke action").
 		AddArg(&cli.Arg{Name: "action-name", Description: "Action name as registered in the catalog.", Required: true}).
 		Flags(
+			cli.String("call-id", "").Help("The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice."),
 			cli.String("input", "").Help("Input values matching the action's input_schema. Accepts JSON, @file, or @-."),
 			cli.Int("timeout-seconds", "").Help("How long (in seconds) to wait for synchronous completion. Default 30, max 120."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -76,6 +77,10 @@ func registerActionsCommands(app *cli.App) {
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
 			}
+			if ctx.IsSet("call-id") {
+				v := ctx.String("call-id")
+				body.CallId = &v
+			}
 			if ctx.IsSet("input") {
 				if err := decodeFlagJSON(ctx, "input", ctx.String("input"), &body.Input); err != nil {
 					return err
@@ -85,7 +90,7 @@ func registerActionsCommands(app *cli.App) {
 				v := ctx.Int("timeout-seconds")
 				body.TimeoutSeconds = &v
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("input") && !ctx.IsSet("timeout-seconds") {
+			if ctx.String("file") == "" && !ctx.IsSet("call-id") && !ctx.IsSet("input") && !ctx.IsSet("timeout-seconds") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {

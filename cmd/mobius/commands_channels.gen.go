@@ -61,9 +61,10 @@ func registerChannelsCommands(app *cli.App) {
 		Description("Create a channel message").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
-			cli.String("body", "").Help("[required] Markdown, up to 40,000 characters."),
+			cli.String("body", "").Help("[required] Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
 			cli.Strings("mentions", "").Help("People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text."),
 			cli.String("thread-root-id", "").Help("Reply in this message's thread."),
+			cli.Strings("upload-ids", "").Help("Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -90,6 +91,10 @@ func registerChannelsCommands(app *cli.App) {
 				v := ctx.String("thread-root-id")
 				body.ThreadRootId = &v
 			}
+			if ctx.IsSet("upload-ids") {
+				v := ctx.Strings("upload-ids")
+				body.UploadIds = &v
+			}
 			if body.Body == "" {
 				return fmt.Errorf("--body is required (or supply it via --file)")
 			}
@@ -101,6 +106,26 @@ func registerChannelsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "createChannelMessage", resp.StatusCode(), resp.Body)
+		})
+
+	channelsGrp.Command("delete-live-reply").
+		Description("Delete your live reply in a thread").
+		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "thread-root-id", Description: "The thread's first message.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.ChannelID(ctx.Arg(0))
+			p1 := ctx.Arg(1)
+			resp, err := client.DeleteChannelLiveReplyWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "deleteChannelLiveReply", resp.StatusCode(), resp.Body)
 		})
 
 	channelsGrp.Command("find-messages").
@@ -247,6 +272,65 @@ func registerChannelsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "replaceChannelExternalAgents", resp.StatusCode(), resp.Body)
+		})
+
+	channelsGrp.Command("set-channel-live-reply").
+		Description("Set your live reply in a thread").
+		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "thread-root-id", Description: "The thread's first message.", Required: true}).
+		Flags(
+			cli.String("reply-id", "").Help("The `reply_id` the first write answered. Send none to start a live reply."),
+			cli.Int("revision", "").Help("[required] Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1."),
+			cli.String("status", "").Help("One line for what happens now, such as \"Importing 3 of 12 files\". Empty: readers see their client's word for working."),
+			cli.String("steps", "").Help("Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`. Accepts JSON, @file, or @-."),
+			cli.String("text", "").Help("The reply so far, in channel Markdown. It can be empty."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.ChannelID(ctx.Arg(0))
+			p1 := ctx.Arg(1)
+			var body api.SetChannelLiveReplyJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("reply-id") {
+				v := ctx.String("reply-id")
+				body.ReplyId = &v
+			}
+			if ctx.IsSet("revision") {
+				body.Revision = int64(ctx.Int("revision"))
+			}
+			if ctx.IsSet("status") {
+				v := ctx.String("status")
+				body.Status = &v
+			}
+			if ctx.IsSet("steps") {
+				if err := decodeFlagJSON(ctx, "steps", ctx.String("steps"), &body.Steps); err != nil {
+					return err
+				}
+			}
+			if ctx.IsSet("text") {
+				v := ctx.String("text")
+				body.Text = &v
+			}
+			if body.Revision == 0 {
+				return fmt.Errorf("--revision is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body, "steps")
+			}
+			resp, err := client.SetChannelLiveReplyWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "setChannelLiveReply", resp.StatusCode(), resp.Body)
 		})
 
 	channelsGrp.Command("update-read-state").

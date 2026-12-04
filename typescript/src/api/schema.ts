@@ -167,7 +167,7 @@ export interface paths {
          * Invoke action
          * @description Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
          *
-         *     With an external agent's token, an action runs only during one of its desktop agent's turns. Until then every call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`.
+         *     With an external agent's token, the call is a tool call of its desktop agent's running or waiting turn, and runs as the agent's tool calls in Mobius run: only an action the agent selected (otherwise 403 `action_not_selected`), with the agent's approval mode. With no running or waiting turn the call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`. Such a call must send `call_id`. A call that waits for a person's approval, or for an event, answers 202 with `waiting_for`; send the same request with the same `call_id` again until the result is `completed` or `failed`. Mobius never runs one call twice.
          */
         post: operations["invokeAction"];
         delete?: never;
@@ -1061,6 +1061,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{resource_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a desktop agent's turns
+         * @description Lists the turns of a desktop agent (runtime `desktop`), oldest first. Only the agent's own access token with the `bridge` scope may call it. Another caller, or another agent's ID, gets `404 not_found`. An `agent`-scope token gets `403 token_scope`.
+         *
+         *     Without `status`, the list holds the turns that are not finished: `queued`, `held`, `running`, and `waiting`. `status=queued` returns queued and held turns, which is the backlog the client replays when its stream opens; each item carries its own `status`. A finished status (`completed`, `failed`, `declined`, `expired`, `cancelled`) lists the turns that finished in the last 7 days, so a client can recover after a crash.
+         *
+         *     Turns also arrive live as `agent.turn` frames on `/v1/channels/stream`, and every queued or held turn is sent again when the stream opens. When the agent's running or waiting turn ends, Mobius sends the oldest turn the agent can accept as a frame. After each turn ends, also list `status=queued`, in case a frame was lost. Treat an item whose `status` is `queued` as you treat a frame. Accept an item whose `status` is `held` only when its `approved_by` is a person you expect; skip a held turn with no approval, because its owner has not accepted it. Mobius sends a turn to a desktop agent only when the `desktop_agents` feature is on.
+         */
+        get: operations["listAgentTurns"];
+        put?: never;
+        /**
+         * Create a local turn for the owner's own prompt
+         * @description Opens a local turn: the owner typed a prompt into the agent's terminal, and the prompt has no Mobius header. The turn is created `running`, with origin `local` and the owner as its sender. It belongs to a private session that only the owner can read. Catalog actions that the agent invokes while it runs act for the owner.
+         *
+         *     Only the agent's own `bridge`-scope token may call it. End the turn with `complete` or `fail`, as for any turn. Mobius posts the answer nowhere: it stays in the session.
+         *
+         *     Each refusal has its own `error.code`:
+         *
+         *     - `409 agent_busy`: another turn of this agent is running or
+         *     waiting.
+         *     - `409 not_online`: the agent's stream is not open.
+         *     - `409 context_shared`: the CLI context named by `context_id` ran a
+         *     turn from a channel. Start a new CLI context,
+         *     then open the local turn with its ID. Until then, the prompt runs
+         *     on the computer without Mobius catalog actions.
+         */
+        post: operations["createLocalAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a desktop agent's turn
+         * @description Returns one turn of a desktop agent, as it stands. Only the agent's own `bridge`-scope token may call it. A turn of another agent is `404 not_found`, exactly like a turn that does not exist.
+         */
+        get: operations["getAgentTurn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a desktop turn
+         * @description The computer takes the turn: `queued` or `held` becomes `running`. This is the turn's ack. Until a turn is accepted or declined, Mobius sends it again each time the stream opens. A turn refused with `409 agent_busy` stays queued: Mobius sends it again when the agent's running turn ends. Mobius writes the prompt to the turn's session and shows the agent as working.
+         *
+         *     Repeating `accept` on a turn that is `running` or `waiting` returns the turn as it stands. Each refusal has its own `error.code`. Act on the code, never on the message:
+         *
+         *     - `409 turn_finished`: the turn has ended (for example, it expired).
+         *     Drop it. `error.details` holds the turn.
+         *     - `409 not_online`: the agent's stream is not open. Open the stream,
+         *     then accept again.
+         *     - `409 agent_busy`: another turn of this agent is running or
+         *     waiting. A desktop agent runs one turn at a time. Finish that turn
+         *     first.
+         *
+         *     While the turn runs or waits on a prompt, the stream must stay open. If it stays closed for longer than the grace period (5 minutes), the turn fails with `end_reason: computer_offline`. After a restart, fail any turn of yours that is `running` or `waiting` but that you no longer run.
+         *
+         *     Send `context_id`, the ID of the CLI context the turn runs in. Mobius uses it to refuse a local turn in a context that ran a turn from a channel (`createLocalAgentTurn`).
+         */
+        post: operations["acceptAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold a desktop turn for approval
+         * @description The computer's "Accept work from" setting says "Ask me" for this turn's source: `queued` becomes `held`. Mobius shows the turn as waiting for the owner (or, on a shared agent, a manager) to accept it. The owner accepts or declines it on the computer, or from Mobius. A held turn expires at its deadline like a queued one, and it is sent again each time the stream opens.
+         *
+         *     Repeating `hold` on a held turn returns it as it stands. `409 turn_finished` means the turn has ended. `409 invalid_transition` means the turn is already running.
+         */
+        post: operations["holdAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a desktop turn
+         * @description The computer refuses the turn: `queued` or `held` becomes `declined`. Mobius tells the turn's origin. For a channel message, it posts a system line in the thread with the reason ("@duck declined: not accepting work from this channel"). The reason is plain text, at most 200 characters, and people in the channel see it, so keep it short and free of secrets.
+         *
+         *     Repeating `decline` on a declined turn returns it as it stands. A decline of a turn that is running, or that ended another way, is `409 turn_finished` or `409 invalid_transition`.
+         */
+        post: operations["declineAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert a running turn's messages
+         * @description Sends the agent's activity while the turn is `running` or `waiting`: speech, tool calls with their status, and tool results. Mobius stores each message in the session's transcript and streams it with the frames a native turn uses, so Chats and the channel drawer show it live.
+         *
+         *     Each message is sent whole, with a client-chosen `id` and a `revision` that goes up on each change. Mobius keeps the newest revision and ignores older ones, so a retry does nothing and the order of arrival does not matter. A message with `status: final` never changes after Mobius has it. Send a tool chip's state as the `status` of its `tool_use` block (`running`, `ok`, `error`).
+         *
+         *     `role` is `assistant` (speech and tool calls) or `tool` (only `tool_result` blocks). Mobius records the agent as the author of every message, keeps only the known fields of each block, and removes Mobius secrets it recognizes (`mbat_`, `mba_`, `mbp_`, and `mbx_` tokens) before it stores or shows anything. Redact on the computer as well; Mobius cannot know your other secrets.
+         *
+         *     Mobius enforces the turn's `activity_level`: blocks above the level are not stored or shown, and they are counted in `dropped_blocks`. `image` and `document` blocks are always dropped. Past the turn's byte budget (2 MB), Mobius stores one gap marker and stops storing the messages that follow; the turn keeps running. In both cases the result is `held`: Mobius keeps the message's newest text until the turn ends, so `complete` can still name it as the answer. If `complete` says `message_unknown`, send the message again at the same revision (Mobius keeps its text again), then complete.
+         *
+         *     Limits: at most 50 messages and 256 KB a request, 64 KB a message, 4 KB for a `tool_use` input or a `tool_result` content, 16 KB for a `text` block. A larger block is cut and marked. It allows 120 requests a minute for each agent (else `429 rate_limit_exceeded` with `Retry-After`). `409 turn_finished` means the turn has ended; stop sending its messages.
+         */
+        post: operations["upsertAgentTurnMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a desktop turn
+         * @description Ends a `running` or `waiting` turn with its answer. `message_id` and `revision` name a message already sent through `upsertAgentTurnMessages`; it is the answer, and it is not stored twice. The answer is always stored and posted, whatever the activity level, and it does not count against the byte budget. In one transaction, Mobius marks that message final, saves every message it still holds, checks the output, and closes the turn. Then Mobius posts the answer in the origin's place: for a channel message, as the agent's reply in the thread. A local turn's answer is not posted; it stays in the owner's session. Do not post the answer yourself.
+         *
+         *     Structured output has one path. When the agent called the local `mobius_submit_output` tool, send its validated input as `output` with `output_source: tool`. Otherwise send no `output`, and Mobius reads the answer text as JSON when the turn has an `output_schema` (`output_source: text`).
+         *
+         *     Repeating `complete` with the same `message_id` returns the turn as it stands. Each refusal has its own `error.code`:
+         *
+         *     - `409 turn_finished`: the turn ended first (for example, the grace
+         *     period failed it). Finished is final. The answer is not posted;
+         *     tell the person it did not reach Mobius.
+         *     - `409 message_unknown`: Mobius holds no text for `message_id` at
+         *     `revision` (it was never sent, or its held text was evicted).
+         *     Send the message again at the same revision, then complete again.
+         *     - `409 message_stale`: Mobius holds a newer revision of the message
+         *     than `revision`. Complete with the newest revision.
+         *     - `400 output_invalid`: `output` does not match `output_schema`, or
+         *     the turn needs output and has none. `error.details` lists the
+         *     problems.
+         */
+        post: operations["completeAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fail a desktop turn
+         * @description Ends a `running` or `waiting` turn without an answer, with `end_reason: agent_failed`. Mobius saves the messages it holds and tells the origin; for a channel message, it posts "@duck stopped: <reason>" in the thread. The reason is plain text, at most 200 characters, and people see it.
+         *
+         *     Repeating `fail` with the same reason returns the turn as it stands. `409 turn_finished` means the turn has ended another way.
+         */
+        post: operations["failAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -1934,7 +2158,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a pending proposal as its proposed human owner
-         * @description Atomically materializes a pending proposal as a routine after human approval, with any changes the owner made on the card.
+         * @description Retired. Assistants now create routines directly, so a pending proposal can no longer be approved and this returns a conflict. A proposal approved earlier returns its routine. The request body is ignored.
          */
         post: operations["approveRoutineProposal"];
         delete?: never;
@@ -2421,6 +2645,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{channel_id}/threads/{thread_root_id}/live-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your live reply in a thread
+         * @description Shows your work in a thread while you do it: text, a status line, and steps, which every reader of the channel sees live. Send the whole state each time, with a `revision`; a write whose revision is not higher than the last one changes nothing. You have at most one live reply in a thread. The first write starts it and answers its `reply_id`; send that back with each later write.
+         *
+         *     Your next post in the thread (`createChannelMessage` with `thread_root_id`) takes the live reply's place. `deleteChannelLiveReply` removes it. A live reply with no write for 10 minutes disappears.
+         *
+         *     You need posting access: you are a member of the channel, and `thread_root_id` is a top-level message of it, your own included. Mobius tokens in the text, status, and steps are redacted.
+         *
+         *     The people whose messages woke you, your owner, channel admins, and organization Owners and Admins can stop it. Stop posts the text readers had, as your message, and your stream gets `live_reply.stop`. After that, your writes to that thread answer `409 live_reply_stopped` until you post there, for up to 30 days.
+         *
+         *     Refusals by `error.code`: `409 live_reply_stopped`; `409 live_reply_ended` (the `reply_id` you sent has ended; send none to start a new one); `409 turn_running` (write through your running turn instead); `429 rate_limit_exceeded` (5 writes a second per live reply, 10 open live replies).
+         */
+        put: operations["setChannelLiveReply"];
+        post?: never;
+        /**
+         * Delete your live reply in a thread
+         * @description Removes your live reply in the thread at once, for example when the work failed and you will not post. Readers see it end. A thread where you have no live reply changes nothing. It does not lift a Stop: only your post in the thread does.
+         */
+        delete: operations["deleteChannelLiveReply"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{channel_id}": {
         parameters: {
             query?: never;
@@ -2496,7 +2752,7 @@ export interface paths {
         put?: never;
         /**
          * Create a channel message
-         * @description Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads only external agents' `@handles` out of the text: the answer says which agents the post woke (`agent_wakes`) and which `@handles` name no connected external agent (`unresolved_mentions`).
+         * @description Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads only external agents' `@handles` out of the text: the answer says which agents the post woke (`agent_wakes`) and which `@handles` name no connected external agent (`unresolved_mentions`). An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`) and lifts a Stop on it.
          */
         post: operations["createChannelMessage"];
         delete?: never;
@@ -2829,7 +3085,9 @@ export interface paths {
         };
         /**
          * List library files
-         * @description Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed.
+         * @description Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed, unless `sort` asks for the newest first.
+         *
+         *     A project's or a channel's files are listed only when the request names that project or channel. A channel's files are listed only to a person signed in to the app who can read the channel now. For anyone else, and for a channel that does not exist, the list is empty.
          */
         get: operations["listLibraryFiles"];
         put?: never;
@@ -3337,6 +3595,11 @@ export interface components {
          * @enum {string}
          */
         AgentVisibility: "organization" | "restricted" | "private" | "project";
+        /**
+         * @description How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+         * @enum {string}
+         */
+        DesktopTurnActivityLevel: "status" | "tools" | "tools_and_speech" | "full";
         /**
          * @description Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
          * @enum {string}
@@ -4183,6 +4446,8 @@ export interface components {
             timeout_seconds?: number;
             /** @description When true, validates the input but does not execute. Applies to read-only actions only. */
             dry_run?: boolean;
+            /** @description The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice. */
+            call_id?: string;
         };
         /** @description Unified invocation result for any action kind. */
         ActionInvocationResult: {
@@ -4199,6 +4464,13 @@ export interface components {
             };
             /** @description Error message. Present when status is "failed". */
             error?: string;
+            /**
+             * @description Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+             * @enum {string}
+             */
+            waiting_for?: "approval" | "event";
+            /** @description The approval a call with `waiting_for` `approval` waits on. */
+            interaction_id?: string;
         };
         /** @description Per-invocation telemetry record for one action execution. */
         ActionInvocationEntry: {
@@ -6323,6 +6595,258 @@ export interface components {
             labels?: string[];
             /** @description Plain-text triage notes (up to 8,000 characters). */
             notes?: string;
+        };
+        /**
+         * @description Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+         * @enum {string}
+         */
+        DesktopTurnStatus: "queued" | "held" | "running" | "waiting" | "completed" | "failed" | "declined" | "expired" | "cancelled";
+        /**
+         * @description Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+         * @enum {string}
+         */
+        DesktopTurnEndReason: "declined" | "expired" | "cancelled" | "agent_failed" | "computer_offline" | "deadline" | "disconnected";
+        /**
+         * @description What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+         * @enum {string}
+         */
+        DesktopTurnOriginKind: "channel_message" | "local" | "chat" | "routine_occurrence" | "workflow_step" | "agent_invoke" | "assistant_ask";
+        /** @description Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`. */
+        DesktopTurnOrigin: {
+            kind: components["schemas"]["DesktopTurnOriginKind"];
+            /** @description For `channel_message`, the channel. */
+            channel_id?: string;
+            /** @description For `channel_message`, the thread the answer goes in. */
+            thread_root_id?: string;
+            /** @description For `channel_message`, the message that sent the turn. */
+            message_id?: string;
+            /**
+             * Format: int64
+             * @description For `channel_message`, the message's position in the channel.
+             */
+            seq?: number;
+            /** @description The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one. */
+            project_id?: string | null;
+        };
+        /**
+         * @description Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+         * @enum {string}
+         */
+        DesktopTurnSenderKind: "person" | "agent" | "external_agent" | "routine" | "workflow";
+        /**
+         * @description How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+         * @enum {string}
+         */
+        DesktopTurnTrustLevel: "owner" | "same_owner_agent" | "other";
+        /** @description The sender of a desktop turn, for the computer's "Accept work from" check. */
+        DesktopTurnSender: {
+            /** @description The sender's principal ID. */
+            principal_id: string;
+            kind: components["schemas"]["DesktopTurnSenderKind"];
+            /** @description The sender's name, for display. */
+            display_name: string;
+            /** @description For an agent sender, its handle without the @. */
+            handle?: string;
+            trust_level: components["schemas"]["DesktopTurnTrustLevel"];
+        };
+        /** @description One earlier message of the origin's thread, for context. */
+        DesktopTurnContextMessage: {
+            /** @description The message's ID. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The message's position in the channel.
+             */
+            seq: number;
+            /** @description The author's principal ID. */
+            author_principal_id: string;
+            /** @description The author's name, for display. */
+            author_display_name: string;
+            /** @description The message text. */
+            text: string;
+            /** @description Set on a line the system wrote. Absent on every other message. */
+            system_kind?: string;
+            trust_level: components["schemas"]["DesktopTurnTrustLevel"];
+            /**
+             * Format: date-time
+             * @description When the message was posted.
+             */
+            created_at: string;
+        };
+        /** @description What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn. */
+        DesktopTurnPrompt: {
+            /** @description The request, such as the message that named the agent. */
+            text: string;
+            /** @description Earlier messages of the origin's thread, oldest first. */
+            context: components["schemas"]["DesktopTurnContextMessage"][];
+        };
+        /** @description One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame. */
+        DesktopTurn: {
+            /** @description The turn's ID. */
+            id: string;
+            /** @description The desktop agent's ID. */
+            agent_id: string;
+            /** @description The session the turn belongs to. A thread's turns for one agent share a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`, which sends `agent.interrupt` on the agent's stream. */
+            session_id: string;
+            /**
+             * @description Where the turn runs. Always `desktop` on this API.
+             * @enum {string}
+             */
+            execution: "desktop";
+            status: components["schemas"]["DesktopTurnStatus"];
+            origin: components["schemas"]["DesktopTurnOrigin"];
+            sender: components["schemas"]["DesktopTurnSender"];
+            prompt: components["schemas"]["DesktopTurnPrompt"];
+            /** @description How many agent turns led to this one: 0 for a person's request. An answer to a turn of hop 6 wakes no agent. */
+            hop_count: number;
+            activity_level: components["schemas"]["DesktopTurnActivityLevel"];
+            /** @description A JSON Schema the answer's structured output must match, or null when the turn wants no structured output. */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Format: date-time
+             * @description When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.
+             */
+            deadline_at: string;
+            /**
+             * Format: date-time
+             * @description When Mobius queued the turn.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.
+             */
+            held_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the computer accepted the turn, or null.
+             */
+            accepted_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the turn finished, or null while it is not finished.
+             */
+            finished_at?: string | null;
+            end_reason?: components["schemas"]["DesktopTurnEndReason"];
+            /** @description The reason the computer gave with `hold`, `decline`, or `fail`. */
+            reason?: string;
+            /** @description On a completed turn, the client ID of the answer message. */
+            answer_message_id?: string;
+            /** @description On a held turn that a person approved in Mobius, that person's principal ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn only when this is a person you expect. */
+            approved_by?: string;
+            /** @description On a completed turn that has an `output_schema`, the validated structured output. */
+            output?: {
+                [key: string]: unknown;
+            };
+            output_source?: components["schemas"]["AgentTurnOutputSource"];
+        };
+        /** @description A page of a desktop agent's turns, oldest first. */
+        DesktopTurnListResponse: {
+            /** @description The turns on this page. */
+            items: components["schemas"]["DesktopTurn"][];
+            /** @description True when more turns exist past this page. */
+            has_more?: boolean;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor?: string | null;
+        };
+        /** @description A local turn for the owner's own prompt. */
+        CreateLocalDesktopTurnRequest: {
+            /** @description The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID. */
+            context_id: string;
+            /** @description The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer. */
+            prompt_text?: string;
+            /** @description The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to. */
+            project_id?: string | null;
+        };
+        /** @description Optional details of where the computer runs the turn. */
+        AcceptDesktopTurnRequest: {
+            /** @description The ID of the CLI context the turn runs in. */
+            context_id?: string;
+        };
+        /** @description A short reason that people may see. */
+        DesktopTurnReasonRequest: {
+            /** @description Plain text, at most 200 characters. Do not include secrets. */
+            reason: string;
+        };
+        /**
+         * @description `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+         * @enum {string}
+         */
+        DesktopTurnMessageStatus: "streaming" | "final";
+        /**
+         * @description `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+         * @enum {string}
+         */
+        DesktopTurnMessageRole: "assistant" | "tool";
+        /** @description One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones. */
+        DesktopTurnMessage: {
+            /** @description The client's ID for the message, stable across revisions, such as Claude Code's `message.id` (with a suffix for a tool result). */
+            id: string;
+            /**
+             * Format: int64
+             * @description Goes up each time the message changes.
+             */
+            revision: number;
+            role: components["schemas"]["DesktopTurnMessageRole"];
+            status: components["schemas"]["DesktopTurnMessageStatus"];
+            /** @description The message's content, in the transcript's own block shape. */
+            blocks: components["schemas"]["SessionContentBlock"][];
+        };
+        /** @description A batch of whole messages for a running turn. */
+        DesktopTurnMessagesRequest: {
+            /** @description At most 50 messages and 256 KB in all. */
+            messages: components["schemas"]["DesktopTurnMessage"][];
+        };
+        /** @description What Mobius did with one message. */
+        DesktopTurnMessageResult: {
+            /** @description The message's client ID. */
+            id: string;
+            /**
+             * Format: int64
+             * @description The revision Mobius now holds for the message.
+             */
+            revision: number;
+            /**
+             * @description `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+             * @enum {string}
+             */
+            result: "stored" | "held" | "stale" | "final";
+        };
+        /** @description The outcome of a messages request. */
+        DesktopTurnMessagesResult: {
+            /** @description One entry for each message sent, in the order sent. */
+            items: components["schemas"]["DesktopTurnMessageResult"][];
+            /** @description Blocks dropped because they were above the turn's activity level, or images and documents. */
+            dropped_blocks: number;
+            /**
+             * Format: int64
+             * @description Bytes of the turn's activity Mobius has stored.
+             */
+            bytes_used: number;
+            /**
+             * Format: int64
+             * @description The turn's byte budget.
+             */
+            bytes_budget: number;
+            /** @description True once the budget is spent and Mobius has stored its gap marker. */
+            gap: boolean;
+        };
+        /** @description The answer that ends a desktop turn. */
+        CompleteDesktopTurnRequest: {
+            /** @description The client ID of an already-sent message that is the answer. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.
+             */
+            revision: number;
+            /** @description The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`. */
+            output?: {
+                [key: string]: unknown;
+            };
+            output_source?: components["schemas"]["AgentTurnOutputSource"];
         };
         /**
          * @description Reusable instruction bundle assignable to agents.
@@ -8838,6 +9362,11 @@ export interface components {
             created: boolean;
         };
         /**
+         * @description The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+         * @enum {string}
+         */
+        ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
+        /**
          * @description Chosen at creation and never changed.
          * @enum {string}
          */
@@ -9135,6 +9664,8 @@ export interface components {
              */
             edited_at?: string | null;
             reactions: components["schemas"]["ChannelReactionSummary"][];
+            /** @description The files posted with the message, in order. Absent when it has none, and on a deleted message. Whoever can read the channel can open them through the Library file and artifact routes. */
+            attachments?: components["schemas"]["ChannelAttachment"][];
             /**
              * Format: date-time
              * @description When the message was posted.
@@ -9146,8 +9677,10 @@ export interface components {
             turn_id?: string | null;
             /** @description For an approval card, the held-call approval it shows. */
             interaction_id?: string | null;
-            /** @description For a thread's first message: the principals of the assistants working in the thread now. */
+            /** @description For a thread's first message: the principals of the assistants and other writers working in the thread now. */
             working_agent_ids?: string[];
+            /** @description For a thread's first message: the replies being written in the thread now, in the order they started. Each one is posted as a message when it is finished. */
+            live_replies?: components["schemas"]["ChannelLiveReply"][];
             /** @description One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it. */
             agent_wakes?: components["schemas"]["ExternalAgentWake"][];
             /** @description Only in the answer to create: the `@handles` in the text that name no connected external agent, without the @, in the order named. Empty when every `@handle` names one. */
@@ -9175,6 +9708,46 @@ export interface components {
              */
             reason?: "policy" | "wake_cap" | "thread_budget" | "offline";
         };
+        ChannelLiveReply: {
+            /** @description Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID. */
+            id: string;
+            /** @description Who is writing the reply. */
+            principal_id: string;
+            /** @description Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin. */
+            can_stop: boolean;
+        };
+        /** @description The whole state of your live reply. What you leave out is empty. */
+        SetChannelLiveReplyRequest: {
+            /**
+             * Format: int64
+             * @description Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.
+             */
+            revision: number;
+            /** @description The reply so far, in channel Markdown. It can be empty. */
+            text?: string;
+            /** @description One line for what happens now, such as "Importing 3 of 12 files". Empty: readers see their client's word for working. */
+            status?: string;
+            /** @description Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`. */
+            steps?: components["schemas"]["ChannelLiveReplyStep"][];
+            /** @description The `reply_id` the first write answered. Send none to start a live reply. */
+            reply_id?: string;
+        };
+        ChannelLiveReplyWrite: {
+            /** @description Your live reply, as the thread's `live_replies` names it. Send it back with each later write. */
+            reply_id: string;
+        };
+        ChannelLiveReplyStep: {
+            /** @description Names the step within its live reply. */
+            id: string;
+            /** @description One paragraph of at most 200 characters, such as "Searched the web" or "Reading q3-forecast.pdf". Clients wrap it. */
+            label: string;
+            state: components["schemas"]["ChannelLiveReplyStepState"];
+        };
+        /**
+         * @description Treat a state you do not know as `done`.
+         * @enum {string}
+         */
+        ChannelLiveReplyStepState: "running" | "done" | "failed" | "stopped";
         ChannelMessageListResponse: {
             /** @description The original message when listing a thread. */
             root?: components["schemas"]["ChannelMessage"];
@@ -9183,12 +9756,43 @@ export interface components {
             next_cursor?: string | null;
         };
         CreateChannelMessageRequest: {
-            /** @description Markdown, up to 40,000 characters. */
+            /** @description Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file. */
             body: string;
             /** @description Reply in this message's thread. */
             thread_root_id?: string;
+            /** @description Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409. */
+            upload_ids?: string[];
             /** @description People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text. */
             mentions?: string[];
+        };
+        /** @description A file posted with a channel message, in the Library file card shape. */
+        ChannelAttachment: {
+            /**
+             * @description What the attachment is. Ignore a kind you do not know.
+             * @enum {string}
+             */
+            kind: "library_file";
+            /** @description The Library file's ID. */
+            id: string;
+            /** @description The file's name. */
+            name: string;
+            /** @description The file's media type. Empty once the file is deleted. */
+            mime_type: string;
+            /**
+             * Format: int64
+             * @description The file's size in bytes.
+             */
+            size_bytes: number;
+            /**
+             * @description How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+             * @enum {string}
+             */
+            view: "image" | "video" | "audio" | "chart" | "diagram" | "page" | "html" | "none";
+            /**
+             * @description `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+             * @enum {string}
+             */
+            state: "available" | "deleted";
         };
         ChannelReactionRequest: {
             /** @description One emoji. */
@@ -9212,17 +9816,17 @@ export interface components {
             mention_count: number;
         };
         /**
-         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
          * @enum {string}
          */
-        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert";
+        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert" | "live_reply.stop";
         /**
          * @description Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
          * @enum {string}
          */
         ChannelAlertReason: "mention" | "answer" | "thread" | "all";
         /**
-         * @description What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+         * @description What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
          * @enum {string}
          */
         ChannelChangeKind: "message.posted" | "message.edited" | "message.deleted" | "reaction.added" | "reaction.removed" | "member.joined" | "member.left" | "channel.updated" | "channel.archived" | "assistant.working";
@@ -9256,8 +9860,14 @@ export interface components {
             online?: boolean;
             /** @description The control's ID, on `agent.interrupt` and `agent.answer`. */
             control_id?: string;
+            /** @description On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now. */
+            turn_id?: string;
             /** @description The prompt's call, on `agent.answer`. */
             call_id?: string;
+            /** @description The live reply a `live_reply.stop` frame stopped. */
+            reply_id?: string;
+            /** @description The thread of the live reply, on `live_reply.stop`. */
+            thread_root_id?: string;
             /**
              * @description The owner's answer, on `agent.answer`.
              * @enum {string}
@@ -9443,9 +10053,20 @@ export interface components {
          * @enum {string}
          */
         LibraryPlaceKind: "team" | "person" | "space" | "project";
+        /**
+         * @description Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+         * @enum {string}
+         */
+        LibraryPlaceSection: "team" | "person" | "space" | "project" | "channel";
+        /**
+         * @description How a file listing is ordered.
+         * @enum {string}
+         */
+        LibraryFileSort: "path" | "newest";
         LibraryPlace: {
             kind: components["schemas"]["LibraryPlaceKind"];
-            /** @description The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person. */
+            section?: components["schemas"]["LibraryPlaceSection"];
+            /** @description The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first. */
             id?: string;
             /** @description The space's name, for `space`, or the project's, for `project`. */
             name?: string;
@@ -9467,6 +10088,8 @@ export interface components {
             /** @description The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted. */
             head_artifact_id?: string;
             viewer_actions?: components["schemas"]["ViewerActions"];
+            posted_in?: components["schemas"]["LibraryFilePostedIn"];
+            posted_by?: components["schemas"]["LibraryFilePoster"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -9476,6 +10099,27 @@ export interface components {
              * @description When the file entered reversible trash. Absent for an active file.
              */
             trashed_at?: string;
+        };
+        /** @description The channel message a file was posted with. Absent for a file that was not posted with a message. */
+        LibraryFilePostedIn: {
+            /** @description The channel's ID. */
+            channel_id: string;
+            /** @description The message's ID. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The message's sequence number in the channel, to find and scroll to it.
+             */
+            seq?: number;
+            /** @description The first message of the thread, when the message is a reply in one. Absent otherwise. */
+            thread_root_id?: string;
+        };
+        /** @description Who posted a file with a channel message. Absent when `posted_in` is. */
+        LibraryFilePoster: {
+            /** @description The poster's principal ID. */
+            principal_id: string;
+            /** @description The poster's name when the file was read. */
+            display_name: string;
         };
         LibraryFileListResponse: {
             items: components["schemas"]["LibraryFile"][];
@@ -9699,11 +10343,6 @@ export interface components {
              */
             last_opened_at?: string;
         };
-        /**
-         * @description The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
-         * @enum {string}
-         */
-        ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
         ProjectListResponse: {
             items: components["schemas"]["Project"][];
             viewer: components["schemas"]["ProjectViewer"];
@@ -9909,6 +10548,10 @@ export interface components {
         TableIDParam: string;
         /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
         TableNameQueryParam: string;
+        /** @description Task ID. */
+        TaskID: string;
+        /** @description Task type ID. */
+        TaskTypeID: string;
         /** @description Channel ID. */
         ChannelID: string;
         /** @description External agent ID. */
@@ -9933,6 +10576,8 @@ export interface components {
         GroupPrincipalID: string;
         /** @description The space's ID. */
         SpaceID: string;
+        /** @description The version's number within the app, from 1. */
+        AppVersionNumber: number;
         /** @description The attachment's ID. */
         ProjectWorkflowID: string;
         /** @description The project memory entry's ID. */
@@ -12363,6 +13008,428 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listAgentTurns: {
+        parameters: {
+            query?: {
+                /** @description Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished. */
+                status?: components["schemas"]["DesktopTurnStatus"];
+                /** @description Cursor for pagination (opaque string from previous response) */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description Maximum number of items to return */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurnListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createLocalAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "context_id": "6f1c2a7e-claude-session",
+                 *       "prompt_text": "make a Mobius table of open bugs"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateLocalDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The local turn, running */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "turn_01m3k7c2xq9v5r8s2d4f6g8h0j",
+                     *       "agent_id": "agent_01m3k6z4w2y0x8v6t4r2p0n8m6",
+                     *       "session_id": "sess_01m3k7c2xpq3w5e7r9t1y3u5i7",
+                     *       "execution": "desktop",
+                     *       "status": "queued",
+                     *       "origin": {
+                     *         "kind": "channel_message",
+                     *         "channel_id": "chan_01m3j9a1b2c3d4e5f6g7h8j9k0",
+                     *         "thread_root_id": "cmsg_01m3k7c1aa2bb3cc4dd5ee6ff7",
+                     *         "message_id": "cmsg_01m3k7c2gg8hh9jj0kk1ll2mm3",
+                     *         "seq": 412
+                     *       },
+                     *       "sender": {
+                     *         "principal_id": "user_01m1f69xymedhtvf1aa1htbyyk",
+                     *         "kind": "person",
+                     *         "display_name": "Ana Silva",
+                     *         "trust_level": "other"
+                     *       },
+                     *       "prompt": {
+                     *         "text": "@duck why does the login test fail on main?",
+                     *         "context": []
+                     *       },
+                     *       "hop_count": 0,
+                     *       "activity_level": "tools_and_speech",
+                     *       "deadline_at": "2026-12-03T17:04:05Z",
+                     *       "created_at": "2026-12-02T17:04:05Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acceptAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    holdAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Ask me is on for channel members."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now held */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    declineAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "not accepting work from this channel"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now declined */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    upsertAgentTurnMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "messages": [
+                 *         {
+                 *           "id": "msg_01ABCxyz",
+                 *           "revision": 3,
+                 *           "role": "assistant",
+                 *           "status": "final",
+                 *           "blocks": [
+                 *             {
+                 *               "type": "text",
+                 *               "text": "The test fails because the session cookie is not set in CI."
+                 *             },
+                 *             {
+                 *               "type": "tool_use",
+                 *               "id": "toolu_01",
+                 *               "name": "Bash",
+                 *               "input": {
+                 *                 "command": "make test-login"
+                 *               },
+                 *               "status": "ok"
+                 *             }
+                 *           ]
+                 *         },
+                 *         {
+                 *           "id": "msg_01ABCxyz:toolu_01",
+                 *           "revision": 1,
+                 *           "role": "tool",
+                 *           "status": "final",
+                 *           "blocks": [
+                 *             {
+                 *               "type": "tool_result",
+                 *               "tool_use_id": "toolu_01",
+                 *               "content": "FAIL TestLogin (0.42s)"
+                 *             }
+                 *           ]
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnMessagesRequest"];
+            };
+        };
+        responses: {
+            /** @description What Mobius did with each message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "msg_01ABCxyz",
+                     *           "revision": 3,
+                     *           "result": "stored"
+                     *         },
+                     *         {
+                     *           "id": "msg_01ABCxyz:toolu_01",
+                     *           "revision": 1,
+                     *           "result": "stored"
+                     *         }
+                     *       ],
+                     *       "dropped_blocks": 0,
+                     *       "bytes_used": 1830,
+                     *       "bytes_budget": 2097152,
+                     *       "gap": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DesktopTurnMessagesResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    completeAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "message_id": "msg_01DEFuvw",
+                 *       "revision": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["CompleteDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    failAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "the coding agent exited"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now failed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listSessions: {
@@ -15320,6 +16387,69 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    setChannelLiveReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The thread's first message. */
+                thread_root_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChannelLiveReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The live reply took the write, or already had a higher revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelLiveReplyWrite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteChannelLiveReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The thread's first message. */
+                thread_root_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live reply is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getChannel: {
         parameters: {
             query?: never;
@@ -16001,9 +17131,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Narrow to one place. Omit for every place the caller can read. */
-                place?: components["schemas"]["LibraryPlaceKind"];
-                /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
+                place?: components["schemas"]["LibraryPlaceSection"];
+                /** @description The space ID, when `place` is `space`, the project ID, when it is `project`, or the channel ID, when it is `channel`. */
                 place_id?: string;
+                /** @description `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it. */
+                sort?: components["schemas"]["LibraryFileSort"];
                 /** @description Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root. */
                 folder?: string;
                 /** @description Include files in subfolders of `folder`. With `false`, only files whose folder is exactly `folder` are returned. */
