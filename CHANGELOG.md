@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-10
+
 Breaking: `mobius-cloud` retired the Blueprints endpoints (mobius-cloud #3816).
 The `blueprints` CLI group and the curated blueprint helpers are gone from all
 three SDKs (`ApplyBlueprint`, `ListBlueprintBindings`, `SetBlueprintProtection`,
