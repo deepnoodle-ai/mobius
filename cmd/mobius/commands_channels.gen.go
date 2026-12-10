@@ -314,7 +314,7 @@ func registerChannelsCommands(app *cli.App) {
 			return printResponse(ctx, "replaceChannelExternalAgents", resp.StatusCode(), resp.Body)
 		})
 
-	channelsGrp.Command("set-channel-live-reply").
+	channelsGrp.Command("set-live-reply").
 		Description("Set your live reply in a thread").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "thread-root-id", Description: "The thread's first message.", Required: true}).

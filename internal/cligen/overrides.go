@@ -62,6 +62,15 @@ var overrides = map[string]Override{
 	"listDeletedAgents": {Command: "list-deleted"},
 	// `name` is optional: a bare restore keeps the old name.
 	"restoreAgent": {AllowEmptyBody: true},
+	// Desktop agent turns: match the derived `list-turns` / `get-turn`
+	// instead of repeating "agent" in each leaf.
+	"createLocalAgentTurn":    {Command: "create-turn"},
+	"acceptAgentTurn":         {Command: "accept-turn"},
+	"declineAgentTurn":        {Command: "decline-turn"},
+	"holdAgentTurn":           {Command: "hold-turn"},
+	"completeAgentTurn":       {Command: "complete-turn"},
+	"failAgentTurn":           {Command: "fail-turn"},
+	"upsertAgentTurnMessages": {Command: "upsert-turn-messages"},
 
 	// --- principals -------------------------------------------------------
 	// Hand-written so `principals create NAME --role Operator --with-key`
@@ -172,6 +181,10 @@ var overrides = map[string]Override{
 	"replaceProjectExternalAgents": {Group: "external-agents", Command: "replace-agents"},
 	"replaceChannelExternalAgents": {Command: "replace-external-agents"},
 	"findChannelMessages":          {Command: "find-messages"},
+	"setChannelLiveReply":          {Command: "set-live-reply"},
+	// Multipart upload: the generated client exposes it only in raw-body
+	// form. Not in the CLI yet.
+	"createChannelUpload": {Skip: true},
 	// The generated command reads the whole SSE body before printing, so a
 	// live stream never prints. Leave it out until the CLI streams.
 	"streamChannels": {Skip: true},

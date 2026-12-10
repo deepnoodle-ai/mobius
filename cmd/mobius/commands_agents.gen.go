@@ -19,7 +19,7 @@ import (
 func registerAgentsCommands(app *cli.App) {
 	agentsGrp := app.Group("agents").Description("Agent identities, memory, and lifecycle")
 	agentsGrp.Alias("agent")
-	agentsGrp.Command("accept-agent-turn").
+	agentsGrp.Command("accept-turn").
 		Description("Accept a desktop turn").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
@@ -93,7 +93,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "addAgentMembers", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("complete-agent-turn").
+	agentsGrp.Command("complete-turn").
 		Description("Complete a desktop turn").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
@@ -331,7 +331,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "createAgent", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("create-agent-turn").
+	agentsGrp.Command("create-turn").
 		Description("Create a local turn for the owner's own prompt").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		Flags(
@@ -377,7 +377,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "createLocalAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("decline-agent-turn").
+	agentsGrp.Command("decline-turn").
 		Description("Decline a desktop turn").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
@@ -481,7 +481,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "deleteAgentMemoryEntry", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("fail-agent-turn").
+	agentsGrp.Command("fail-turn").
 		Description("Fail a desktop turn").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
@@ -677,7 +677,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "getAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("hold-agent-turn").
+	agentsGrp.Command("hold-turn").
 		Description("Hold a desktop turn for approval").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
@@ -1590,7 +1590,7 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "updateAgentMember", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("upsert-agent-turn-messages").
+	agentsGrp.Command("upsert-turn-messages").
 		Description("Upsert a running turn's messages").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
