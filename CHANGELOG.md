@@ -10,6 +10,22 @@ the minor version.
 
 ## [Unreleased]
 
+Breaking: `mobius-cloud` retired the Blueprints endpoints (mobius-cloud #3816).
+The `blueprints` CLI group and the curated blueprint helpers are gone from all
+three SDKs (`ApplyBlueprint`, `ListBlueprintBindings`, `SetBlueprintProtection`,
+`DeleteBlueprint`, and their option types).
+
+### Added
+
+- Synced `openapi.yaml` with `mobius-cloud` `main` (`bf5e3062d`):
+  - Agent turns held by Mobius: `listAgentTurns`, `getAgentTurn`, `createLocalAgentTurn`, and accept/decline/hold/complete/fail/upsert-messages operations (`mobius agents ...`).
+  - Channels: file uploads (`createChannelUpload`, `deleteChannelUpload`, `getChannelFileContent`) and live replies (`setChannelLiveReply`, `deleteChannelLiveReply`).
+  - Table saved views: list/get/create/update/delete (`mobius tables ...`).
+
+### Removed
+
+- Blueprint operations: `applyBlueprint`, `listBlueprintBindings`, `setBlueprintProtection`, `deleteBlueprint`.
+
 ## [0.12.0] - 2026-12-03
 
 Breaking: `ExternalAgentAccessToken.scope` is now a required response field,

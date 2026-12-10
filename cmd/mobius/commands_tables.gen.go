@@ -167,6 +167,64 @@ func registerTablesCommands(app *cli.App) {
 			return printResponse(ctx, "createTableRow", resp.StatusCode(), resp.Body)
 		})
 
+	tablesGrp.Command("create-view").
+		Description("Create saved view").
+		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		Flags(
+			cli.String("description", "").Help("Optional description of the saved view."),
+			cli.String("filter", "").Help("Optional filter object using the same syntax as `queryTableRows`. Accepts JSON, @file, or @-."),
+			cli.String("name", "").Help("[required] Display name for the saved view (unique per table within its scope)."),
+			cli.String("scope", "").Help("Visibility scope of a saved view. `personal` views are visible only to their owner; `team` views are visible to everyone who can read the table."),
+			cli.String("sort", "").Help("Optional sort clauses applied by this view. Accepts JSON, @file, or @-."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.TableIDParam(ctx.Arg(0))
+			var body api.CreateTableViewJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("description") {
+				v := ctx.String("description")
+				body.Description = &v
+			}
+			if ctx.IsSet("filter") {
+				if err := decodeFlagJSON(ctx, "filter", ctx.String("filter"), &body.Filter); err != nil {
+					return err
+				}
+			}
+			if ctx.IsSet("name") {
+				body.Name = ctx.String("name")
+			}
+			if ctx.IsSet("scope") {
+				v := api.TableViewScope(ctx.String("scope"))
+				body.Scope = &v
+			}
+			if ctx.IsSet("sort") {
+				if err := decodeFlagJSON(ctx, "sort", ctx.String("sort"), &body.Sort); err != nil {
+					return err
+				}
+			}
+			if body.Name == "" {
+				return fmt.Errorf("--name is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body, "filter", "sort")
+			}
+			resp, err := client.CreateTableViewWithResponse(ctx.Context(), p0, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "createTableView", resp.StatusCode(), resp.Body)
+		})
+
 	tablesGrp.Command("delete").
 		Description("Delete table and all its rows").
 		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
@@ -203,6 +261,26 @@ func registerTablesCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "deleteTableRow", resp.StatusCode(), resp.Body)
+		})
+
+	tablesGrp.Command("delete-view").
+		Description("Delete saved view").
+		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "view-id", Description: "Saved table view ID.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.TableIDParam(ctx.Arg(0))
+			p1 := api.TableViewIDParam(ctx.Arg(1))
+			resp, err := client.DeleteTableViewWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "deleteTableView", resp.StatusCode(), resp.Body)
 		})
 
 	tablesGrp.Command("get").
@@ -261,6 +339,26 @@ func registerTablesCommands(app *cli.App) {
 			return printResponse(ctx, "getTableStats", resp.StatusCode(), resp.Body)
 		})
 
+	tablesGrp.Command("get-view").
+		Description("Get saved view").
+		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "view-id", Description: "Saved table view ID.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.TableIDParam(ctx.Arg(0))
+			p1 := api.TableViewIDParam(ctx.Arg(1))
+			resp, err := client.GetTableViewWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "getTableView", resp.StatusCode(), resp.Body)
+		})
+
 	tablesGrp.Command("list").
 		Description("List tables").
 		Flags(
@@ -298,6 +396,24 @@ func registerTablesCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "listTables", resp.StatusCode(), resp.Body)
+		})
+
+	tablesGrp.Command("list-views").
+		Description("List saved views").
+		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.TableIDParam(ctx.Arg(0))
+			resp, err := client.ListTableViewsWithResponse(ctx.Context(), p0)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "listTableViews", resp.StatusCode(), resp.Body)
 		})
 
 	tablesGrp.Command("query-rows").
@@ -512,6 +628,67 @@ func registerTablesCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "updateTableRow", resp.StatusCode(), resp.Body)
+		})
+
+	tablesGrp.Command("update-view").
+		Description("Update saved view").
+		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "view-id", Description: "Saved table view ID.", Required: true}).
+		Flags(
+			cli.String("description", "").Help("Updated description for the saved view."),
+			cli.String("filter", "").Help("Replacement filter object. Pass an empty object `{}` to clear filters. Accepts JSON, @file, or @-."),
+			cli.String("name", "").Help("Updated display name for the saved view."),
+			cli.String("scope", "").Help("Visibility scope of a saved view. `personal` views are visible only to their owner; `team` views are visible to everyone who can read the table."),
+			cli.String("sort", "").Help("Replacement sort clauses. Pass an empty array `[]` to clear sorting. Accepts JSON, @file, or @-."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.TableIDParam(ctx.Arg(0))
+			p1 := api.TableViewIDParam(ctx.Arg(1))
+			var body api.UpdateTableViewJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("description") {
+				v := ctx.String("description")
+				body.Description = &v
+			}
+			if ctx.IsSet("filter") {
+				if err := decodeFlagJSON(ctx, "filter", ctx.String("filter"), &body.Filter); err != nil {
+					return err
+				}
+			}
+			if ctx.IsSet("name") {
+				v := ctx.String("name")
+				body.Name = &v
+			}
+			if ctx.IsSet("scope") {
+				v := api.TableViewScope(ctx.String("scope"))
+				body.Scope = &v
+			}
+			if ctx.IsSet("sort") {
+				if err := decodeFlagJSON(ctx, "sort", ctx.String("sort"), &body.Sort); err != nil {
+					return err
+				}
+			}
+			if ctx.String("file") == "" && !ctx.IsSet("description") && !ctx.IsSet("filter") && !ctx.IsSet("name") && !ctx.IsSet("scope") && !ctx.IsSet("sort") {
+				return fmt.Errorf("at least one flag or --file is required")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body, "filter", "sort")
+			}
+			resp, err := client.UpdateTableViewWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "updateTableView", resp.StatusCode(), resp.Body)
 		})
 
 	tablesGrp.Command("upsert-row").

@@ -7,7 +7,7 @@ common integration tasks:
 - delivering Mobius-shaped synthetic webhooks for local/test bridges
 - creating (or safely re-creating) agents with create-or-adopt semantics
   keyed on `external_ref`
-- managing org blueprints, principals, roles, and role assignments
+- managing org principals, roles, and role assignments
 - managing organization Actions and their signing-secret lifecycle
 - publishing org artifacts with metadata and safe retry keys, and attaching
   documents and images to a session
@@ -344,8 +344,8 @@ stable code — exported as a constant on each SDK's API error type
 ## Org Administration
 
 The curated clients expose the same org-administration operations in each
-language: apply/list/protect/delete blueprints, read the permission catalog,
-manage machine principals and roles, and manage role assignments. Request and
+language: read the permission catalog, manage machine principals and roles,
+and manage role assignments. Request and
 response bodies use the generated OpenAPI models; handwritten option objects
 cover query filters and pagination.
 

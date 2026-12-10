@@ -25,11 +25,7 @@ from ._api.models import (
     AgentTurn,
     AgentTurnListResponse,
     AgentTurnOperationPolicy,
-    ApplyBlueprintRequest,
     Artifact,
-    BlueprintApplyResult,
-    BlueprintBindingListResponse,
-    BlueprintDeleteResult,
     CompleteSessionPDFUploadRequest,
     CreateAgentRequest,
     CreatePrincipalRequest,
@@ -68,7 +64,6 @@ from ._api.models import (
     SessionNudge,
     SessionNudgeListResponse,
     SessionTranscriptSnapshot,
-    SetBlueprintProtectionRequest,
     TagMap,
     TurnOutputSpec,
     UpdatePrincipalRequest,
@@ -268,23 +263,6 @@ class ListSessionNudgesOptions:
 
 
 @dataclass
-class ListBlueprintBindingsOptions:
-    namespace: str | None = None
-    blueprint_key: str | None = None
-
-
-@dataclass
-class DeleteBlueprintOptions:
-    namespace: str | None = None
-    delete_retained: bool = False
-
-
-@dataclass
-class SetBlueprintProtectionOptions:
-    namespace: str | None = None
-
-
-@dataclass
 class ListInteractionsOptions:
     status: str | None = None
     kind: InteractionKind | None = None
@@ -475,46 +453,6 @@ class Client:
         finally:
             if opened is not None:
                 opened.close()
-
-    def apply_blueprint(self, request: ApplyBlueprintRequest) -> BlueprintApplyResult:
-        resp = self._request(
-            "POST", "/v1/blueprints/apply", json=request
-        )
-        return BlueprintApplyResult.model_validate(resp.json())
-
-    def list_blueprint_bindings(
-        self, opts: ListBlueprintBindingsOptions | None = None
-    ) -> BlueprintBindingListResponse:
-        resp = self._request(
-            "GET",
-            "/v1/blueprints/bindings",
-            params=_params(opts),
-        )
-        return BlueprintBindingListResponse.model_validate(resp.json())
-
-    def set_blueprint_protection(
-        self,
-        blueprint_key: str,
-        protected: bool,
-        opts: SetBlueprintProtectionOptions | None = None,
-    ) -> BlueprintBindingListResponse:
-        resp = self._request(
-            "PUT",
-            f"/v1/blueprints/{quote(blueprint_key, safe='')}/protection",
-            params=_params(opts),
-            json=SetBlueprintProtectionRequest(protected=protected),
-        )
-        return BlueprintBindingListResponse.model_validate(resp.json())
-
-    def delete_blueprint(
-        self, blueprint_key: str, opts: DeleteBlueprintOptions | None = None
-    ) -> BlueprintDeleteResult:
-        resp = self._request(
-            "DELETE",
-            f"/v1/blueprints/{quote(blueprint_key, safe='')}",
-            params=_params(opts),
-        )
-        return BlueprintDeleteResult.model_validate(resp.json())
 
     def list_interactions(
         self, opts: ListInteractionsOptions | None = None

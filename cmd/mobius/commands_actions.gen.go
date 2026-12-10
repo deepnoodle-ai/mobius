@@ -59,6 +59,7 @@ func registerActionsCommands(app *cli.App) {
 		Description("Invoke action").
 		AddArg(&cli.Arg{Name: "action-name", Description: "Action name as registered in the catalog.", Required: true}).
 		Flags(
+			cli.String("call-id", "").Help("The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice."),
 			cli.String("input", "").Help("Input values matching the action's input_schema. Accepts JSON, @file, or @-."),
 			cli.Int("timeout-seconds", "").Help("How long (in seconds) to wait for synchronous completion. Default 30, max 120."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -76,6 +77,10 @@ func registerActionsCommands(app *cli.App) {
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
 			}
+			if ctx.IsSet("call-id") {
+				v := ctx.String("call-id")
+				body.CallId = &v
+			}
 			if ctx.IsSet("input") {
 				if err := decodeFlagJSON(ctx, "input", ctx.String("input"), &body.Input); err != nil {
 					return err
@@ -85,7 +90,7 @@ func registerActionsCommands(app *cli.App) {
 				v := ctx.Int("timeout-seconds")
 				body.TimeoutSeconds = &v
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("input") && !ctx.IsSet("timeout-seconds") {
+			if ctx.String("file") == "" && !ctx.IsSet("call-id") && !ctx.IsSet("input") && !ctx.IsSet("timeout-seconds") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {
@@ -104,7 +109,8 @@ func registerActionsCommands(app *cli.App) {
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
 			cli.String("job-id", "").Help("Filter to invocations from a specific job."),
-			cli.String("project-id", "").Help("List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it the list holds only invocations in no project. Requires the projects feature."),
+			cli.String("project-id", "").Help("List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`."),
+			cli.Bool("org-only", "").Help("When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`."),
 			cli.String("environment-id", "").Help("Filter to invocations executed in a specific environment."),
 			cli.String("action-name", "").Help("Filter to invocations of a specific action."),
 			cli.String("action-id", "").Help("Filter to an immutable custom Action ID."),
@@ -142,6 +148,10 @@ func registerActionsCommands(app *cli.App) {
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				params.ProjectId = &v
+			}
+			if ctx.IsSet("org-only") {
+				v := ctx.Bool("org-only")
+				params.OrgOnly = &v
 			}
 			if ctx.IsSet("environment-id") {
 				v := ctx.String("environment-id")

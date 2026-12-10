@@ -12,10 +12,6 @@ import type {
   AgentTurnOperationPolicy,
   AgentTurnOutputSource,
   Artifact,
-  ApplyBlueprintRequest,
-  BlueprintApplyResult,
-  BlueprintBindingListResponse,
-  BlueprintDeleteResult,
   BillingUsageEvent,
   BillingUsageEventListResponse,
   CreateAgentRequest,
@@ -538,20 +534,6 @@ export interface ListSessionNudgesOptions {
   limit?: number;
 }
 
-export interface ListBlueprintBindingsOptions {
-  namespace?: string;
-  blueprintKey?: string;
-}
-
-export interface DeleteBlueprintOptions {
-  namespace?: string;
-  deleteRetained?: boolean;
-}
-
-export interface SetBlueprintProtectionOptions {
-  namespace?: string;
-}
-
 export interface ListInteractionsOptions {
   status?: "pending" | "completed" | "expired" | "cancelled";
   kind?: InteractionKind;
@@ -753,58 +735,6 @@ export class Client {
       }
       cursor = page.next_cursor;
     } while (cursor);
-  }
-
-  async applyBlueprint(
-    input: ApplyBlueprintRequest,
-  ): Promise<BlueprintApplyResult> {
-    const resp = await this.request("/v1/blueprints/apply", {
-      method: "POST",
-      body: input,
-    });
-    return (await resp.json()) as BlueprintApplyResult;
-  }
-
-  async listBlueprintBindings(
-    opts: ListBlueprintBindingsOptions = {},
-  ): Promise<BlueprintBindingListResponse> {
-    const path = withQuery("/v1/blueprints/bindings", {
-      namespace: opts.namespace,
-      blueprint_key: opts.blueprintKey,
-    });
-    const resp = await this.request(path, { method: "GET" });
-    return (await resp.json()) as BlueprintBindingListResponse;
-  }
-
-  async setBlueprintProtection(
-    blueprintKey: string,
-    protectedResources: boolean,
-    opts: SetBlueprintProtectionOptions = {},
-  ): Promise<BlueprintBindingListResponse> {
-    const path = withQuery(
-      `/v1/blueprints/${encodeURIComponent(blueprintKey)}/protection`,
-      { namespace: opts.namespace },
-    );
-    const resp = await this.request(path, {
-      method: "PUT",
-      body: { protected: protectedResources },
-    });
-    return (await resp.json()) as BlueprintBindingListResponse;
-  }
-
-  async deleteBlueprint(
-    blueprintKey: string,
-    opts: DeleteBlueprintOptions = {},
-  ): Promise<BlueprintDeleteResult> {
-    const path = withQuery(
-      `/v1/blueprints/${encodeURIComponent(blueprintKey)}`,
-      {
-        namespace: opts.namespace,
-        delete_retained: opts.deleteRetained,
-      },
-    );
-    const resp = await this.request(path, { method: "DELETE" });
-    return (await resp.json()) as BlueprintDeleteResult;
   }
 
   async listInteractions(

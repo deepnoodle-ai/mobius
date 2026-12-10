@@ -8,23 +8,6 @@ import (
 	"github.com/deepnoodle-ai/mobius/mobius/api"
 )
 
-// ListBlueprintBindingsOptions filters blueprint-owned org resources.
-type ListBlueprintBindingsOptions struct {
-	Namespace    string
-	BlueprintKey string
-}
-
-// DeleteBlueprintOptions controls deletion of one blueprint identity.
-type DeleteBlueprintOptions struct {
-	Namespace      string
-	DeleteRetained bool
-}
-
-// SetBlueprintProtectionOptions identifies the blueprint namespace.
-type SetBlueprintProtectionOptions struct {
-	Namespace string
-}
-
 // ListInteractionsOptions filters and paginates org interactions.
 type ListInteractionsOptions struct {
 	Status       api.InteractionStatus
@@ -53,72 +36,6 @@ type ListRoleAssignmentsOptions struct {
 type ListRolesOptions struct {
 	Cursor string
 	Limit  int
-}
-
-// ApplyBlueprint applies an org blueprint in preview or apply mode.
-func (c *Client) ApplyBlueprint(ctx context.Context, req api.ApplyBlueprintRequest) (*api.BlueprintApplyResult, error) {
-	resp, err := c.ac.ApplyBlueprintWithResponse(ctx, req)
-	if err != nil {
-		return nil, fmt.Errorf("mobius: apply blueprint: %w", err)
-	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("apply blueprint", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
-}
-
-// ListBlueprintBindings returns resources owned by org blueprints.
-func (c *Client) ListBlueprintBindings(ctx context.Context, opts *ListBlueprintBindingsOptions) (*api.BlueprintBindingListResponse, error) {
-	resp, err := c.ac.ListBlueprintBindingsWithResponse(ctx, listBlueprintBindingsParams(opts))
-	if err != nil {
-		return nil, fmt.Errorf("mobius: list blueprint bindings: %w", err)
-	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("list blueprint bindings", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
-}
-
-// SetBlueprintProtection updates protection for all resources in a blueprint.
-func (c *Client) SetBlueprintProtection(ctx context.Context, blueprintKey string, protected bool, opts *SetBlueprintProtectionOptions) (*api.BlueprintBindingListResponse, error) {
-	params := &api.SetBlueprintProtectionParams{}
-	if opts != nil && opts.Namespace != "" {
-		params.Namespace = &opts.Namespace
-	}
-	resp, err := c.ac.SetBlueprintProtectionWithResponse(
-		ctx,
-		blueprintKey,
-		params,
-		api.SetBlueprintProtectionRequest{Protected: protected},
-	)
-	if err != nil {
-		return nil, fmt.Errorf("mobius: set blueprint protection: %w", err)
-	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("set blueprint protection", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
-}
-
-// DeleteBlueprint removes a blueprint and follows its binding retention policy.
-func (c *Client) DeleteBlueprint(ctx context.Context, blueprintKey string, opts *DeleteBlueprintOptions) (*api.BlueprintDeleteResult, error) {
-	params := &api.DeleteBlueprintParams{}
-	if opts != nil {
-		if opts.Namespace != "" {
-			params.Namespace = &opts.Namespace
-		}
-		if opts.DeleteRetained {
-			params.DeleteRetained = &opts.DeleteRetained
-		}
-	}
-	resp, err := c.ac.DeleteBlueprintWithResponse(ctx, blueprintKey, params)
-	if err != nil {
-		return nil, fmt.Errorf("mobius: delete blueprint: %w", err)
-	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("delete blueprint", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
 }
 
 // ListInteractions returns org interactions, including session-scoped ones.
@@ -299,20 +216,6 @@ func (c *Client) DeleteRoleAssignment(ctx context.Context, id string) error {
 		return unexpectedResourceStatus("delete role assignment", resp.HTTPResponse, resp.Body)
 	}
 	return nil
-}
-
-func listBlueprintBindingsParams(opts *ListBlueprintBindingsOptions) *api.ListBlueprintBindingsParams {
-	params := &api.ListBlueprintBindingsParams{}
-	if opts == nil {
-		return params
-	}
-	if opts.Namespace != "" {
-		params.Namespace = &opts.Namespace
-	}
-	if opts.BlueprintKey != "" {
-		params.BlueprintKey = &opts.BlueprintKey
-	}
-	return params
 }
 
 func listInteractionsParams(opts *ListInteractionsOptions) *api.ListInteractionsParams {

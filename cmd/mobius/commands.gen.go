@@ -33,7 +33,6 @@ func registerGeneratedCommands(app *cli.App) {
 	registerApiKeysCommands(app)
 	registerArtifactsCommands(app)
 	registerBillingCommands(app)
-	registerBlueprintsCommands(app)
 	registerCatalogCommands(app)
 	registerChannelsCommands(app)
 	registerExternalAgentsCommands(app)

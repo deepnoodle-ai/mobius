@@ -42,7 +42,7 @@ func registerRoutinesCommands(app *cli.App) {
 		Args("routine-id").
 		Flags(
 			cli.Bool("confirm-audience-expansion", "").Help("Confirm access to existing and future routine results and the selected manager powers. Required when inviting another person to private work."),
-			cli.String("level", "").Help("Narrows what a follower is notified about. Ignored on the other relationships, which are always notified."),
+			cli.String("level", "").Help("Deprecated. Follow levels were removed; every follower receives completed results, one at a time or in the routine's summaries. Accepted and ignored on requests; kept on the wire for installed Apple apps. Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set"),
 			cli.String("principal-id", "").Help("[required] principal-id"),
 			cli.String("relationship", "").Help("[required] The relationship a principal holds to a routine. `follower` is opt-in attention, `responsible` is the person the routine waits on, `manager` may change it. One principal may hold more than one."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -190,6 +190,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("schedule", "").Help("Exactly one of at, interval, or cron is required. Accepts JSON, @file, or @-."),
 			cli.String("session-id", "").Help("Optional conversation this routine was proposed in, kept as provenance. Occurrences run in their own sessions, so this never affects where results are delivered. Omitted for a routine created from the form."),
 			cli.String("thinking-effort", "").Help("Reasoning effort every run uses instead of the assistant's. Omit (or send `inherit`) to use the assistant's."),
+			cli.String("timed", "").Help("Runs the routine a set time before or after a moment on an item, such as 15 minutes before each meeting starts. Rejected together with `schedule` or `event`. Each firing gets its own conversation; a run not started by its deadline (the meeting's start for a before-start trigger, otherwise 30 minutes after it was due) is closed `skipped` with `error_code` `stale`. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -299,6 +300,11 @@ func registerRoutinesCommands(app *cli.App) {
 				v := api.ThinkingEffort(ctx.String("thinking-effort"))
 				body.ThinkingEffort = &v
 			}
+			if ctx.IsSet("timed") {
+				if err := decodeFlagJSON(ctx, "timed", ctx.String("timed"), &body.Timed); err != nil {
+					return err
+				}
+			}
 			if body.AgentId == "" {
 				return fmt.Errorf("--agent-id is required (or supply it via --file)")
 			}
@@ -312,7 +318,7 @@ func registerRoutinesCommands(app *cli.App) {
 				return fmt.Errorf("--per-occurrence-ceiling-milli is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "connection_bindings", "event", "schedule")
+				return printDryRun(ctx, body, "connection_bindings", "event", "schedule", "timed")
 			}
 			resp, err := client.CreateRoutineWithResponse(ctx.Context(), body)
 			if err != nil {
@@ -812,6 +818,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("project-id", "").Help("Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature."),
 			cli.String("schedule", "").Help("Makes this a scheduled routine, dropping any event trigger it had. Rejected together with `event`. Accepts JSON, @file, or @-."),
 			cli.String("thinking-effort", "").Help("Replacement reasoning effort for every run. Omit to leave it unchanged; send `inherit` to return to the assistant's."),
+			cli.String("timed", "").Help("Makes this a timed routine, dropping any schedule or event trigger it had. Rejected together with `schedule` or `event`. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -897,11 +904,16 @@ func registerRoutinesCommands(app *cli.App) {
 				v := api.ThinkingEffort(ctx.String("thinking-effort"))
 				body.ThinkingEffort = &v
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("concurrency") && !ctx.IsSet("connection-bindings") && !ctx.IsSet("daily-ceiling-milli") && !ctx.IsSet("event") && !ctx.IsSet("follow-key") && !ctx.IsSet("follow-target") && !ctx.IsSet("idle-after") && !ctx.IsSet("instructions") && !ctx.IsSet("managed-by") && !ctx.IsSet("max-turns-per-thread") && !ctx.IsSet("model-override") && !ctx.IsSet("name") && !ctx.IsSet("per-occurrence-ceiling-milli") && !ctx.IsSet("project-id") && !ctx.IsSet("schedule") && !ctx.IsSet("thinking-effort") {
+			if ctx.IsSet("timed") {
+				if err := decodeFlagJSON(ctx, "timed", ctx.String("timed"), &body.Timed); err != nil {
+					return err
+				}
+			}
+			if ctx.String("file") == "" && !ctx.IsSet("concurrency") && !ctx.IsSet("connection-bindings") && !ctx.IsSet("daily-ceiling-milli") && !ctx.IsSet("event") && !ctx.IsSet("follow-key") && !ctx.IsSet("follow-target") && !ctx.IsSet("idle-after") && !ctx.IsSet("instructions") && !ctx.IsSet("managed-by") && !ctx.IsSet("max-turns-per-thread") && !ctx.IsSet("model-override") && !ctx.IsSet("name") && !ctx.IsSet("per-occurrence-ceiling-milli") && !ctx.IsSet("project-id") && !ctx.IsSet("schedule") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timed") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "connection_bindings", "event", "schedule")
+				return printDryRun(ctx, body, "connection_bindings", "event", "schedule", "timed")
 			}
 			resp, err := client.UpdateRoutineWithResponse(ctx.Context(), p0, body)
 			if err != nil {

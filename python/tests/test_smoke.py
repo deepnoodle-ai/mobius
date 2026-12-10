@@ -19,7 +19,6 @@ from deepnoodle.mobius import (
     Client,
     ClientOptions,
     CreateSessionRequest,
-    ListBlueprintBindingsOptions,
     ListInteractionsOptions,
     ListPrincipalsOptions,
     ListRoleAssignmentsOptions,
@@ -69,10 +68,6 @@ def test_worker_socket_url_uses_websocket_route() -> None:
 def test_org_resource_list_helpers() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if path.endswith("/blueprints/bindings"):
-            assert request.url.params["namespace"] == "starter"
-            assert request.url.params["blueprint_key"] == "support"
-            return httpx.Response(200, json={"items": []})
         if path.endswith("/interactions"):
             assert request.url.params["session_id"] == "sess_1"
             assert request.url.params["status"] == "pending"
@@ -95,9 +90,6 @@ def test_org_resource_list_helpers() -> None:
         return httpx.Response(404)
 
     client = _client_with(handler)
-    assert client.list_blueprint_bindings(
-        ListBlueprintBindingsOptions(namespace="starter", blueprint_key="support")
-    ).items == []
     assert client.list_interactions(
         ListInteractionsOptions(status="pending", session_id="sess_1", inbox=True)
     ).items == []
