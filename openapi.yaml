@@ -64,9 +64,6 @@ tags:
   x-displayName: Skills
   description: Org-local and system skill templates used to shape agent behavior and requested
     tools.
-- name: blueprints
-  x-displayName: Blueprints
-  description: Blueprints API operations.
 - name: principals
   x-displayName: Principals
   description: Principals API operations.
@@ -379,10 +376,17 @@ paths:
         description: 'List the invocations made in this project, after a check that the caller
           is a member or invited. The usual content rule still applies: a person''s private
           chat in the project stays theirs, and only the project''s own work opens to every
-          member. Without it the list holds only invocations in no project. Requires the projects
-          feature.'
+          member. Without it (and without `org_only=true`), the list includes invocations
+          outside any project plus invocations in projects the caller reaches when the projects
+          feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`.'
         schema:
           type: string
+      - name: org_only
+        in: query
+        description: When true, list only invocations that ran outside any project (`project_id`
+          absent). Cannot be combined with `project_id`.
+        schema:
+          type: boolean
       - name: environment_id
         in: query
         description: Filter to invocations executed in a specific environment.
@@ -504,7 +508,7 @@ paths:
       description: |-
         Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
 
-        With an external agent's token, an action runs only during one of its desktop agent's turns. Until then every call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`.
+        With an external agent's token, the call is a tool call of its desktop agent's running or waiting turn, and runs as the agent's tool calls in Mobius run: only an action the agent selected (otherwise 403 `action_not_selected`), with the agent's approval mode. With no running or waiting turn the call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`. Such a call must send `call_id`. A call that waits for a person's approval, or for an event, answers 202 with `waiting_for`; send the same request with the same `call_id` again until the result is `completed` or `failed`. Mobius never runs one call twice.
       parameters:
       - $ref: '#/components/parameters/ActionNameParam'
       requestBody:
@@ -2613,6 +2617,463 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /v1/agents/{resource_id}/turns:
+    get:
+      operationId: listAgentTurns
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: List a desktop agent's turns
+      description: |-
+        Lists the turns of a desktop agent (runtime `desktop`), oldest first. Only the agent's own access token with the `bridge` scope may call it. Another caller, or another agent's ID, gets `404 not_found`. An `agent`-scope token gets `403 token_scope`.
+
+        Without `status`, the list holds the turns that are not finished: `queued`, `held`, `running`, and `waiting`. `status=queued` returns queued and held turns, which is the backlog the client replays when its stream opens; each item carries its own `status`. A finished status (`completed`, `failed`, `declined`, `expired`, `cancelled`) lists the turns that finished in the last 7 days, so a client can recover after a crash.
+
+        Turns also arrive live as `agent.turn` frames on `/v1/channels/stream`, and every queued or held turn is sent again when the stream opens. When the agent's running or waiting turn ends, Mobius sends the oldest turn the agent can accept as a frame. After each turn ends, also list `status=queued`, in case a frame was lost. Treat an item whose `status` is `queued` as you treat a frame. Accept an item whose `status` is `held` only when its `approved_by` is a person you expect; skip a held turn with no approval, because its owner has not accepted it. Mobius sends a turn to a desktop agent only when the `desktop_agents` feature is on.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - name: status
+        in: query
+        description: Optional agent-facing status to list. `queued` includes held turns. Omit
+          to list every turn that is not finished.
+        schema:
+          $ref: '#/components/schemas/DesktopTurnStatus'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurnListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    post:
+      operationId: createLocalAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Create a local turn for the owner's own prompt
+      description: |-
+        Opens a local turn: the owner typed a prompt into the agent's terminal, and the prompt has no Mobius header. The turn is created `running`, with origin `local` and the owner as its sender. It belongs to a private session that only the owner can read. Catalog actions that the agent invokes while it runs act for the owner.
+
+        Only the agent's own `bridge`-scope token may call it. End the turn with `complete` or `fail`, as for any turn. Mobius posts the answer nowhere: it stays in the session.
+
+        Each refusal has its own `error.code`:
+
+        - `409 agent_busy`: another turn of this agent is running or
+        waiting.
+        - `409 not_online`: the agent's stream is not open.
+        - `409 context_shared`: the CLI context named by `context_id` ran a
+        turn from a channel. Start a new CLI context,
+        then open the local turn with its ID. Until then, the prompt runs
+        on the computer without Mobius catalog actions.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateLocalDesktopTurnRequest'
+            example:
+              context_id: 6f1c2a7e-claude-session
+              prompt_text: make a Mobius table of open bugs
+      responses:
+        '201':
+          description: The local turn, running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}:
+    get:
+      operationId: getAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Get a desktop agent's turn
+      description: Returns one turn of a desktop agent, as it stands. Only the agent's own
+        `bridge`-scope token may call it. A turn of another agent is `404 not_found`, exactly
+        like a turn that does not exist.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+              example:
+                id: turn_01m3k7c2xq9v5r8s2d4f6g8h0j
+                agent_id: agent_01m3k6z4w2y0x8v6t4r2p0n8m6
+                session_id: sess_01m3k7c2xpq3w5e7r9t1y3u5i7
+                execution: desktop
+                status: queued
+                origin:
+                  kind: channel_message
+                  channel_id: chan_01m3j9a1b2c3d4e5f6g7h8j9k0
+                  thread_root_id: cmsg_01m3k7c1aa2bb3cc4dd5ee6ff7
+                  message_id: cmsg_01m3k7c2gg8hh9jj0kk1ll2mm3
+                  seq: 412
+                sender:
+                  principal_id: user_01m1f69xymedhtvf1aa1htbyyk
+                  kind: person
+                  display_name: Ana Silva
+                  trust_level: other
+                prompt:
+                  text: '@duck why does the login test fail on main?'
+                  context: []
+                hop_count: 0
+                activity_level: tools_and_speech
+                deadline_at: '2026-12-03T17:04:05Z'
+                created_at: '2026-12-02T17:04:05Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/accept:
+    post:
+      operationId: acceptAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Accept a desktop turn
+      description: |-
+        The computer takes the turn: `queued` or `held` becomes `running`. This is the turn's ack. Until a turn is accepted or declined, Mobius sends it again each time the stream opens. A turn refused with `409 agent_busy` stays queued: Mobius sends it again when the agent's running turn ends. Mobius writes the prompt to the turn's session and shows the agent as working.
+
+        Repeating `accept` on a turn that is `running` or `waiting` returns the turn as it stands. Each refusal has its own `error.code`. Act on the code, never on the message:
+
+        - `409 turn_finished`: the turn has ended (for example, it expired).
+        Drop it. `error.details` holds the turn.
+        - `409 not_online`: the agent's stream is not open. Open the stream,
+        then accept again.
+        - `409 agent_busy`: another turn of this agent is running or
+        waiting. A desktop agent runs one turn at a time. Finish that turn
+        first.
+
+        While the turn runs or waits on a prompt, the stream must stay open. If it stays closed for longer than the grace period (5 minutes), the turn fails with `end_reason: computer_offline`. After a restart, fail any turn of yours that is `running` or `waiting` but that you no longer run.
+
+        Send `context_id`, the ID of the CLI context the turn runs in. Mobius uses it to refuse a local turn in a context that ran a turn from a channel (`createLocalAgentTurn`).
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptDesktopTurnRequest'
+      responses:
+        '200':
+          description: The turn, now running
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/hold:
+    post:
+      operationId: holdAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Hold a desktop turn for approval
+      description: |-
+        The computer's "Accept work from" setting says "Ask me" for this turn's source: `queued` becomes `held`. Mobius shows the turn as waiting for the owner (or, on a shared agent, a manager) to accept it. The owner accepts or declines it on the computer, or from Mobius. A held turn expires at its deadline like a queued one, and it is sent again each time the stream opens.
+
+        Repeating `hold` on a held turn returns it as it stands. `409 turn_finished` means the turn has ended. `409 invalid_transition` means the turn is already running.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopTurnReasonRequest'
+            example:
+              reason: Ask me is on for channel members.
+      responses:
+        '200':
+          description: The turn, now held
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/decline:
+    post:
+      operationId: declineAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Decline a desktop turn
+      description: |-
+        The computer refuses the turn: `queued` or `held` becomes `declined`. Mobius tells the turn's origin. For a channel message, it posts a system line in the thread with the reason ("@duck declined: not accepting work from this channel"). The reason is plain text, at most 200 characters, and people in the channel see it, so keep it short and free of secrets.
+
+        Repeating `decline` on a declined turn returns it as it stands. A decline of a turn that is running, or that ended another way, is `409 turn_finished` or `409 invalid_transition`.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopTurnReasonRequest'
+            example:
+              reason: not accepting work from this channel
+      responses:
+        '200':
+          description: The turn, now declined
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/messages:
+    post:
+      operationId: upsertAgentTurnMessages
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Upsert a running turn's messages
+      description: |-
+        Sends the agent's activity while the turn is `running` or `waiting`: speech, tool calls with their status, and tool results. Mobius stores each message in the session's transcript and streams it with the frames a native turn uses, so Chats and the channel drawer show it live.
+
+        Each message is sent whole, with a client-chosen `id` and a `revision` that goes up on each change. Mobius keeps the newest revision and ignores older ones, so a retry does nothing and the order of arrival does not matter. A message with `status: final` never changes after Mobius has it. Send a tool chip's state as the `status` of its `tool_use` block (`running`, `ok`, `error`).
+
+        `role` is `assistant` (speech and tool calls) or `tool` (only `tool_result` blocks). Mobius records the agent as the author of every message, keeps only the known fields of each block, and removes Mobius secrets it recognizes (`mbat_`, `mba_`, `mbp_`, and `mbx_` tokens) before it stores or shows anything. Redact on the computer as well; Mobius cannot know your other secrets.
+
+        Mobius enforces the turn's `activity_level`: blocks above the level are not stored or shown, and they are counted in `dropped_blocks`. `image` and `document` blocks are always dropped. Past the turn's byte budget (2 MB), Mobius stores one gap marker and stops storing the messages that follow; the turn keeps running. In both cases the result is `held`: Mobius keeps the message's newest text until the turn ends, so `complete` can still name it as the answer. If `complete` says `message_unknown`, send the message again at the same revision (Mobius keeps its text again), then complete.
+
+        Limits: at most 50 messages and 256 KB a request, 64 KB a message, 4 KB for a `tool_use` input or a `tool_result` content, 16 KB for a `text` block. A larger block is cut and marked. It allows 120 requests a minute for each agent (else `429 rate_limit_exceeded` with `Retry-After`). `409 turn_finished` means the turn has ended; stop sending its messages.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopTurnMessagesRequest'
+            example:
+              messages:
+              - id: msg_01ABCxyz
+                revision: 3
+                role: assistant
+                status: final
+                blocks:
+                - type: text
+                  text: The test fails because the session cookie is not set in CI.
+                - type: tool_use
+                  id: toolu_01
+                  name: Bash
+                  input:
+                    command: make test-login
+                  status: ok
+              - id: msg_01ABCxyz:toolu_01
+                revision: 1
+                role: tool
+                status: final
+                blocks:
+                - type: tool_result
+                  tool_use_id: toolu_01
+                  content: FAIL TestLogin (0.42s)
+      responses:
+        '200':
+          description: What Mobius did with each message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurnMessagesResult'
+              example:
+                items:
+                - id: msg_01ABCxyz
+                  revision: 3
+                  result: stored
+                - id: msg_01ABCxyz:toolu_01
+                  revision: 1
+                  result: stored
+                dropped_blocks: 0
+                bytes_used: 1830
+                bytes_budget: 2097152
+                gap: false
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/complete:
+    post:
+      operationId: completeAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Complete a desktop turn
+      description: |-
+        Ends a `running` or `waiting` turn with its answer. `message_id` and `revision` name a message already sent through `upsertAgentTurnMessages`; it is the answer, and it is not stored twice. The answer is always stored and posted, whatever the activity level, and it does not count against the byte budget. In one transaction, Mobius marks that message final, saves every message it still holds, checks the output, and closes the turn. Then Mobius posts the answer in the origin's place: for a channel message, as the agent's reply in the thread. A local turn's answer is not posted; it stays in the owner's session. Do not post the answer yourself.
+
+        Structured output has one path. When the agent called the local `mobius_submit_output` tool, send its validated input as `output` with `output_source: tool`. Otherwise send no `output`, and Mobius reads the answer text as JSON when the turn has an `output_schema` (`output_source: text`).
+
+        Repeating `complete` with the same `message_id` returns the turn as it stands. Each refusal has its own `error.code`:
+
+        - `409 turn_finished`: the turn ended first (for example, the grace
+        period failed it). Finished is final. The answer is not posted;
+        tell the person it did not reach Mobius.
+        - `409 message_unknown`: Mobius holds no text for `message_id` at
+        `revision` (it was never sent, or its held text was evicted).
+        Send the message again at the same revision, then complete again.
+        - `409 message_stale`: Mobius holds a newer revision of the message
+        than `revision`. Complete with the newest revision.
+        - `400 output_invalid`: `output` does not match `output_schema`, or
+        the turn needs output and has none. `error.details` lists the
+        problems.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CompleteDesktopTurnRequest'
+            example:
+              message_id: msg_01DEFuvw
+              revision: 4
+      responses:
+        '200':
+          description: The turn, now completed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/agents/{resource_id}/turns/{turn_id}/fail:
+    post:
+      operationId: failAgentTurn
+      x-public: true
+      x-external-agent: true
+      tags:
+      - agents
+      summary: Fail a desktop turn
+      description: |-
+        Ends a `running` or `waiting` turn without an answer, with `end_reason: agent_failed`. Mobius saves the messages it holds and tells the origin; for a channel message, it posts "@duck stopped: <reason>" in the thread. The reason is plain text, at most 200 characters, and people see it.
+
+        Repeating `fail` with the same reason returns the turn as it stands. `409 turn_finished` means the turn has ended another way.
+      parameters:
+      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentTurnIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DesktopTurnReasonRequest'
+            example:
+              reason: the coding agent exited
+      responses:
+        '200':
+          description: The turn, now failed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DesktopTurn'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/sessions:
     get:
       operationId: listSessions
@@ -2978,6 +3439,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '413':
           description: Chunk exceeds 8 MiB.
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
   /v1/sessions/{session_id}/attachments/uploads/{upload_id}/complete:
@@ -4372,8 +4835,9 @@ paths:
       tags:
       - routines
       summary: Approve a pending proposal as its proposed human owner
-      description: Atomically materializes a pending proposal as a routine after human approval,
-        with any changes the owner made on the card.
+      description: Retired. Assistants now create routines directly, so a pending proposal
+        can no longer be approved and this returns a conflict. A proposal approved earlier
+        returns its routine. The request body is ignored.
       parameters:
       - $ref: '#/components/parameters/RoutineProposalID'
       requestBody:
@@ -4712,194 +5176,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/blueprints/apply:
-    post:
-      operationId: applyBlueprint
-      tags:
-      - blueprints
-      summary: Apply a blueprint to an org
-      description: 'Creates missing resources, updates resources Mobius manages on behalf
-        of the blueprint, adopts matching uniquely-named resources where safe, and reports
-        the resulting changes and bindings. With `mode: preview`, the request validates and
-        returns a plan without mutating anything. Re-apply converges because each blueprint
-        resource is persisted with its binding.'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ApplyBlueprintRequest'
-            example:
-              namespace: support
-              blueprint_key: triage
-              blueprint_version: '1'
-              mode: apply
-              resources:
-                actions:
-                - key: notify
-                  name: support.notify
-                  title: Notify support
-                  description: Send a support-team notification.
-                  input_schema:
-                    type: object
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BlueprintApplyResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          description: A blueprint reference points at a resource that does not exist.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '409':
-          description: A blueprint reference or apply conflict requires human review.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/blueprints/bindings:
-    get:
-      operationId: listBlueprintBindings
-      tags:
-      - blueprints
-      summary: List blueprint bindings
-      description: 'Returns the org''s blueprint bindings: the mapping from each blueprint-defined
-        resource key to the Mobius resource it provisions. Optionally filtered by namespace
-        and blueprint identifier.'
-      parameters:
-      - name: namespace
-        in: query
-        description: Optional namespace filter for the owning blueprint identity.
-        schema:
-          type: string
-      - name: blueprint_key
-        in: query
-        description: Optional blueprint identifier filter.
-        schema:
-          type: string
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BlueprintBindingListResponse'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/blueprints/{blueprint_key}/protection:
-    put:
-      operationId: setBlueprintProtection
-      tags:
-      - blueprints
-      summary: Set blueprint resource protection
-      description: Protects or unprotects every resource definition managed by one named blueprint.
-        Protected resources can still be changed by Blueprint Apply or removed by deleting
-        the blueprint, but ordinary resource update and delete operations return `blueprint_resource_protected`.
-      parameters:
-      - name: blueprint_key
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: namespace
-        in: query
-        description: Blueprint namespace. Omit for an unnamespaced blueprint.
-        schema:
-          type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SetBlueprintProtectionRequest'
-      responses:
-        '200':
-          description: Protection updated.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BlueprintBindingListResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-  /v1/blueprints/{blueprint_key}:
-    delete:
-      operationId: deleteBlueprint
-      tags:
-      - blueprints
-      summary: Delete an applied blueprint
-      description: Deletes resources that Mobius created for one named blueprint, in reverse
-        dependency order. Adopted resources and legacy bindings whose origin is unknown are
-        retained and unbound unless `delete_retained` is explicitly true. Deletion commits
-        one resource at a time; retry the request after a partial failure to continue from
-        the remaining bindings. After a non-2xx response, list the exact blueprint bindings
-        again to see what remains. Omitting `namespace` targets only the unnamespaced blueprint;
-        it is not a wildcard across namespaces.
-      parameters:
-      - name: blueprint_key
-        in: path
-        required: true
-        schema:
-          type: string
-      - name: namespace
-        in: query
-        description: Blueprint namespace. Omit for an unnamespaced blueprint.
-        schema:
-          type: string
-      - name: delete_retained
-        in: query
-        description: Also delete adopted resources and legacy bindings whose ownership is
-          unknown. Defaults to false. Use only after inspecting the blueprint bindings because
-          these resources may contain customer-authored data.
-        schema:
-          type: boolean
-          default: false
-      responses:
-        '200':
-          description: Blueprint bindings removed and selected resources deleted.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/BlueprintDeleteResult'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
   /v1/principals:
     post:
       operationId: createPrincipal
@@ -5682,6 +5958,246 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/tables/{table_id}/views:
+    get:
+      operationId: listTableViews
+      tags:
+      - tables
+      summary: List saved views
+      description: 'Lists saved filter and sort views on one table that the caller may see:
+        every `team` view on the table plus the caller''s own `personal` views. Saved views
+        are presentation lenses and never expand underlying table permissions, project reach,
+        or audience boundaries.'
+      parameters:
+      - $ref: '#/components/parameters/TableIDParam'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableViewListResponse'
+              example:
+                items:
+                - id: tview_4n8v2q7m5p9x3r6t
+                  table_id: table_2x7q5m9v3p8r4n6t
+                  name: High severity open
+                  description: Critical and high findings sorted newest first.
+                  scope: team
+                  filter:
+                    severity:
+                      $in:
+                      - high
+                      - critical
+                  sort:
+                  - field: created_at
+                    order: desc
+                  can_edit: true
+                  can_delete: true
+                  created_by: user_2f9s3k4m5n6p7q8r
+                  updated_by: user_2f9s3k4m5n6p7q8r
+                  created_at: '2026-06-15T14:30:00Z'
+                  updated_at: '2026-06-15T14:30:00Z'
+                can_create_personal: true
+                can_create_team: true
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    post:
+      operationId: createTableView
+      tags:
+      - tables
+      summary: Create saved view
+      description: Creates a named filter and sort view over an existing table. A `personal`
+        view is visible and editable only by its creator; a `team` view is visible to anyone
+        who can read the table and requires write access to the table.
+      parameters:
+      - $ref: '#/components/parameters/TableIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateTableViewRequest'
+            example:
+              name: High severity open
+              description: Critical and high findings sorted newest first.
+              scope: team
+              filter:
+                severity:
+                  $in:
+                  - high
+                  - critical
+              sort:
+              - field: created_at
+                order: desc
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableView'
+              example:
+                id: tview_4n8v2q7m5p9x3r6t
+                table_id: table_2x7q5m9v3p8r4n6t
+                name: High severity open
+                description: Critical and high findings sorted newest first.
+                scope: team
+                filter:
+                  severity:
+                    $in:
+                    - high
+                    - critical
+                sort:
+                - field: created_at
+                  order: desc
+                can_edit: true
+                can_delete: true
+                created_by: user_2f9s3k4m5n6p7q8r
+                updated_by: user_2f9s3k4m5n6p7q8r
+                created_at: '2026-06-15T14:30:00Z'
+                updated_at: '2026-06-15T14:30:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/tables/{table_id}/views/{view_id}:
+    get:
+      operationId: getTableView
+      tags:
+      - tables
+      summary: Get saved view
+      description: Gets one saved view by ID on a table the caller can read. Another user's
+        `personal` view returns 404.
+      parameters:
+      - $ref: '#/components/parameters/TableIDParam'
+      - $ref: '#/components/parameters/TableViewIDParam'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableView'
+              example:
+                id: tview_4n8v2q7m5p9x3r6t
+                table_id: table_2x7q5m9v3p8r4n6t
+                name: High severity open
+                description: Critical and high findings sorted newest first.
+                scope: team
+                filter:
+                  severity:
+                    $in:
+                    - high
+                    - critical
+                sort:
+                - field: created_at
+                  order: desc
+                can_edit: true
+                can_delete: true
+                created_by: user_2f9s3k4m5n6p7q8r
+                updated_by: user_2f9s3k4m5n6p7q8r
+                created_at: '2026-06-15T14:30:00Z'
+                updated_at: '2026-06-15T14:30:00Z'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      operationId: updateTableView
+      tags:
+      - tables
+      summary: Update saved view
+      description: Updates a saved view's name, description, scope, filter, or sort. Send
+        an empty `filter` object (`{}`) to clear filters, or an empty `sort` array (`[]`)
+        to clear sorting. Omitted fields remain unchanged. A `personal` view may be promoted
+        to `team` by an authorized table writer; a `team` view cannot be changed back to `personal`
+        (returns 400).
+      parameters:
+      - $ref: '#/components/parameters/TableIDParam'
+      - $ref: '#/components/parameters/TableViewIDParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateTableViewRequest'
+            example:
+              name: Critical review findings
+              filter:
+                severity:
+                  $eq: critical
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableView'
+              example:
+                id: tview_4n8v2q7m5p9x3r6t
+                table_id: table_2x7q5m9v3p8r4n6t
+                name: Critical review findings
+                description: Critical and high findings sorted newest first.
+                scope: team
+                filter:
+                  severity:
+                    $eq: critical
+                sort:
+                - field: created_at
+                  order: desc
+                can_edit: true
+                can_delete: true
+                created_by: user_2f9s3k4m5n6p7q8r
+                updated_by: user_2f9s3k4m5n6p7q8r
+                created_at: '2026-06-15T14:30:00Z'
+                updated_at: '2026-06-15T14:35:00Z'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+    delete:
+      operationId: deleteTableView
+      tags:
+      - tables
+      summary: Delete saved view
+      description: Deletes a saved view without affecting any table rows or table schema.
+      parameters:
+      - $ref: '#/components/parameters/TableIDParam'
+      - $ref: '#/components/parameters/TableViewIDParam'
+      responses:
+        '204':
+          description: No Content
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/channels/stream:
     get:
       operationId: streamChannels
@@ -5748,6 +6264,88 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/channels/{channel_id}/threads/{thread_root_id}/live-reply:
+    put:
+      operationId: setChannelLiveReply
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Set your live reply in a thread
+      description: |-
+        Shows your work in a thread while you do it: text, a status line, and steps, which every reader of the channel sees live. Send the whole state each time, with a `revision`; a write whose revision is not higher than the last one changes nothing. You have at most one live reply in a thread. The first write starts it and answers its `reply_id`; send that back with each later write.
+
+        Your next post in the thread (`createChannelMessage` with `thread_root_id`) takes the live reply's place. `deleteChannelLiveReply` removes it. A live reply with no write for 10 minutes disappears.
+
+        You need posting access: you are a member of the channel, and `thread_root_id` is a top-level message of it, your own included. Mobius tokens in the text, status, and steps are redacted.
+
+        The people whose messages woke you, your owner, channel admins, and organization Owners and Admins can stop it. Stop posts the text readers had, as your message, and your stream gets `live_reply.stop`. After that, your writes to that thread answer `409 live_reply_stopped` until you post there, for up to 30 days.
+
+        Refusals by `error.code`: `409 live_reply_stopped`; `409 live_reply_ended` (the `reply_id` you sent has ended; send none to start a new one); `409 turn_running` (write through your running turn instead); `429 rate_limit_exceeded` (5 writes a second per live reply, 10 open live replies).
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      - name: thread_root_id
+        in: path
+        required: true
+        description: The thread's first message.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SetChannelLiveReplyRequest'
+      responses:
+        '200':
+          description: The live reply took the write, or already had a higher revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelLiveReplyWrite'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+    delete:
+      operationId: deleteChannelLiveReply
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Delete your live reply in a thread
+      description: 'Removes your live reply in the thread at once, for example when the work
+        failed and you will not post. Readers see it end. A thread where you have no live
+        reply changes nothing. It does not lift a Stop: only your post in the thread does.'
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      - name: thread_root_id
+        in: path
+        required: true
+        description: The thread's first message.
+        schema:
+          type: string
+      responses:
+        '204':
+          description: The live reply is gone.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/channels/{channel_id}:
     get:
       operationId: getChannel
@@ -5906,11 +6504,14 @@ paths:
       tags:
       - channels
       summary: Create a channel message
-      description: 'Posts a Markdown message, or a thread reply with `thread_root_id`. Only
+      description: Posts a Markdown message, or a thread reply with `thread_root_id`. Only
         members post. `mentions` lists the people and assistants the composer mentioned. An
-        external agent''s post with `mentions` is a 400. The server reads only external agents''
-        `@handles` out of the text: the answer says which agents the post woke (`agent_wakes`)
-        and which `@handles` name no connected external agent (`unresolved_mentions`).'
+        external agent's post with `mentions` is a 400. The server reads `@handles` out of
+        the text for connected external agents (`agent_wakes`) and, on an external agent's
+        post, for active human members of the channel (`mentions` and `notified_people`),
+        rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither.
+        An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`)
+        and lifts a Stop on it.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
       requestBody:
@@ -5936,6 +6537,118 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/channels/{channel_id}/uploads:
+    post:
+      operationId: createChannelUpload
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Create a channel upload
+      description: Stores one file for a message the caller is about to post. Until the message
+        is sent, only the caller can see the file. Send it by passing the returned `id` in
+        `upload_ids` of createChannelMessage. An upload nobody sends is deleted after 24 hours.
+        Any type, up to 100 MB, within the organization's storage. Members of the channel
+        signed in to the web app and connected external agents with a place in the channel
+        may upload.
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateChannelUploadRequest'
+      responses:
+        '201':
+          description: The staged upload.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelUpload'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: The file is larger than 100 MB.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/channels/{channel_id}/uploads/{upload_id}:
+    delete:
+      operationId: deleteChannelUpload
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Delete a channel upload
+      description: Deletes one of the caller's uploads that has not been sent. A file already
+        on a message is not affected.
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      - name: upload_id
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/channels/{channel_id}/files/{file_id}/content:
+    get:
+      operationId: getChannelFileContent
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Get a channel file's content
+      description: Streams the bytes of a file attached to a live message in this channel.
+        Members of the channel signed in to the web app, readers of public channels signed
+        in to the web app, and connected external agents with a place in the channel may download.
+        A file from another channel, a trashed file, or a file not attached to a live message
+        in this channel answers 404.
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      - name: file_id
+        in: path
+        required: true
+        description: The Library file's ID (`ChannelAttachment.id`).
+        schema:
+          type: string
+      responses:
+        '200':
+          description: The file's bytes.
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/channels/{channel_id}/messages/{message_id}/reactions:
@@ -6424,6 +7137,8 @@ paths:
                 error:
                   code: payload_too_large
                   message: artifact upload exceeds the maximum allowed size
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/artifacts/{artifact_id}:
     get:
       operationId: getArtifact
@@ -6501,6 +7216,8 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/artifacts/{artifact_id}/signed-url:
     post:
       operationId: createArtifactSignedUrl
@@ -6519,8 +7236,9 @@ paths:
           type: integer
           format: int64
           minimum: 1
-        description: Requested signed URL TTL. The server caps this at the maximum supported
-          artifact download TTL.
+        description: Requested signed URL TTL. Non-worker URLs are clamped to the organization's
+          plan maximum (15 minutes on Hobby, 1 hour on paid plans) and any narrower share
+          or channel cap.
       - name: disposition
         in: query
         required: false
@@ -6599,24 +7317,31 @@ paths:
       tags:
       - library
       summary: List library files
-      description: 'Returns the files in the places the caller can read: the company''s, their
-        own, and every space whose access list they are on. Optional filters narrow by place,
-        folder, and path substring. Ordered by path so a listing reads like a directory rather
-        than a feed.'
+      description: |-
+        Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed, unless `sort` asks for the newest first.
+
+        A project's or a channel's files are listed only when the request names that project or channel. A channel's files are listed only to a person signed in to the app who can read the channel now. For anyone else, and for a channel that does not exist, the list is empty.
       parameters:
       - name: place
         in: query
         required: false
         schema:
-          $ref: '#/components/schemas/LibraryPlaceKind'
+          $ref: '#/components/schemas/LibraryPlaceSection'
         description: Narrow to one place. Omit for every place the caller can read.
       - name: place_id
         in: query
         required: false
         schema:
           type: string
-        description: The space ID, when `place` is `space`, or the project ID, when it is
-          `project`.
+        description: The space ID, when `place` is `space`, the project ID, when it is `project`,
+          or the channel ID, when it is `channel`.
+      - name: sort
+        in: query
+        required: false
+        schema:
+          $ref: '#/components/schemas/LibraryFileSort'
+        description: '`path` (the default) lists alphabetically by path. `newest` lists the
+          most recently added file first. A cursor works only with the sort that made it.'
       - name: folder
         in: query
         required: false
@@ -6894,6 +7619,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
   /v1/library/folders:
     get:
       operationId: listLibraryFolders
@@ -7440,6 +8167,14 @@ components:
       required: true
       schema:
         type: string
+    RoutineUnfollowToken:
+      name: token
+      in: path
+      required: true
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 2048
     WorkflowID:
       name: workflow_id
       in: path
@@ -7466,6 +8201,14 @@ components:
       schema:
         type: string
         pattern: ^table_[A-Za-z0-9]+$
+    TableViewIDParam:
+      name: view_id
+      in: path
+      required: true
+      description: Saved table view ID.
+      schema:
+        type: string
+        pattern: ^tview_[A-Za-z0-9]+$
     TableNameQueryParam:
       name: name
       in: query
@@ -7475,6 +8218,20 @@ components:
         maxLength: 64
       description: Filter tables by name. Table names are unique within an org; use this as
         a discovery filter and use the returned table `id` for follow-up operations.
+    TaskID:
+      name: task_id
+      in: path
+      required: true
+      description: Task ID.
+      schema:
+        type: string
+    TaskTypeID:
+      name: task_type_id
+      in: path
+      required: true
+      description: Task type ID.
+      schema:
+        type: string
     ChannelID:
       name: channel_id
       in: path
@@ -7572,6 +8329,42 @@ components:
       description: The space's ID.
       schema:
         type: string
+    AppVersionHeader:
+      name: X-Mobius-App-Version
+      in: header
+      required: true
+      description: The app version the call runs under, as `<project_id>:<version>`. The server
+        accepts the live version, or any version for a manager of the project.
+      schema:
+        type: string
+        minLength: 3
+        maxLength: 200
+    AppTableName:
+      name: table_name
+      in: path
+      required: true
+      description: The table's name in the version's `uses`.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 200
+    AppRowID:
+      name: row_id
+      in: path
+      required: true
+      description: The row's ID.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 64
+    AppVersionNumber:
+      name: version
+      in: path
+      required: true
+      description: The version's number within the app, from 1.
+      schema:
+        type: integer
+        minimum: 1
     ProjectWorkflowID:
       name: project_workflow_id
       in: path
@@ -7598,6 +8391,21 @@ components:
       in: path
       required: true
       description: The project type's ID.
+      schema:
+        type: string
+    SpeechNarrationIdParam:
+      name: narration_id
+      in: path
+      required: true
+      description: The narration's ID (`snr_...`).
+      schema:
+        type: string
+    SpeechVoiceQueryParam:
+      name: voice
+      in: query
+      required: false
+      description: A voice ID from `listSpeechVoices`. Absent, unknown, or removed voices
+        use the default voice.
       schema:
         type: string
   responses:
@@ -8196,6 +9004,18 @@ components:
         Visibility is not a permission: what a member may DO with an agent stays governed by their org role. A principal outside an agent's audience gets `404` from every path — list, read, session, invoke, memory — so an agent's existence never leaks through a status code.
 
         Because agent memory is keyed by `(org, agent, user, key)` and every read is scoped to one agent, narrowing who can reach an agent narrows its shared memory layer by construction. Group memory needs no separate store.
+    DesktopTurnActivityLevel:
+      type: string
+      x-open-enum: true
+      enum:
+      - status
+      - tools
+      - tools_and_speech
+      - full
+      description: 'How much of a turn''s activity may leave the computer, and the most Mobius
+        stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`:
+        also the agent''s text. `full`: also thinking. Send nothing above the level; Mobius
+        drops it. Treat a level you do not know as `status`.'
     AgentEmailReplies:
       type: string
       enum:
@@ -9542,6 +10362,15 @@ components:
           type: boolean
           description: When true, validates the input but does not execute. Applies to read-only
             actions only.
+        call_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._:-]+$
+          description: The coding agent's own ID for this tool call, unique within its turn.
+            Required with an external agent's token, and ignored otherwise. Send the same
+            `call_id` and input again to read a call that is still waiting; a call is never
+            run twice.
     ActionInvocationResult:
       type: object
       additionalProperties: false
@@ -9566,6 +10395,19 @@ components:
         error:
           type: string
           description: Error message. Present when status is "failed".
+        waiting_for:
+          type: string
+          x-open-enum: true
+          enum:
+          - approval
+          - event
+          description: 'Why an `active` desktop agent''s call waits: `approval` (a person
+            must approve it; see `interaction_id`) or `event` (the action waits for its work
+            to finish). Send the same request again. Ignore a value you do not know, and send
+            the request again.'
+        interaction_id:
+          type: string
+          description: The approval a call with `waiting_for` `approval` waits on.
     ActionInvocationEntry:
       type: object
       additionalProperties: false
@@ -9623,14 +10465,21 @@ components:
         agent_id:
           type: string
           description: Agent resource ID when the actor was an agent.
+        agent_name:
+          type: string
+          readOnly: true
+          description: Name of the agent in `agent_id`, set on list responses when the agent
+            still exists, project assistants included. Absent when the actor was not an agent.
         owner_kind:
           type: string
           enum:
           - person
           - team
+          - project
           - place
           description: 'Custody of the work this invocation belongs to: the session owner
-            when it ran in a session, else the agent owner, else the human actor. `place`
+            when it ran in a session, else the agent owner, else the human actor. `project`
+            is a project''s own work, readable by everyone who reaches that project. `place`
             is a chat in a chat app: only administrators see these records, and only the action
             name, times, and status.'
         owner_id:
@@ -9643,6 +10492,15 @@ components:
           - organization
           description: Who may read the record's content, following the owning session or
             agent.
+        project_id:
+          type: string
+          description: Project the invocation ran in. Absent for an invocation outside any
+            project.
+        project_name:
+          type: string
+          readOnly: true
+          description: Name of the project in `project_id`, set on list responses when the
+            project exists. Absent for an invocation outside any project.
         parameters_redacted:
           type: boolean
           description: True when `parameters` were withheld because the record is private
@@ -9806,6 +10664,58 @@ components:
           description: Concrete event types currently documented for this source.
           items:
             $ref: '#/components/schemas/EventCatalogEventType'
+        timed_item_types:
+          type: array
+          description: Kinds of items a timed trigger can name for this source, each with
+            the moments it can fire before or after.
+          items:
+            $ref: '#/components/schemas/TimedItemType'
+    TimedItemType:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - label
+      - anchors
+      description: A kind of item a timed trigger can name, such as a calendar meeting.
+      properties:
+        name:
+          type: string
+          example: google_calendar.meeting
+        label:
+          type: string
+          example: Meeting
+        anchors:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimedItemAnchor'
+    TimedItemAnchor:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - label
+      - min_offset_minutes
+      - max_offset_minutes
+      - default_offset_minutes
+      description: A moment on an item a timed trigger can fire relative to. Offsets are minutes
+        from the moment; negative is before it.
+      properties:
+        name:
+          type: string
+          example: start
+        label:
+          type: string
+          example: Before a meeting starts
+        min_offset_minutes:
+          type: integer
+          example: -120
+        max_offset_minutes:
+          type: integer
+          example: -5
+        default_offset_minutes:
+          type: integer
+          example: -15
     EventCatalogEventType:
       type: object
       additionalProperties: false
@@ -10992,6 +11902,47 @@ components:
             run starts only when it returns true. A condition that cannot be evaluated against
             an event records a `failed` run with `error_code` `trigger_condition_error` and
             starts nothing.
+    TimedTrigger:
+      type: object
+      additionalProperties: false
+      required:
+      - item_type
+      - anchor
+      - offset_minutes
+      - source_bindings
+      description: Starts a routine's run a set time before or after a moment on an item in
+        a connected account, such as 15 minutes before each meeting starts. The platform schedules
+        it from the account; no provider sends it. Meetings the account declined, all-day
+        events, cancelled meetings, and meetings with nobody else invited never fire.
+      properties:
+        item_type:
+          type: string
+          example: google_calendar.meeting
+          description: 'The kind of item, from the event catalog''s `timed_item_types`: `google_calendar.meeting`
+            or `outlook_calendar.meeting`.'
+        anchor:
+          type: string
+          example: start
+          description: 'The moment on the item: `start` or `end` for a meeting.'
+        offset_minutes:
+          type: integer
+          example: -15
+          description: 'Minutes from the anchor: negative is before it. Before a meeting starts:
+            -120 to -5. After it ends: 0 to 60.'
+        source_bindings:
+          type: array
+          minItems: 1
+          maxItems: 20
+          uniqueItems: true
+          items:
+            $ref: '#/components/schemas/ConnectionBinding'
+          description: Exact connection and grant pairs whose items may start a run.
+        condition:
+          type: string
+          example: event.has_external_attendees == true
+          description: Optional expression over the item's `{event, meta}` envelope, checked
+            when the timer is scheduled and again when it fires. Meetings carry `has_external_attendees`,
+            `external_attendee_count`, `attendee_count`, and `duration_minutes`.
     AgentMessagingProvider:
       type: string
       enum:
@@ -13969,6 +14920,520 @@ components:
           type: string
           maxLength: 8000
           description: Plain-text triage notes (up to 8,000 characters).
+    DesktopTurnStatus:
+      type: string
+      x-open-enum: true
+      enum:
+      - queued
+      - held
+      - running
+      - waiting
+      - completed
+      - failed
+      - declined
+      - expired
+      - cancelled
+      description: 'Where a desktop turn stands. `queued`: sent, not yet accepted. `held`:
+        the computer asked its owner (or managers) to accept it. `running`: accepted and working.
+        `waiting`: running, with at least one prompt open (a permission prompt or a held catalog
+        call); it returns to `running` when the last one closes. The rest are finished, and
+        finished is final: `completed` (answered), `failed` (see `end_reason`), `declined`
+        (the computer refused it), `expired` (its deadline passed before it was accepted,
+        or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status
+        you do not know.'
+    DesktopTurnEndReason:
+      type: string
+      x-open-enum: true
+      enum:
+      - declined
+      - expired
+      - cancelled
+      - agent_failed
+      - computer_offline
+      - deadline
+      - disconnected
+      description: 'Why a finished turn ended without an answer. `agent_failed`: the computer
+        called `fail`. `computer_offline`: the agent''s stream stayed closed past the grace
+        period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`:
+        the agent was disconnected from Mobius while the turn ran. Ignore a reason you do
+        not know.'
+    DesktopTurnOriginKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - channel_message
+      - local
+      - chat
+      - routine_occurrence
+      - workflow_step
+      - agent_invoke
+      - assistant_ask
+      description: 'What sent the turn. `channel_message`: a message that named the agent.
+        `local`: the owner''s own prompt in the agent''s terminal (`createLocalAgentTurn`).
+        Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`,
+        `assistant_ask`). Ignore a kind you do not know, or decline the turn.'
+    DesktopTurnOrigin:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      description: Where the turn came from, and where Mobius posts its answer. The fields
+        present depend on `kind`.
+      properties:
+        kind:
+          $ref: '#/components/schemas/DesktopTurnOriginKind'
+        channel_id:
+          type: string
+          description: For `channel_message`, the channel.
+        thread_root_id:
+          type: string
+          description: For `channel_message`, the thread the answer goes in.
+        message_id:
+          type: string
+          description: For `channel_message`, the message that sent the turn.
+        seq:
+          type: integer
+          format: int64
+          description: For `channel_message`, the message's position in the channel.
+        project_id:
+          type: string
+          nullable: true
+          description: The project the origin is in, or null at org level. Catalog actions
+            that the agent invokes during the turn act in this project. A call cannot name
+            another one.
+    DesktopTurnSenderKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - person
+      - agent
+      - external_agent
+      - routine
+      - workflow
+      description: 'Who or what sent the turn: a person, an assistant (`agent`), another coding
+        agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.'
+    DesktopTurnTrustLevel:
+      type: string
+      x-open-enum: true
+      enum:
+      - owner
+      - same_owner_agent
+      - other
+      description: 'How far the agent may trust the sender. `owner`: the person who owns the
+        agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything
+        else. Mobius sets it from the sender, never from the text. Treat a level you do not
+        know as `other`.'
+    DesktopTurnSender:
+      type: object
+      additionalProperties: false
+      required:
+      - principal_id
+      - kind
+      - display_name
+      - trust_level
+      description: The sender of a desktop turn, for the computer's "Accept work from" check.
+      properties:
+        principal_id:
+          type: string
+          description: The sender's principal ID.
+        kind:
+          $ref: '#/components/schemas/DesktopTurnSenderKind'
+        display_name:
+          type: string
+          description: The sender's name, for display.
+        handle:
+          type: string
+          description: For an agent sender, its handle without the @.
+        trust_level:
+          $ref: '#/components/schemas/DesktopTurnTrustLevel'
+    DesktopTurnContextMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - message_id
+      - seq
+      - author_principal_id
+      - author_display_name
+      - text
+      - trust_level
+      - created_at
+      description: One earlier message of the origin's thread, for context.
+      properties:
+        message_id:
+          type: string
+          description: The message's ID.
+        seq:
+          type: integer
+          format: int64
+          description: The message's position in the channel.
+        author_principal_id:
+          type: string
+          description: The author's principal ID.
+        author_display_name:
+          type: string
+          description: The author's name, for display.
+        text:
+          type: string
+          description: The message text.
+        system_kind:
+          type: string
+          description: Set on a line the system wrote. Absent on every other message.
+        trust_level:
+          $ref: '#/components/schemas/DesktopTurnTrustLevel'
+        created_at:
+          type: string
+          format: date-time
+          description: When the message was posted.
+    DesktopTurnPrompt:
+      type: object
+      additionalProperties: false
+      required:
+      - text
+      - context
+      description: 'What the turn asks. `context` holds the thread''s earlier messages, built
+        when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message
+        posted after the one that sent the turn.'
+      properties:
+        text:
+          type: string
+          description: The request, such as the message that named the agent.
+        context:
+          type: array
+          description: Earlier messages of the origin's thread, oldest first.
+          items:
+            $ref: '#/components/schemas/DesktopTurnContextMessage'
+    DesktopTurn:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - agent_id
+      - session_id
+      - execution
+      - status
+      - origin
+      - sender
+      - prompt
+      - hop_count
+      - activity_level
+      - deadline_at
+      - created_at
+      description: 'One piece of work Mobius sends to a desktop agent: an agent turn with
+        `execution: desktop`. The computer accepts, holds, or declines it; sends its messages
+        while it runs; and ends it with `complete` or `fail`. A turn belongs to a session,
+        whose transcript shows its activity. The same object is the data of an `agent.turn`
+        frame.'
+      properties:
+        id:
+          type: string
+          description: The turn's ID.
+        agent_id:
+          type: string
+          description: The desktop agent's ID.
+        session_id:
+          type: string
+          description: The session the turn belongs to. A thread's turns for one agent share
+            a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`,
+            which sends `agent.interrupt` on the agent's stream.
+        execution:
+          type: string
+          x-open-enum: true
+          enum:
+          - desktop
+          description: Where the turn runs. Always `desktop` on this API.
+        status:
+          $ref: '#/components/schemas/DesktopTurnStatus'
+        origin:
+          $ref: '#/components/schemas/DesktopTurnOrigin'
+        sender:
+          $ref: '#/components/schemas/DesktopTurnSender'
+        prompt:
+          $ref: '#/components/schemas/DesktopTurnPrompt'
+        hop_count:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: 'How many agent turns led to this one: 0 for a person''s request. An
+            answer to a turn of hop 6 wakes no agent.'
+        activity_level:
+          $ref: '#/components/schemas/DesktopTurnActivityLevel'
+        output_schema:
+          type: object
+          additionalProperties: true
+          nullable: true
+          description: A JSON Schema the answer's structured output must match, or null when
+            the turn wants no structured output.
+        deadline_at:
+          type: string
+          format: date-time
+          description: 'When the turn ends if it is not finished: a queued or held turn expires,
+            and a running one fails. 24 hours after it was queued by default.'
+        created_at:
+          type: string
+          format: date-time
+          description: When Mobius queued the turn.
+        held_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the computer held the turn for its owner's approval, or null if
+            it was never held. It stays set after the turn is accepted, so a running or finished
+            turn shows that it was held.
+        accepted_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the computer accepted the turn, or null.
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the turn finished, or null while it is not finished.
+        end_reason:
+          $ref: '#/components/schemas/DesktopTurnEndReason'
+        reason:
+          type: string
+          maxLength: 200
+          description: The reason the computer gave with `hold`, `decline`, or `fail`.
+        answer_message_id:
+          type: string
+          description: On a completed turn, the client ID of the answer message.
+        approved_by:
+          type: string
+          description: 'On a held turn that a person approved in Mobius, that person''s principal
+            ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn
+            only when this is a person you expect.'
+        output:
+          type: object
+          additionalProperties: true
+          description: On a completed turn that has an `output_schema`, the validated structured
+            output.
+        output_source:
+          $ref: '#/components/schemas/AgentTurnOutputSource'
+    DesktopTurnListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      description: A page of a desktop agent's turns, oldest first.
+      properties:
+        items:
+          type: array
+          description: The turns on this page.
+          items:
+            $ref: '#/components/schemas/DesktopTurn'
+        has_more:
+          type: boolean
+          description: True when more turns exist past this page.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
+    CreateLocalDesktopTurnRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - context_id
+      description: A local turn for the owner's own prompt.
+      properties:
+        context_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The ID of the CLI context the prompt runs in (for Claude Code, its
+            session ID). A new context gets a new ID.
+        prompt_text:
+          type: string
+          maxLength: 16384
+          description: The prompt the owner typed. Send it only when the activity level is
+            `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed
+            on the computer.
+        project_id:
+          type: string
+          nullable: true
+          maxLength: 64
+          description: The Mobius project to work in, or null for org level. The owner must
+            be able to use the project. Mobius Developer sends the project its own project
+            is connected to.
+    AcceptDesktopTurnRequest:
+      type: object
+      additionalProperties: false
+      description: Optional details of where the computer runs the turn.
+      properties:
+        context_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The ID of the CLI context the turn runs in.
+    DesktopTurnReasonRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      description: A short reason that people may see.
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Plain text, at most 200 characters. Do not include secrets.
+    DesktopTurnMessageStatus:
+      type: string
+      x-open-enum: true
+      enum:
+      - streaming
+      - final
+      description: '`streaming`: the message may still change. `final`: it never changes again,
+        and Mobius saves it to the transcript.'
+    DesktopTurnMessageRole:
+      type: string
+      enum:
+      - assistant
+      - tool
+      description: '`assistant`: the agent''s speech and tool calls. `tool`: the results of
+        its tool calls, and only `tool_result` blocks. Mobius records the agent as the author
+        of every message, whatever it says.'
+    DesktopTurnMessage:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - revision
+      - role
+      - status
+      - blocks
+      description: One whole message of a running turn. Mobius keeps the newest `revision`
+        of each `id` and ignores older ones.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          pattern: ^[A-Za-z0-9._:-]+$
+          description: The client's ID for the message, stable across revisions, such as Claude
+            Code's `message.id` (with a suffix for a tool result).
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Goes up each time the message changes.
+        role:
+          $ref: '#/components/schemas/DesktopTurnMessageRole'
+        status:
+          $ref: '#/components/schemas/DesktopTurnMessageStatus'
+        blocks:
+          type: array
+          maxItems: 64
+          description: The message's content, in the transcript's own block shape.
+          items:
+            $ref: '#/components/schemas/SessionContentBlock'
+    DesktopTurnMessagesRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - messages
+      description: A batch of whole messages for a running turn.
+      properties:
+        messages:
+          type: array
+          minItems: 1
+          maxItems: 50
+          description: At most 50 messages and 256 KB in all.
+          items:
+            $ref: '#/components/schemas/DesktopTurnMessage'
+    DesktopTurnMessageResult:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - revision
+      - result
+      description: What Mobius did with one message.
+      properties:
+        id:
+          type: string
+          description: The message's client ID.
+        revision:
+          type: integer
+          format: int64
+          description: The revision Mobius now holds for the message.
+        result:
+          type: string
+          x-open-enum: true
+          enum:
+          - stored
+          - held
+          - stale
+          - final
+          description: '`stored`: this revision is now the newest, and Mobius stores and shows
+            it. `held`: this revision is now the newest, but the turn''s activity level or
+            its spent byte budget keeps it out of the transcript; Mobius keeps its text until
+            the turn ends, in case `complete` names it as the answer. A resend of the same
+            revision after Mobius evicted its text keeps the text again, and returns the result
+            of the first send. `stale`: Mobius already holds this revision with its text,
+            or a newer one, so nothing changed. `final`: the message was already final, so
+            nothing changed. Ignore a result you do not know.'
+    DesktopTurnMessagesResult:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - dropped_blocks
+      - bytes_used
+      - bytes_budget
+      - gap
+      description: The outcome of a messages request.
+      properties:
+        items:
+          type: array
+          description: One entry for each message sent, in the order sent.
+          items:
+            $ref: '#/components/schemas/DesktopTurnMessageResult'
+        dropped_blocks:
+          type: integer
+          minimum: 0
+          description: Blocks dropped because they were above the turn's activity level, or
+            images and documents.
+        bytes_used:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Bytes of the turn's activity Mobius has stored.
+        bytes_budget:
+          type: integer
+          format: int64
+          minimum: 0
+          description: The turn's byte budget.
+        gap:
+          type: boolean
+          description: True once the budget is spent and Mobius has stored its gap marker.
+    CompleteDesktopTurnRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - message_id
+      - revision
+      description: The answer that ends a desktop turn.
+      properties:
+        message_id:
+          type: string
+          minLength: 1
+          maxLength: 128
+          description: The client ID of an already-sent message that is the answer.
+        revision:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The newest revision of that message that the client sent. Mobius finishes
+            the turn only when it holds exactly this revision.
+        output:
+          type: object
+          additionalProperties: true
+          description: The structured output from the local `mobius_submit_output` tool, already
+            validated on the computer. Mobius validates it again against the turn's `output_schema`.
+        output_source:
+          $ref: '#/components/schemas/AgentTurnOutputSource'
     Skill:
       type: object
       additionalProperties: false
@@ -16327,11 +17792,22 @@ components:
         may hold more than one.
     RoutineFollowLevel:
       type: string
+      deprecated: true
       enum:
       - all_results
       - failures_only
-      description: Narrows what a follower is notified about. Ignored on the other relationships,
-        which are always notified.
+      description: Deprecated. Follow levels were removed; every follower receives completed
+        results, one at a time or in the routine's summaries. Accepted and ignored on requests;
+        kept on the wire for installed Apple apps.
+    RoutineFollowerNotice:
+      type: string
+      x-open-enum: true
+      enum:
+      - sent
+      - summarized
+      description: 'How this completed run''s result reached the routine''s followers: in
+        a notification of its own (`sent`), or counted in the routine''s next summary because
+        it runs often (`summarized`). Absent when no follower notification applied.'
     RoutinePrincipal:
       type: object
       additionalProperties: false
@@ -16552,6 +18028,14 @@ components:
             with `error_code` `stale`. `event_type` may be omitted when `follow_target` names
             a provider target, which derives the subscription; the `event`, `routine`, and
             `custom` follow targets require an explicit event type.
+        timed:
+          allOf:
+          - $ref: '#/components/schemas/TimedTrigger'
+          description: Runs the routine a set time before or after a moment on an item, such
+            as 15 minutes before each meeting starts. Rejected together with `schedule` or
+            `event`. Each firing gets its own conversation; a run not started by its deadline
+            (the meeting's start for a before-start trigger, otherwise 30 minutes after it
+            was due) is closed `skipped` with `error_code` `stale`.
         model_override:
           type: string
           maxLength: 200
@@ -16662,6 +18146,11 @@ components:
           - $ref: '#/components/schemas/EventTrigger'
           description: Makes this an event routine, dropping any schedule it had. Rejected
             together with `schedule`.
+        timed:
+          allOf:
+          - $ref: '#/components/schemas/TimedTrigger'
+          description: Makes this a timed routine, dropping any schedule or event trigger
+            it had. Rejected together with `schedule` or `event`.
         per_occurrence_ceiling_milli:
           type: integer
           format: int64
@@ -16815,7 +18304,12 @@ components:
         event:
           allOf:
           - $ref: '#/components/schemas/EventTrigger'
-          description: Present when `trigger` is `event`.
+          description: Present when `trigger` is `event` and `timed` is absent.
+        timed:
+          allOf:
+          - $ref: '#/components/schemas/TimedTrigger'
+          description: Present for a timed routine, which reports `trigger` `event` with no
+            `event` object.
         timezone:
           type: string
         model_override:
@@ -16986,6 +18480,8 @@ components:
             from the run''s own final message with markdown removed and length capped, falling
             back to the scheduled time when the run said nothing. Safe to render in a table
             cell as-is.'
+        follower_notice:
+          $ref: '#/components/schemas/RoutineFollowerNotice'
         error_code:
           type: string
         error_message:
@@ -17363,703 +18859,6 @@ components:
           description: The list of results for this page.
           items:
             $ref: '#/components/schemas/Skill'
-    BlueprintApplyMode:
-      type: string
-      description: '`apply` performs the change; `preview` validates and returns a plan without
-        mutating resources.'
-      enum:
-      - preview
-      - apply
-    BlueprintResourceType:
-      type: string
-      description: The kind of Mobius resource a binding or change refers to.
-      enum:
-      - action
-      - skill
-      - agent
-      - table
-      - routine
-      - workflow
-    BlueprintChangeAction:
-      type: string
-      description: 'What apply did (or, in preview, would do): `created` a new resource, `updated`
-        a managed one, `adopted` a matching unmanaged one, left an `unchanged` resource untouched,
-        or `removed` a workflow a kit no longer ships (archived if the kit created it, released
-        if it adopted it).'
-      enum:
-      - created
-      - updated
-      - adopted
-      - unchanged
-      - removed
-    BlueprintResourceRef:
-      type: object
-      additionalProperties: false
-      description: A reference to a Mobius resource by direct `id`, by blueprint `key` (resolved
-        within this apply first, then against existing bindings), or by `blueprint_ref` (resolved
-        by key; its namespace is recorded as provenance and is not used for reference resolution
-        in this version).
-      properties:
-        id:
-          type: string
-          description: Direct resource id.
-        key:
-          type: string
-          description: Blueprint-defined resource key.
-        blueprint_ref:
-          $ref: '#/components/schemas/BlueprintRef'
-    BlueprintRef:
-      type: object
-      additionalProperties: false
-      description: A namespaced blueprint key reference.
-      required:
-      - key
-      properties:
-        namespace:
-          type: string
-        key:
-          type: string
-    ApplyBlueprintRequest:
-      type: object
-      additionalProperties: false
-      description: A desired blueprint plus the apply mode.
-      required:
-      - resources
-      properties:
-        namespace:
-          type: string
-          description: Optional namespace that forms part of the blueprint identity.
-        blueprint_key:
-          type: string
-          description: Optional blueprint identifier that forms part of the blueprint identity.
-        blueprint_version:
-          type: string
-          description: Optional blueprint version recorded as provenance.
-        protect_resources:
-          type: boolean
-          description: When set, controls whether ordinary update and delete operations may
-            change resources managed by this blueprint. Blueprint Apply and blueprint deletion
-            remain allowed. Omit to preserve protection on existing bindings; new bindings
-            default to unprotected.
-        mode:
-          $ref: '#/components/schemas/BlueprintApplyMode'
-        resources:
-          $ref: '#/components/schemas/BlueprintResources'
-    BlueprintResources:
-      type: object
-      additionalProperties: false
-      description: The desired resources grouped by type. All groups are optional.
-      properties:
-        actions:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintActionInput'
-        skills:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintSkillInput'
-        agents:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintAgentInput'
-        tables:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintTableInput'
-        routines:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintRoutineInput'
-    BlueprintRoutineInput:
-      type: object
-      additionalProperties: false
-      description: A desired scheduled team routine. Apply creates it paused with the reason
-        `waiting_for_setup`, with no responsible person and no accounts. It never runs until
-        someone names a responsible person and resumes it. Re-apply updates its name, instructions,
-        schedule, and ceilings, and never its status, people, or accounts.
-      required:
-      - key
-      - name
-      - agent_key
-      - instructions
-      - schedule
-      - per_occurrence_ceiling_milli
-      - daily_ceiling_milli
-      properties:
-        key:
-          type: string
-        name:
-          type: string
-        agent_key:
-          type: string
-          description: Key of an agent in this blueprint. Fixed after the routine is created.
-        instructions:
-          type: string
-        schedule:
-          $ref: '#/components/schemas/RoutineSchedule'
-        per_occurrence_ceiling_milli:
-          type: integer
-          format: int64
-          minimum: 1
-        daily_ceiling_milli:
-          type: integer
-          format: int64
-          minimum: 1
-    BlueprintActionInput:
-      type: object
-      additionalProperties: false
-      description: A desired action. `name` is its immutable org-unique identity.
-      required:
-      - key
-      - name
-      properties:
-        key:
-          type: string
-          description: Blueprint-defined handle other resources use to reference it.
-        name:
-          type: string
-        type:
-          type: string
-          description: Endpoint kind. Defaults to `http`. Immutable after create.
-          enum:
-          - http
-          - worker
-        endpoint:
-          type: string
-          description: Endpoint URL for http actions.
-        title:
-          type: string
-        description:
-          type: string
-        input_schema:
-          type: object
-          additionalProperties: true
-        output_schema:
-          type: object
-          additionalProperties: true
-        annotations:
-          $ref: '#/components/schemas/BlueprintActionAnnotations'
-        tags:
-          $ref: '#/components/schemas/TagMap'
-    BlueprintActionAnnotations:
-      type: object
-      additionalProperties: false
-      description: Behavioral annotations describing how an action may be used.
-      properties:
-        idempotent:
-          type: boolean
-        destructive:
-          type: boolean
-        read_only:
-          type: boolean
-        long_running:
-          type: boolean
-    BlueprintSkillInput:
-      type: object
-      additionalProperties: false
-      description: A desired skill.
-      required:
-      - key
-      - name
-      properties:
-        key:
-          type: string
-        name:
-          type: string
-        title:
-          type: string
-        description:
-          type: string
-        instructions:
-          type: string
-        allowed_actions:
-          type: array
-          description: Action selectors naming the actions this skill permits after it is
-            invoked. Empty declares nothing and narrows nothing.
-          items:
-            type: string
-        required_actions:
-          type: array
-          description: Action selectors that must already be effective for this skill to be
-            invoked.
-          items:
-            type: string
-        recommended_actions:
-          type: array
-          description: Optional action selectors that warn when absent and never select actions.
-          items:
-            type: string
-        tags:
-          $ref: '#/components/schemas/TagMap'
-    BlueprintAgentInput:
-      type: object
-      additionalProperties: false
-      description: A desired agent. `skills`, when present, replaces the agent's full assignment
-        set; omit it to leave existing assignments untouched.
-      required:
-      - key
-      - name
-      properties:
-        key:
-          type: string
-        name:
-          type: string
-        description:
-          type: string
-        model:
-          type: string
-        model_route:
-          $ref: '#/components/schemas/AgentModelRoute'
-          description: Default route for model calls made by this agent.
-        tool_presentation:
-          $ref: '#/components/schemas/AgentToolPresentation'
-          description: How selected actions are presented to the model.
-        action_selectors:
-          type: array
-          description: Exact reviewed actions selected for this agent. Templates should use
-            exact selectors so the proposed authority is visible during review. An empty array
-            selects no catalog actions.
-          items:
-            $ref: '#/components/schemas/ActionSelector'
-        system_prompt:
-          type: string
-        timeout_seconds:
-          type: integer
-          format: int64
-          minimum: 0
-          description: Per-turn execution timeout; `0` uses the platform default.
-        status:
-          $ref: '#/components/schemas/AgentStatus'
-          description: Desired agent lifecycle status.
-        compaction_policy:
-          $ref: '#/components/schemas/SessionCompactionPolicy'
-          description: Default session-compaction policy inherited by new sessions.
-        thinking_effort:
-          $ref: '#/components/schemas/ThinkingEffort'
-          description: Default reasoning-effort level for the agent's sessions.
-        color:
-          type: string
-        skills:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintResourceRef'
-        tags:
-          $ref: '#/components/schemas/TagMap'
-    BlueprintTableInput:
-      type: object
-      additionalProperties: false
-      description: A desired table. `key` is its stable Blueprint handle; `name` is org-unique
-        (lower snake_case) and may be changed after binding. `schema` carries the full column
-        and identity definition and is validated on apply. The identity column and the required-ness
-        of existing columns are immutable after create, so a re-apply that changes them is
-        rejected.
-      required:
-      - key
-      - name
-      - schema
-      properties:
-        key:
-          type: string
-          description: Blueprint-defined handle other resources use to reference it.
-        name:
-          type: string
-        description:
-          type: string
-        instructions:
-          type: string
-          description: Optional author guidance for how this table should be used (e.g. surfaced
-            to agents).
-        schema:
-          $ref: '#/components/schemas/TableSchema'
-    BlueprintApplyResult:
-      type: object
-      additionalProperties: false
-      description: The outcome of an apply or preview.
-      required:
-      - status
-      - changes
-      - bindings
-      properties:
-        status:
-          type: string
-          description: '`applied` for a mutating apply, `previewed` for a preview.'
-          enum:
-          - applied
-          - previewed
-        namespace:
-          type: string
-        blueprint_key:
-          type: string
-        blueprint_version:
-          type: string
-        changes:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintChange'
-        bindings:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintBinding'
-    BlueprintChange:
-      type: object
-      additionalProperties: false
-      required:
-      - resource_type
-      - key
-      - action
-      properties:
-        resource_type:
-          $ref: '#/components/schemas/BlueprintResourceType'
-        key:
-          type: string
-        action:
-          $ref: '#/components/schemas/BlueprintChangeAction'
-        resource_id:
-          type: string
-          description: The provisioned resource id. Empty for would-create entries in a preview.
-    BlueprintBinding:
-      type: object
-      additionalProperties: false
-      required:
-      - resource_type
-      - key
-      - resource_id
-      - protected
-      - delete_on_destroy
-      properties:
-        resource_type:
-          $ref: '#/components/schemas/BlueprintResourceType'
-        key:
-          type: string
-        resource_id:
-          type: string
-        namespace:
-          type: string
-        blueprint_key:
-          type: string
-        blueprint_version:
-          type: string
-        protected:
-          type: boolean
-          description: Whether ordinary definition mutations are blocked.
-        delete_on_destroy:
-          type: boolean
-          description: Whether deleting the blueprint will delete this resource instead of
-            retaining it.
-    BlueprintBindingListResponse:
-      type: object
-      additionalProperties: false
-      required:
-      - items
-      properties:
-        items:
-          type: array
-          items:
-            $ref: '#/components/schemas/BlueprintBinding'
-    SetBlueprintProtectionRequest:
-      type: object
-      additionalProperties: false
-      required:
-      - protected
-      properties:
-        protected:
-          type: boolean
-    BlueprintDeleteResult:
-      type: object
-      additionalProperties: false
-      required:
-      - status
-      - blueprint_key
-      - deleted
-      - retained
-      properties:
-        status:
-          type: string
-          enum:
-          - deleted
-        namespace:
-          type: string
-        blueprint_key:
-          type: string
-        deleted:
-          type: array
-          description: Resources deleted with the blueprint.
-          items:
-            $ref: '#/components/schemas/BlueprintBinding'
-        retained:
-          type: array
-          description: Adopted or legacy resources retained after their bindings were removed.
-          items:
-            $ref: '#/components/schemas/BlueprintBinding'
-    ColumnType:
-      type: string
-      enum:
-      - string
-      - number
-      - boolean
-      - date
-      - object
-      - array
-      - any
-      - link
-      - lookup
-      - rollup
-      - select
-      - multi_select
-      - file
-      description: 'Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`,
-        or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup`
-        and `rollup` are computed on read and cannot be written. `select` holds one of the
-        column''s `choices`; `multi_select` holds an array of them. `file` stores one Library
-        file: write its artifact ID (or a Library file ID, which stores its current version).
-        The writer must be able to read the file, and everyone who can see the table must
-        be able to see the file. It reads as `{id, name, content_type, size}`, never the content,
-        or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting
-        the row never deletes the file.'
-    ColumnLink:
-      type: object
-      additionalProperties: false
-      required:
-      - table
-      description: For a `link` column, the table each cell points at. A cell holds one row.
-      properties:
-        table:
-          type: string
-          description: Target table id. A table name is accepted on write and stored as the
-            id.
-        on_delete:
-          type: string
-          enum:
-          - restrict
-          - set_null
-          default: restrict
-          description: What deleting a target row does. `restrict` refuses while rows link
-            to it; `set_null` clears those cells.
-    ColumnLookup:
-      type: object
-      additionalProperties: false
-      required:
-      - via
-      - field
-      description: For a `lookup` column, a read-only value shown from the linked row.
-      properties:
-        via:
-          type: string
-          description: Link column in this table.
-        field:
-          type: string
-          description: Stored column in the linked table.
-    ColumnRollup:
-      type: object
-      additionalProperties: false
-      required:
-      - from_table
-      - via
-      - fn
-      description: For a `rollup` column, a read-only aggregate over rows in another table
-        that link to this row.
-      properties:
-        from_table:
-          type: string
-          description: Table id whose rows link here. A table name is accepted on write.
-        via:
-          type: string
-          description: Link column in `from_table` that points at this table.
-        fn:
-          type: string
-          enum:
-          - count
-          - sum
-          - avg
-          - min
-          - max
-          description: Aggregate function.
-        field:
-          type: string
-          description: Column in `from_table` to aggregate. Not used by `count`.
-        where:
-          type: object
-          additionalProperties: true
-          description: Optional filter on `from_table` rows, in query filter syntax.
-    ChoiceColor:
-      type: string
-      enum:
-      - blue
-      - green
-      - yellow
-      - orange
-      - red
-      - pink
-      - grape
-      - violet
-      - indigo
-      - cyan
-      - teal
-      - lime
-      - gray
-      description: Chip color from the product palette. A choice saved without one takes the
-        next palette color.
-    ColumnChoice:
-      type: object
-      additionalProperties: false
-      required:
-      - value
-      description: One allowed value of a select column.
-      properties:
-        value:
-          type: string
-          maxLength: 100
-          description: The value as stored and shown.
-        color:
-          $ref: '#/components/schemas/ChoiceColor'
-    ColumnDisplay:
-      type: object
-      additionalProperties: false
-      description: How a column's values read in the table. It never changes stored values.
-      properties:
-        format:
-          type: string
-          enum:
-          - integer
-          - decimal
-          - currency
-          - percent
-          - rating
-          - progress
-          - long_text
-          - url
-          - email
-          - phone
-          - date
-          - datetime
-          - relative
-          description: 'Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5
-            stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates:
-            `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.'
-        decimals:
-          type: integer
-          minimum: 0
-          maximum: 6
-          description: Decimal places for `decimal`, `currency`, and `percent`.
-        currency:
-          type: string
-          minLength: 3
-          maxLength: 3
-          description: ISO 4217 code for `currency`. Defaults to USD.
-        chips:
-          type: string
-          enum:
-          - light
-          - filled
-          description: For select columns, how chips are filled. Defaults to `light`.
-    ColumnDef:
-      type: object
-      additionalProperties: false
-      required:
-      - name
-      - type
-      description: One typed column in a table schema.
-      properties:
-        name:
-          type: string
-          description: Column name used as the key inside row `data`.
-        type:
-          $ref: '#/components/schemas/ColumnType'
-          description: JSON-compatible value type accepted for this column.
-        required:
-          type: boolean
-          default: false
-          description: Whether inserts must include a non-null value for this column.
-        indexed:
-          type: boolean
-          default: false
-          deprecated: true
-          description: Compatibility hint retained for older schemas. It does not create a
-            physical database index.
-        default:
-          description: Default value applied when column is absent on insert
-        description:
-          type: string
-          description: Human-readable explanation of the column's purpose.
-        deprecated:
-          type: boolean
-          default: false
-          description: Whether authors should avoid using this column in new rows.
-        link:
-          $ref: '#/components/schemas/ColumnLink'
-        lookup:
-          $ref: '#/components/schemas/ColumnLookup'
-        rollup:
-          $ref: '#/components/schemas/ColumnRollup'
-        choices:
-          type: array
-          maxItems: 100
-          description: For a `select` or `multi_select` column, the allowed values in display
-            and sort order.
-          items:
-            $ref: '#/components/schemas/ColumnChoice'
-        display:
-          $ref: '#/components/schemas/ColumnDisplay'
-        source:
-          type: string
-          description: The provider a sync fills this column from, for example `github`. Absent
-            for ordinary columns. Only the sync writes a synced column's values; a schema
-            edit keeps a synced column's source and type and cannot remove it.
-    IndexDef:
-      type: object
-      additionalProperties: false
-      required:
-      - name
-      - columns
-      description: Compatibility metadata for older table schemas. Declared indexes do not
-        create physical database indexes.
-      properties:
-        name:
-          type: string
-          description: Stable index name unique within the table schema.
-        columns:
-          type: array
-          description: Column names included in the index, in order.
-          items:
-            type: string
-    TableSchema:
-      type: object
-      required:
-      - columns
-      - identity_column
-      additionalProperties: false
-      description: Column definition for a virtual table. Each table has exactly one required
-        string identity column and may nominate one optional string secondary key column.
-      properties:
-        identity_column:
-          type: string
-          minLength: 1
-          description: Name of the required string column that uniquely identifies one row
-            in this table.
-        secondary_key_column:
-          type: string
-          description: Optional string column optimized for secondary lookups. It cannot be
-            changed after creation.
-        columns:
-          type: array
-          description: Ordered list of columns accepted in row data.
-          items:
-            $ref: '#/components/schemas/ColumnDef'
-          minItems: 1
-          maxItems: 200
-        indexes:
-          type: array
-          deprecated: true
-          description: Compatibility metadata retained for older schemas. Index declarations
-            do not create physical database indexes.
-          items:
-            $ref: '#/components/schemas/IndexDef'
-          maxItems: 20
-        open:
-          type: boolean
-          default: false
-          description: Allows rows to include undeclared keys while declared columns continue
-            to be validated.
     PrincipalKind:
       type: string
       enum:
@@ -18205,6 +19004,275 @@ components:
             to remove all org role assignments. Requires `mobius.org.admin`.
         tags:
           $ref: '#/components/schemas/TagMap'
+    ColumnType:
+      type: string
+      enum:
+      - string
+      - number
+      - boolean
+      - date
+      - object
+      - array
+      - any
+      - link
+      - lookup
+      - rollup
+      - select
+      - multi_select
+      - file
+      description: 'Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`,
+        or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup`
+        and `rollup` are computed on read and cannot be written. `select` holds one of the
+        column''s `choices`; `multi_select` holds an array of them. `file` stores one Library
+        file: write its artifact ID (or a Library file ID, which stores its current version).
+        The writer must be able to read the file, and everyone who can see the table must
+        be able to see the file. It reads as `{id, name, content_type, size}`, never the content,
+        or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting
+        the row never deletes the file.'
+    ColumnDef:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - type
+      description: One typed column in a table schema.
+      properties:
+        name:
+          type: string
+          description: Column name used as the key inside row `data`.
+        type:
+          $ref: '#/components/schemas/ColumnType'
+          description: JSON-compatible value type accepted for this column.
+        required:
+          type: boolean
+          default: false
+          description: Whether inserts must include a non-null value for this column.
+        indexed:
+          type: boolean
+          default: false
+          deprecated: true
+          description: Compatibility hint retained for older schemas. It does not create a
+            physical database index.
+        default:
+          description: Default value applied when column is absent on insert
+        description:
+          type: string
+          description: Human-readable explanation of the column's purpose.
+        deprecated:
+          type: boolean
+          default: false
+          description: Whether authors should avoid using this column in new rows.
+        link:
+          $ref: '#/components/schemas/ColumnLink'
+        lookup:
+          $ref: '#/components/schemas/ColumnLookup'
+        rollup:
+          $ref: '#/components/schemas/ColumnRollup'
+        choices:
+          type: array
+          maxItems: 100
+          description: For a `select` or `multi_select` column, the allowed values in display
+            and sort order.
+          items:
+            $ref: '#/components/schemas/ColumnChoice'
+        display:
+          $ref: '#/components/schemas/ColumnDisplay'
+        source:
+          type: string
+          description: The provider a sync fills this column from, for example `github`. Absent
+            for ordinary columns. Only the sync writes a synced column's values; a schema
+            edit keeps a synced column's source and type and cannot remove it.
+    ColumnChoice:
+      type: object
+      additionalProperties: false
+      required:
+      - value
+      description: One allowed value of a select column.
+      properties:
+        value:
+          type: string
+          maxLength: 100
+          description: The value as stored and shown.
+        color:
+          $ref: '#/components/schemas/ChoiceColor'
+    ChoiceColor:
+      type: string
+      enum:
+      - blue
+      - green
+      - yellow
+      - orange
+      - red
+      - pink
+      - grape
+      - violet
+      - indigo
+      - cyan
+      - teal
+      - lime
+      - gray
+      description: Chip color from the product palette. A choice saved without one takes the
+        next palette color.
+    ColumnDisplay:
+      type: object
+      additionalProperties: false
+      description: How a column's values read in the table. It never changes stored values.
+      properties:
+        format:
+          type: string
+          enum:
+          - integer
+          - decimal
+          - currency
+          - percent
+          - rating
+          - progress
+          - long_text
+          - url
+          - email
+          - phone
+          - date
+          - datetime
+          - relative
+          description: 'Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5
+            stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates:
+            `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.'
+        decimals:
+          type: integer
+          minimum: 0
+          maximum: 6
+          description: Decimal places for `decimal`, `currency`, and `percent`.
+        currency:
+          type: string
+          minLength: 3
+          maxLength: 3
+          description: ISO 4217 code for `currency`. Defaults to USD.
+        chips:
+          type: string
+          enum:
+          - light
+          - filled
+          description: For select columns, how chips are filled. Defaults to `light`.
+    ColumnLink:
+      type: object
+      additionalProperties: false
+      required:
+      - table
+      description: For a `link` column, the table each cell points at. A cell holds one row.
+      properties:
+        table:
+          type: string
+          description: Target table id. A table name is accepted on write and stored as the
+            id.
+        on_delete:
+          type: string
+          enum:
+          - restrict
+          - set_null
+          default: restrict
+          description: What deleting a target row does. `restrict` refuses while rows link
+            to it; `set_null` clears those cells.
+    ColumnLookup:
+      type: object
+      additionalProperties: false
+      required:
+      - via
+      - field
+      description: For a `lookup` column, a read-only value shown from the linked row.
+      properties:
+        via:
+          type: string
+          description: Link column in this table.
+        field:
+          type: string
+          description: Stored column in the linked table.
+    ColumnRollup:
+      type: object
+      additionalProperties: false
+      required:
+      - from_table
+      - via
+      - fn
+      description: For a `rollup` column, a read-only aggregate over rows in another table
+        that link to this row.
+      properties:
+        from_table:
+          type: string
+          description: Table id whose rows link here. A table name is accepted on write.
+        via:
+          type: string
+          description: Link column in `from_table` that points at this table.
+        fn:
+          type: string
+          enum:
+          - count
+          - sum
+          - avg
+          - min
+          - max
+          description: Aggregate function.
+        field:
+          type: string
+          description: Column in `from_table` to aggregate. Not used by `count`.
+        where:
+          type: object
+          additionalProperties: true
+          description: Optional filter on `from_table` rows, in query filter syntax.
+    IndexDef:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - columns
+      description: Compatibility metadata for older table schemas. Declared indexes do not
+        create physical database indexes.
+      properties:
+        name:
+          type: string
+          description: Stable index name unique within the table schema.
+        columns:
+          type: array
+          description: Column names included in the index, in order.
+          items:
+            type: string
+    TableSchema:
+      type: object
+      required:
+      - columns
+      - identity_column
+      additionalProperties: false
+      description: Column definition for a virtual table. Each table has exactly one required
+        string identity column and may nominate one optional string secondary key column.
+      properties:
+        identity_column:
+          type: string
+          minLength: 1
+          description: Name of the required string column that uniquely identifies one row
+            in this table.
+        secondary_key_column:
+          type: string
+          description: Optional string column optimized for secondary lookups. It cannot be
+            changed after creation.
+        columns:
+          type: array
+          description: Ordered list of columns accepted in row data.
+          items:
+            $ref: '#/components/schemas/ColumnDef'
+          minItems: 1
+          maxItems: 200
+        indexes:
+          type: array
+          deprecated: true
+          description: Compatibility metadata retained for older schemas. Index declarations
+            do not create physical database indexes.
+          items:
+            $ref: '#/components/schemas/IndexDef'
+          maxItems: 20
+        open:
+          type: boolean
+          default: false
+          description: Allows rows to include undeclared keys while declared columns continue
+            to be validated.
     Table:
       type: object
       additionalProperties: false
@@ -18696,12 +19764,227 @@ components:
         created:
           type: boolean
           description: True when a new row was inserted; false when an existing row was updated.
+    TableViewScope:
+      type: string
+      enum:
+      - personal
+      - team
+      description: Visibility scope of a saved view. `personal` views are visible only to
+        their owner; `team` views are visible to everyone who can read the table.
+    TableViewSortField:
+      type: object
+      required:
+      - field
+      additionalProperties: false
+      description: One column sort clause stored on a saved view.
+      properties:
+        field:
+          type: string
+          description: Column name (or `created_at` / `updated_at` / `id`) to sort by.
+        order:
+          type: string
+          enum:
+          - asc
+          - desc
+          default: asc
+          description: 'Sort direction for this field: `asc` or `desc`.'
+    TableView:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - table_id
+      - name
+      - scope
+      - can_edit
+      - can_delete
+      - created_at
+      - updated_at
+      description: A saved filter and sort lens over an existing table.
+      properties:
+        id:
+          type: string
+          description: Unique saved view identifier.
+        table_id:
+          type: string
+          description: Table this saved view belongs to.
+        name:
+          type: string
+          maxLength: 100
+          description: Human-readable display name of the saved view.
+        description:
+          type: string
+          maxLength: 500
+          description: Optional description explaining what this view shows.
+        scope:
+          $ref: '#/components/schemas/TableViewScope'
+        owner_id:
+          type: string
+          description: Principal ID of the owner for `personal` views. Omitted for `team`
+            views.
+        filter:
+          type: object
+          additionalProperties: true
+          description: Column equality or operator filter using the same syntax as `queryTableRows`.
+        sort:
+          type: array
+          maxItems: 10
+          description: Sort clauses applied when viewing rows through this saved view.
+          items:
+            $ref: '#/components/schemas/TableViewSortField'
+        can_edit:
+          type: boolean
+          description: Whether the current caller may update this saved view.
+        can_delete:
+          type: boolean
+          description: Whether the current caller may delete this saved view.
+        created_by:
+          type: string
+          description: Principal ID who created this saved view.
+        updated_by:
+          type: string
+          description: Principal ID who last updated this saved view.
+        created_at:
+          type: string
+          format: date-time
+          description: Time the saved view was created.
+        updated_at:
+          type: string
+          format: date-time
+          description: Time the saved view was last updated.
+    TableViewListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - can_create_personal
+      - can_create_team
+      description: Saved views visible to the current caller on one table.
+      properties:
+        items:
+          type: array
+          description: Saved views ordered with team views first, then personal views.
+          items:
+            $ref: '#/components/schemas/TableView'
+        can_create_personal:
+          type: boolean
+          description: Whether the current caller may create personal saved views on this
+            table.
+        can_create_team:
+          type: boolean
+          description: Whether the current caller may create team-shared saved views on this
+            table.
+    CreateTableViewRequest:
+      type: object
+      required:
+      - name
+      additionalProperties: false
+      description: Request body to create a saved filter and sort view on a table.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Display name for the saved view (unique per table within its scope).
+        description:
+          type: string
+          maxLength: 500
+          description: Optional description of the saved view.
+        scope:
+          $ref: '#/components/schemas/TableViewScope'
+          default: personal
+        filter:
+          type: object
+          additionalProperties: true
+          description: Optional filter object using the same syntax as `queryTableRows`.
+        sort:
+          type: array
+          maxItems: 10
+          description: Optional sort clauses applied by this view.
+          items:
+            $ref: '#/components/schemas/TableViewSortField'
+    UpdateTableViewRequest:
+      type: object
+      additionalProperties: false
+      description: Request body to partially update a saved view.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+          description: Updated display name for the saved view.
+        description:
+          type: string
+          maxLength: 500
+          description: Updated description for the saved view.
+        scope:
+          $ref: '#/components/schemas/TableViewScope'
+          description: Updated visibility scope. A `personal` view may be promoted to `team`,
+            but a `team` view cannot be changed back to `personal`.
+        filter:
+          type: object
+          additionalProperties: true
+          description: Replacement filter object. Pass an empty object `{}` to clear filters.
+        sort:
+          type: array
+          maxItems: 10
+          description: Replacement sort clauses. Pass an empty array `[]` to clear sorting.
+          items:
+            $ref: '#/components/schemas/TableViewSortField'
+    ProjectColor:
+      type: string
+      enum:
+      - blue
+      - cyan
+      - grape
+      - green
+      - indigo
+      - lime
+      - orange
+      - pink
+      - red
+      - teal
+      - violet
+      x-open-enum: true
+      description: 'The hue of the project''s mark, one of the Mantine palette colors the
+        mark is drawn in. It is stored, so renaming a project keeps it. A project made without
+        one gets the color its name hashes to (Mantine''s initials color), and a project made
+        before colors were stored kept that color. The list is open: more hues may be added,
+        so a client must show an unknown value in a neutral color rather than fail.'
     ChannelVisibility:
       type: string
       enum:
       - public
       - private
       description: Chosen at creation and never changed.
+    ChannelKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - channel
+      - dm
+      description: '`channel`: a named channel. `dm`: a direct message between people (1:1
+        or group). Absent means `channel`. Treat a kind you do not know as `channel`.'
+    ChannelDirectParticipant:
+      type: object
+      additionalProperties: false
+      required:
+      - principal_id
+      - display_name
+      description: One other person in a direct message.
+      properties:
+        principal_id:
+          type: string
+          description: The participant's principal ID.
+        display_name:
+          type: string
+          description: The participant's display name.
+        email:
+          type: string
+          description: The participant's email, when available.
+        avatar_url:
+          type: string
+          description: The participant's picture, when they have one.
     ChannelAccess:
       type: string
       enum:
@@ -18717,6 +20000,17 @@ components:
       - member
       - admin
       description: A member's role in the channel.
+    ChannelNotificationLevel:
+      type: string
+      x-open-enum: true
+      enum:
+      - all
+      - mentions
+      - none
+      description: 'Which activity in a channel alerts the member. `all`: every new top-level
+        message, plus mentions, answers, and threads. `mentions`: mentions, answers, and threads
+        (the default). `none`: muted; suppresses alerts and unread indicators. Treat a level
+        you do not know as `mentions`.'
     Channel:
       type: object
       additionalProperties: false
@@ -18757,6 +20051,14 @@ components:
             reads.
         visibility:
           $ref: '#/components/schemas/ChannelVisibility'
+        kind:
+          $ref: '#/components/schemas/ChannelKind'
+        direct_participants:
+          type: array
+          description: 'For a direct message (`kind: dm`), the other participants in the conversation
+            (excluding the caller), sorted by display name. Absent for named channels.'
+          items:
+            $ref: '#/components/schemas/ChannelDirectParticipant'
         access:
           $ref: '#/components/schemas/ChannelAccess'
         viewer_actions:
@@ -18771,11 +20073,19 @@ components:
         unread_count:
           type: integer
           description: Top-level messages from others after the caller's read position. Zero
-            for non-members.
+            for non-members and muted channels.
         mention_count:
           type: integer
-          description: Messages from others after the caller's read position that mention
-            them.
+          description: Top-level messages from others after the caller's read position that
+            mention them. Zero for non-members and muted channels.
+        unread_thread_reply_count:
+          type: integer
+          description: Unread replies from others in threads the caller follows. Zero for
+            non-members and muted channels.
+        unread_thread_mention_count:
+          type: integer
+          description: Unread replies from others in threads that mention the caller. Zero
+            for non-members and muted channels.
         current_member:
           $ref: '#/components/schemas/ChannelCurrentMember'
         archived_at:
@@ -18803,6 +20113,8 @@ components:
           type: integer
           format: int64
           description: The caller's read position.
+        notification_level:
+          $ref: '#/components/schemas/ChannelNotificationLevel'
         joined_at:
           type: string
           format: date-time
@@ -19253,11 +20565,24 @@ components:
         reply_count:
           type: integer
           description: Replies in this message's thread.
+        last_reply_seq:
+          type: integer
+          format: int64
+          description: The sequence number of the newest reply in this message's thread. Absent
+            without replies.
         last_reply_at:
           type: string
           format: date-time
           nullable: true
           description: When the newest reply was posted. Null without replies.
+        following_thread:
+          type: boolean
+          description: For a top-level message read by a channel member, whether the caller
+            follows this thread.
+        unread_reply_count:
+          type: integer
+          description: For a top-level message read by a channel member, unread replies from
+            others in this thread.
         author:
           $ref: '#/components/schemas/ChannelAuthor'
         body:
@@ -19280,6 +20605,13 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/ChannelReactionSummary'
+        attachments:
+          type: array
+          description: The files posted with the message, in order. Absent when it has none,
+            and on a deleted message. Whoever can read the channel can open them through the
+            Library file and artifact routes.
+          items:
+            $ref: '#/components/schemas/ChannelAttachment'
         created_at:
           type: string
           format: date-time
@@ -19300,10 +20632,16 @@ components:
           description: For an approval card, the held-call approval it shows.
         working_agent_ids:
           type: array
-          description: 'For a thread''s first message: the principals of the assistants working
-            in the thread now.'
+          description: 'For a thread''s first message: the principals of the assistants and
+            other writers working in the thread now.'
           items:
             type: string
+        live_replies:
+          type: array
+          description: 'For a thread''s first message: the replies being written in the thread
+            now, in the order they started. Each one is posted as a message when it is finished.'
+          items:
+            $ref: '#/components/schemas/ChannelLiveReply'
         agent_wakes:
           type: array
           description: One entry for each external agent the text names, in the order named,
@@ -19311,17 +20649,33 @@ components:
             when the message is posted; an edit never changes it.
           items:
             $ref: '#/components/schemas/ExternalAgentWake'
+        notified_people:
+          type: array
+          description: 'Only in the answer to create: the principal IDs of the people this
+            post notified because it mentioned them, in the order named. Empty when no mention
+            alerted a person (for example, when nobody was mentioned, a mentioned person muted
+            the channel, or an external agent hit its mention alert rate limit). Absent on
+            other reads.'
+          items:
+            type: string
         unresolved_mentions:
           type: array
           description: 'Only in the answer to create: the `@handles` in the text that name
-            no connected external agent, without the @, in the order named. Empty when every
-            `@handle` names one.'
+            no connected external agent (and, on an external agent''s post, no human member
+            of the channel), without the @, in the order named. Empty when every `@handle`
+            resolved.'
           items:
             type: string
         reply_thread_root_id:
           type: string
           description: 'The thread a reply to this message goes in: `thread_root_id` for a
             reply, else the message''s own ID. Always set.'
+        web_url:
+          type: string
+          description: 'Only for an external agent caller: the web address of the message''s
+            thread (`<org web origin>/app/channels/<channel_id>?thread=<reply_thread_root_id>`),
+            using the organization''s branded domain when it has one. Absent when no web origin
+            is configured or available.'
         system_kind:
           type: string
           description: Set on a line the system wrote, for example `agent_connected` or `agent_disconnected`.
@@ -19366,6 +20720,95 @@ components:
             the sender), `wake_cap` (an agent''s post wakes at most 2 agents), or `thread_budget`
             (6 agent posts have followed the last person''s post). `offline` marks a woken
             agent with no live connection.'
+    ChannelLiveReply:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - principal_id
+      - can_stop
+      properties:
+        id:
+          type: string
+          description: 'Names this reply while it is being written. Opaque: compare it, never
+            parse it. A later reply by the same writer has a new ID.'
+        principal_id:
+          type: string
+          description: Who is writing the reply.
+        can_stop:
+          type: boolean
+          description: 'Whether the reader may stop this reply: one of the people it answers,
+            the writer''s owner, a channel admin, or an organization Owner or Admin.'
+    SetChannelLiveReplyRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - revision
+      description: The whole state of your live reply. What you leave out is empty.
+      properties:
+        revision:
+          type: integer
+          format: int64
+          minimum: 0
+          description: 'Orders your writes: the higher revision wins, and a write that is
+            not higher changes nothing, so a retry is safe. At most 2^53-1.'
+        text:
+          type: string
+          maxLength: 40000
+          description: The reply so far, in channel Markdown. It can be empty.
+        status:
+          type: string
+          maxLength: 80
+          description: 'One line for what happens now, such as "Importing 3 of 12 files".
+            Empty: readers see their client''s word for working.'
+        steps:
+          type: array
+          maxItems: 50
+          description: Every step so far, oldest first. Each `id` is 1 to 64 characters and
+            unique in the list; each `label` is one line of 1 to 200 characters; each `state`
+            is `running`, `done`, `failed`, or `stopped`.
+          items:
+            $ref: '#/components/schemas/ChannelLiveReplyStep'
+        reply_id:
+          type: string
+          description: The `reply_id` the first write answered. Send none to start a live
+            reply.
+    ChannelLiveReplyWrite:
+      type: object
+      additionalProperties: false
+      required:
+      - reply_id
+      properties:
+        reply_id:
+          type: string
+          description: Your live reply, as the thread's `live_replies` names it. Send it back
+            with each later write.
+    ChannelLiveReplyStep:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - label
+      - state
+      properties:
+        id:
+          type: string
+          description: Names the step within its live reply.
+        label:
+          type: string
+          description: One paragraph of at most 200 characters, such as "Searched the web"
+            or "Reading q3-forecast.pdf". Clients wrap it.
+        state:
+          $ref: '#/components/schemas/ChannelLiveReplyStepState'
+    ChannelLiveReplyStepState:
+      type: string
+      x-open-enum: true
+      enum:
+      - running
+      - done
+      - failed
+      - stopped
+      description: Treat a state you do not know as `done`.
     ChannelMessageListResponse:
       type: object
       additionalProperties: false
@@ -19394,10 +20837,20 @@ components:
       properties:
         body:
           type: string
-          description: Markdown, up to 40,000 characters.
+          description: Markdown, up to 40,000 characters. May be empty when `upload_ids` names
+            a file.
         thread_root_id:
           type: string
           description: Reply in this message's thread.
+        upload_ids:
+          type: array
+          maxItems: 10
+          description: Files the caller uploaded for this channel with createChannelUpload,
+            in the order they show. Sending them puts them in the channel's files, where everyone
+            who can read the channel can open them. An upload already sent, removed, or expired
+            is a 409.
+          items:
+            type: string
         mentions:
           type: array
           maxItems: 50
@@ -19406,6 +20859,109 @@ components:
             not send this field: it names others with `@handles` in the text.'
           items:
             type: string
+    ChannelAttachment:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - id
+      - name
+      - mime_type
+      - size_bytes
+      - view
+      - state
+      description: A file posted with a channel message, in the Library file card shape.
+      properties:
+        kind:
+          type: string
+          x-open-enum: true
+          enum:
+          - library_file
+          description: What the attachment is. Ignore a kind you do not know.
+        id:
+          type: string
+          description: The Library file's ID.
+        name:
+          type: string
+          description: The file's name.
+        mime_type:
+          type: string
+          description: The file's media type. Empty once the file is deleted.
+        size_bytes:
+          type: integer
+          format: int64
+          description: The file's size in bytes.
+        view:
+          type: string
+          x-open-enum: true
+          enum:
+          - image
+          - video
+          - audio
+          - chart
+          - diagram
+          - page
+          - html
+          - none
+          description: 'How to show the file: `image`, `video`, and `audio` show or play inline,
+            `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html`
+            runs in a sandbox, and `none` shows the file''s icon, name, and size. Show a view
+            you do not know as `none`.'
+        state:
+          type: string
+          x-open-enum: true
+          enum:
+          - available
+          - deleted
+          description: '`deleted` while the file is in the trash or gone: show "File deleted"
+            in its place. Treat a state you do not know as `deleted`.'
+    CreateChannelUploadRequest:
+      type: object
+      required:
+      - file
+      additionalProperties: false
+      properties:
+        file:
+          type: string
+          format: binary
+          description: The file's bytes.
+        name:
+          type: string
+          maxLength: 256
+          description: Optional file name. Defaults to the multipart filename.
+        mime:
+          type: string
+          maxLength: 255
+          description: Optional MIME type override. Defaults to the uploaded file part content
+            type, then `application/octet-stream`.
+        size_bytes:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Optional declared size; when given it must match the uploaded bytes.
+    ChannelUpload:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - mime_type
+      - size_bytes
+      description: A file staged for a message. Only its uploader sees it until it is sent.
+      properties:
+        id:
+          type: string
+          description: The upload's ID. Send it in `upload_ids`.
+        name:
+          type: string
+          description: The file's name.
+        mime_type:
+          type: string
+          description: The file's media type.
+        size_bytes:
+          type: integer
+          format: int64
+          description: The file's size in bytes.
     ChannelReactionRequest:
       type: object
       additionalProperties: false
@@ -19444,7 +21000,13 @@ components:
           description: Unread top-level messages after the change.
         mention_count:
           type: integer
-          description: Unread mentions after the change.
+          description: Unread top-level mentions after the change.
+        unread_thread_reply_count:
+          type: integer
+          description: Unread replies in followed threads after the change.
+        unread_thread_mention_count:
+          type: integer
+          description: Unread mentions in threads after the change.
     ChannelStreamFrameType:
       type: string
       x-open-enum: true
@@ -19452,6 +21014,7 @@ components:
       - channel.change
       - channel.typing
       - channel.read
+      - channel.thread_read
       - channel.membership
       - channel.resync
       - stream.ready
@@ -19461,22 +21024,27 @@ components:
       - agent.answer
       - external_agent.channels
       - channel.alert
+      - live_reply.stop
       description: '`channel.change`: one change-log row, with the message it names. `channel.typing`:
         a member is typing. `channel.read`: the caller''s read position moved in another tab.
-        `channel.membership`: the caller''s channel set changed; refetch the channel list.
-        `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`:
-        reconnect with the cursor. `external_agent.status`: an external agent in the channel
-        reported a new state, came online, or went offline (`external_agent_id`, `online`,
-        and `state` when it reported one); a person''s stream only. `agent.interrupt` (an
-        external agent''s stream only): end the current turn, then echo `control_id` in the
-        next status. `agent.answer` (an external agent''s stream only): the owner''s answer
-        to the agent''s open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id`
-        in the next status. `external_agent.channels` (an external agent''s stream only):
-        the channels the agent is in changed, and the stream now carries the new set; refetch
-        `getExternalAgent` for `channels`. `channel.alert` (a person''s stream only): a new
-        message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`.
-        It is live only: it is not in the change log and a reconnect never replays it. Ignore
-        a frame type you do not know.'
+        `channel.thread_read`: the caller''s read position in a thread moved in another tab
+        (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller''s
+        channel set changed; refetch the channel list. `channel.resync`: frames were lost;
+        refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor.
+        `external_agent.status`: an external agent in the channel reported a new state, came
+        online, or went offline (`external_agent_id`, `online`, and `state` when it reported
+        one); a person''s stream only. `agent.interrupt` (an external agent''s stream only):
+        end the current turn, then echo `control_id` in the next status. `agent.answer` (an
+        external agent''s stream only): the owner''s answer to the agent''s open prompt `call_id`;
+        `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels`
+        (an external agent''s stream only): the channels the agent is in changed, and the
+        stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert`
+        (a person''s stream only): a new message you should hear about, with `channel_id`,
+        `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log
+        and a reconnect never replays it. `live_reply.stop` (an external agent''s stream only):
+        a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`;
+        `actor_principal_id` is who. Stop that work. Mobius already posted the text readers
+        had. It is live only. Ignore a frame type you do not know.'
     ChannelAlertReason:
       type: string
       x-open-enum: true
@@ -19502,8 +21070,9 @@ components:
       - channel.updated
       - channel.archived
       - assistant.working
-      description: 'What changed in the channel. `assistant.working`: an assistant started
-        or stopped working in the thread of the frame''s message.'
+      description: 'What changed in the channel. `assistant.working`: an assistant, or any
+        other writer, started or stopped working in the thread of the frame''s message; read
+        the thread''s first message again for its `live_replies`.'
     ChannelStreamFrame:
       type: object
       additionalProperties: false
@@ -19529,7 +21098,7 @@ components:
         last_read_seq:
           type: integer
           format: int64
-          description: The caller's new read position, on `channel.read`.
+          description: The caller's new read position, on `channel.read` and `channel.thread_read`.
         reason:
           type: string
           description: 'Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`:
@@ -19555,9 +21124,21 @@ components:
         control_id:
           type: string
           description: The control's ID, on `agent.interrupt` and `agent.answer`.
+        turn_id:
+          type: string
+          description: 'On `agent.interrupt`: the desktop turn a person cancelled. Stop that
+            turn only, and ignore the frame when you do not run it. Absent on the owner''s
+            interrupt, which ends whatever the agent does now.'
         call_id:
           type: string
           description: The prompt's call, on `agent.answer`.
+        reply_id:
+          type: string
+          description: The live reply a `live_reply.stop` frame stopped.
+        thread_root_id:
+          type: string
+          description: The thread of the live reply on `live_reply.stop`, or the thread marked
+            read on `channel.thread_read`.
         decision:
           type: string
           enum:
@@ -19834,6 +21415,36 @@ components:
           type: string
           format: date-time
           description: Time this quota snapshot was generated.
+        active_bytes:
+          type: integer
+          format: int64
+          description: Bytes used by current (latest) active artifact versions across the
+            organization.
+        older_version_bytes:
+          type: integer
+          format: int64
+          description: Bytes used by superseded historical artifact versions across the organization.
+        trashed_bytes:
+          type: integer
+          format: int64
+          description: Bytes used by trashed Library files across the organization.
+        artifact_count_limit:
+          type: integer
+          format: int64
+          description: Maximum live artifact versions allowed under the organization's plan.
+        max_file_size_bytes:
+          type: integer
+          format: int64
+          description: Maximum single-file upload size in bytes under the organization's plan.
+        overage_enabled:
+          type: boolean
+          description: Whether opt-in paid storage overage is enabled for the organization.
+        overage_cap_bytes:
+          type: integer
+          format: int64
+          nullable: true
+          description: Optional total storage ceiling in bytes when paid storage overage is
+            enabled.
     ArtifactVersionList:
       type: object
       required:
@@ -19870,6 +21481,25 @@ components:
         a project's files, which only the people who reach the project can see. A listing
         or search names a project to reach its files. It is the same vocabulary as resource
         ownership, because it is the same distinction.
+    LibraryPlaceSection:
+      type: string
+      x-open-enum: true
+      enum:
+      - team
+      - person
+      - space
+      - project
+      - channel
+      description: 'Which section of the Library a file is in: the kinds of `LibraryPlaceKind`,
+        plus `channel`, a channel''s files, which only the people who can read the channel
+        see. Treat a section you do not know as a place you cannot open.'
+    LibraryFileSort:
+      type: string
+      x-open-enum: true
+      enum:
+      - path
+      - newest
+      description: How a file listing is ordered.
     LibraryPlace:
       type: object
       additionalProperties: false
@@ -19878,11 +21508,15 @@ components:
       properties:
         kind:
           $ref: '#/components/schemas/LibraryPlaceKind'
+        section:
+          $ref: '#/components/schemas/LibraryPlaceSection'
         id:
           type: string
           description: The person whose files these are, for `person`, the space ID, for `space`,
-            or the project ID, for `project`. Absent for `team`, which belongs to the organization
-            rather than a person.
+            the project ID, for `project`, or the channel ID, when `section` is `channel`.
+            Absent for `team`, which belongs to the organization rather than a person. `kind`
+            cannot name a channel, so a channel's file reports `space` there, the closest
+            kind; read `section` first.
         name:
           type: string
           description: The space's name, for `space`, or the project's, for `project`.
@@ -19927,6 +21561,10 @@ components:
             latest live one. Absent only while every version has been deleted.'
         viewer_actions:
           $ref: '#/components/schemas/ViewerActions'
+        posted_in:
+          $ref: '#/components/schemas/LibraryFilePostedIn'
+        posted_by:
+          $ref: '#/components/schemas/LibraryFilePoster'
         created_at:
           type: string
           format: date-time
@@ -19937,6 +21575,211 @@ components:
           type: string
           format: date-time
           description: When the file entered reversible trash. Absent for an active file.
+        made_from:
+          $ref: '#/components/schemas/LibraryMadeFileLink'
+          description: The file this one was made from, such as the document a PDF was exported
+            from. Absent when the file was not made from another file. Reported only when
+            reading one file.
+        made_files:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryMadeFileLink'
+          description: The files made from this one that the viewer can open and that are
+            not in the trash, newest first. Absent when there are none. Reported only when
+            reading one file.
+    LibraryMadeFileLinkKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - narration
+      - export
+      description: 'What the made file is to its source. `narration`: the saved audio of a
+        document read aloud. `export`: the source rendered in another format, such as a PDF
+        of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link
+        without kind-specific details.'
+    LibraryMadeFileLinkSourceState:
+      type: string
+      x-open-enum: true
+      enum:
+      - available
+      - hidden
+      - trashed
+      - deleted
+      description: 'What the viewer may know about a link''s source. `available`: the viewer
+        can open it. `hidden`: it exists and the viewer cannot open it, so nothing else about
+        it is reported. `trashed`: the viewer can see it and it is in the trash. `deleted`:
+        it was deleted for good. Treat a state you do not know as `hidden`.'
+    LibraryMadeFileLink:
+      type: object
+      additionalProperties: true
+      required:
+      - id
+      - kind
+      - created_at
+      - source
+      - made_file
+      - source_changed
+      description: 'A made-from link: one Library file made from another. The link belongs
+        to the made file. It records which source version the made file was made from, and
+        how it was made.'
+      properties:
+        id:
+          type: string
+          description: Link ID (`mfl_...`).
+        kind:
+          $ref: '#/components/schemas/LibraryMadeFileLinkKind'
+        created_at:
+          type: string
+          format: date-time
+          description: When the made file was first linked to its source.
+        source:
+          $ref: '#/components/schemas/LibraryMadeFileSource'
+        made_file:
+          $ref: '#/components/schemas/LibraryMadeFileRef'
+        source_changed:
+          type: boolean
+          description: The source has a newer version than the one the made file was made
+            from. Always false when the viewer cannot see the source.
+        export:
+          $ref: '#/components/schemas/LibraryMadeFileExport'
+        narration:
+          $ref: '#/components/schemas/LibraryMadeFileNarration'
+    LibraryMadeFileSource:
+      type: object
+      additionalProperties: true
+      required:
+      - state
+      description: A link's source file. Its ID, version, name, place, and path are present
+        only when `state` is `available` or `trashed`.
+      properties:
+        state:
+          $ref: '#/components/schemas/LibraryMadeFileLinkSourceState'
+        file_id:
+          type: string
+          description: The source's Library file ID.
+        artifact_id:
+          type: string
+          description: The source version the made file was made from.
+        name:
+          type: string
+          description: The source's file name.
+        place:
+          $ref: '#/components/schemas/LibraryPlace'
+        path:
+          type: string
+          description: The source's address within its place.
+    LibraryMadeFileRef:
+      type: object
+      additionalProperties: true
+      required:
+      - file_id
+      - artifact_id
+      description: A link's made file. The viewer can always open it.
+      properties:
+        file_id:
+          type: string
+          description: The made file's Library file ID.
+        artifact_id:
+          type: string
+          description: The version the producer wrote. When the file's current version is
+            another one, the file was changed after it was made.
+        name:
+          type: string
+          description: The made file's name.
+        place:
+          $ref: '#/components/schemas/LibraryPlace'
+        path:
+          type: string
+          description: The made file's address within its place.
+    LibraryMadeFileExport:
+      type: object
+      additionalProperties: true
+      required:
+      - format
+      description: How an `export` was made. Present only for that kind.
+      properties:
+        format:
+          type: string
+          description: The format written, lowercase, such as `pdf`, `png`, or `svg`.
+        renderer:
+          type: string
+          description: What rendered it.
+    LibraryMadeFileNarration:
+      type: object
+      additionalProperties: true
+      required:
+      - narration_id
+      - sections
+      description: How a `narration` was made. Present only for that kind.
+      properties:
+        narration_id:
+          type: string
+          description: The prepared reading the audio was spoken from.
+        narration_content_sha256:
+          type: string
+          description: The hash of the reading's text.
+        voice:
+          type: string
+        mode:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/LibraryMadeFileNarrationSection'
+          description: The reading's sections in order. They stay when the source is deleted.
+    LibraryMadeFileNarrationSection:
+      type: object
+      additionalProperties: true
+      required:
+      - title
+      - offset_ms
+      description: One section of saved audio.
+      properties:
+        title:
+          type: string
+          description: The section's title. Empty for a section with none.
+        offset_ms:
+          type: integer
+          format: int64
+          description: Where the section starts in the audio, in milliseconds.
+    LibraryFilePostedIn:
+      type: object
+      additionalProperties: false
+      required:
+      - channel_id
+      - message_id
+      description: The channel message a file was posted with. Absent for a file that was
+        not posted with a message.
+      properties:
+        channel_id:
+          type: string
+          description: The channel's ID.
+        message_id:
+          type: string
+          description: The message's ID.
+        seq:
+          type: integer
+          format: int64
+          description: The message's sequence number in the channel, to find and scroll to
+            it.
+        thread_root_id:
+          type: string
+          description: The first message of the thread, when the message is a reply in one.
+            Absent otherwise.
+    LibraryFilePoster:
+      type: object
+      additionalProperties: false
+      required:
+      - principal_id
+      - display_name
+      description: Who posted a file with a channel message. Absent when `posted_in` is.
+      properties:
+        principal_id:
+          type: string
+          description: The poster's principal ID.
+        display_name:
+          type: string
+          description: The poster's name when the file was read.
     LibraryFileListResponse:
       type: object
       additionalProperties: false
@@ -20347,26 +22190,6 @@ components:
           type: string
           format: date-time
           description: When the caller last opened the project. Absent when they never did.
-    ProjectColor:
-      type: string
-      enum:
-      - blue
-      - cyan
-      - grape
-      - green
-      - indigo
-      - lime
-      - orange
-      - pink
-      - red
-      - teal
-      - violet
-      x-open-enum: true
-      description: 'The hue of the project''s mark, one of the Mantine palette colors the
-        mark is drawn in. It is stored, so renaming a project keeps it. A project made without
-        one gets the color its name hashes to (Mantine''s initials color), and a project made
-        before colors were stored kept that color. The list is open: more hues may be added,
-        so a client must show an unknown value in a neutral color rather than fail.'
     ProjectListResponse:
       type: object
       additionalProperties: false
@@ -20527,9 +22350,6 @@ x-tagGroups:
 - name: Skills
   tags:
   - skills
-- name: Blueprints
-  tags:
-  - blueprints
 - name: Principals
   tags:
   - principals

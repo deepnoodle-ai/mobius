@@ -14,10 +14,6 @@ func TestOrgResourceListHelpers(t *testing.T) {
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
-		case "/v1/blueprints/bindings":
-			assert.Equal(t, r.URL.Query().Get("namespace"), "starter")
-			assert.Equal(t, r.URL.Query().Get("blueprint_key"), "support")
-			_, _ = io.WriteString(w, `{"items":[]}`)
 		case "/v1/interactions":
 			assert.Equal(t, r.URL.Query().Get("session_id"), "sess_1")
 			assert.Equal(t, r.URL.Query().Get("status"), "pending")
@@ -42,10 +38,6 @@ func TestOrgResourceListHelpers(t *testing.T) {
 	c, srv := newTestClient(t, h)
 	defer srv.Close()
 	ctx := context.Background()
-
-	bindings, err := c.ListBlueprintBindings(ctx, &ListBlueprintBindingsOptions{Namespace: "starter", BlueprintKey: "support"})
-	assert.NoError(t, err)
-	assert.Equal(t, len(bindings.Items), 0)
 
 	interactions, err := c.ListInteractions(ctx, &ListInteractionsOptions{
 		Status:    api.InteractionStatus("pending"),

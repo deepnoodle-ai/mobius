@@ -167,7 +167,7 @@ export interface paths {
          * Invoke action
          * @description Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
          *
-         *     With an external agent's token, an action runs only during one of its desktop agent's turns. Until then every call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`.
+         *     With an external agent's token, the call is a tool call of its desktop agent's running or waiting turn, and runs as the agent's tool calls in Mobius run: only an action the agent selected (otherwise 403 `action_not_selected`), with the agent's approval mode. With no running or waiting turn the call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`. Such a call must send `call_id`. A call that waits for a person's approval, or for an event, answers 202 with `waiting_for`; send the same request with the same `call_id` again until the result is `completed` or `failed`. Mobius never runs one call twice.
          */
         post: operations["invokeAction"];
         delete?: never;
@@ -1061,6 +1061,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/agents/{resource_id}/turns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List a desktop agent's turns
+         * @description Lists the turns of a desktop agent (runtime `desktop`), oldest first. Only the agent's own access token with the `bridge` scope may call it. Another caller, or another agent's ID, gets `404 not_found`. An `agent`-scope token gets `403 token_scope`.
+         *
+         *     Without `status`, the list holds the turns that are not finished: `queued`, `held`, `running`, and `waiting`. `status=queued` returns queued and held turns, which is the backlog the client replays when its stream opens; each item carries its own `status`. A finished status (`completed`, `failed`, `declined`, `expired`, `cancelled`) lists the turns that finished in the last 7 days, so a client can recover after a crash.
+         *
+         *     Turns also arrive live as `agent.turn` frames on `/v1/channels/stream`, and every queued or held turn is sent again when the stream opens. When the agent's running or waiting turn ends, Mobius sends the oldest turn the agent can accept as a frame. After each turn ends, also list `status=queued`, in case a frame was lost. Treat an item whose `status` is `queued` as you treat a frame. Accept an item whose `status` is `held` only when its `approved_by` is a person you expect; skip a held turn with no approval, because its owner has not accepted it. Mobius sends a turn to a desktop agent only when the `desktop_agents` feature is on.
+         */
+        get: operations["listAgentTurns"];
+        put?: never;
+        /**
+         * Create a local turn for the owner's own prompt
+         * @description Opens a local turn: the owner typed a prompt into the agent's terminal, and the prompt has no Mobius header. The turn is created `running`, with origin `local` and the owner as its sender. It belongs to a private session that only the owner can read. Catalog actions that the agent invokes while it runs act for the owner.
+         *
+         *     Only the agent's own `bridge`-scope token may call it. End the turn with `complete` or `fail`, as for any turn. Mobius posts the answer nowhere: it stays in the session.
+         *
+         *     Each refusal has its own `error.code`:
+         *
+         *     - `409 agent_busy`: another turn of this agent is running or
+         *     waiting.
+         *     - `409 not_online`: the agent's stream is not open.
+         *     - `409 context_shared`: the CLI context named by `context_id` ran a
+         *     turn from a channel. Start a new CLI context,
+         *     then open the local turn with its ID. Until then, the prompt runs
+         *     on the computer without Mobius catalog actions.
+         */
+        post: operations["createLocalAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a desktop agent's turn
+         * @description Returns one turn of a desktop agent, as it stands. Only the agent's own `bridge`-scope token may call it. A turn of another agent is `404 not_found`, exactly like a turn that does not exist.
+         */
+        get: operations["getAgentTurn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a desktop turn
+         * @description The computer takes the turn: `queued` or `held` becomes `running`. This is the turn's ack. Until a turn is accepted or declined, Mobius sends it again each time the stream opens. A turn refused with `409 agent_busy` stays queued: Mobius sends it again when the agent's running turn ends. Mobius writes the prompt to the turn's session and shows the agent as working.
+         *
+         *     Repeating `accept` on a turn that is `running` or `waiting` returns the turn as it stands. Each refusal has its own `error.code`. Act on the code, never on the message:
+         *
+         *     - `409 turn_finished`: the turn has ended (for example, it expired).
+         *     Drop it. `error.details` holds the turn.
+         *     - `409 not_online`: the agent's stream is not open. Open the stream,
+         *     then accept again.
+         *     - `409 agent_busy`: another turn of this agent is running or
+         *     waiting. A desktop agent runs one turn at a time. Finish that turn
+         *     first.
+         *
+         *     While the turn runs or waits on a prompt, the stream must stay open. If it stays closed for longer than the grace period (5 minutes), the turn fails with `end_reason: computer_offline`. After a restart, fail any turn of yours that is `running` or `waiting` but that you no longer run.
+         *
+         *     Send `context_id`, the ID of the CLI context the turn runs in. Mobius uses it to refuse a local turn in a context that ran a turn from a channel (`createLocalAgentTurn`).
+         */
+        post: operations["acceptAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hold a desktop turn for approval
+         * @description The computer's "Accept work from" setting says "Ask me" for this turn's source: `queued` becomes `held`. Mobius shows the turn as waiting for the owner (or, on a shared agent, a manager) to accept it. The owner accepts or declines it on the computer, or from Mobius. A held turn expires at its deadline like a queued one, and it is sent again each time the stream opens.
+         *
+         *     Repeating `hold` on a held turn returns it as it stands. `409 turn_finished` means the turn has ended. `409 invalid_transition` means the turn is already running.
+         */
+        post: operations["holdAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/decline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a desktop turn
+         * @description The computer refuses the turn: `queued` or `held` becomes `declined`. Mobius tells the turn's origin. For a channel message, it posts a system line in the thread with the reason ("@duck declined: not accepting work from this channel"). The reason is plain text, at most 200 characters, and people in the channel see it, so keep it short and free of secrets.
+         *
+         *     Repeating `decline` on a declined turn returns it as it stands. A decline of a turn that is running, or that ended another way, is `409 turn_finished` or `409 invalid_transition`.
+         */
+        post: operations["declineAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upsert a running turn's messages
+         * @description Sends the agent's activity while the turn is `running` or `waiting`: speech, tool calls with their status, and tool results. Mobius stores each message in the session's transcript and streams it with the frames a native turn uses, so Chats and the channel drawer show it live.
+         *
+         *     Each message is sent whole, with a client-chosen `id` and a `revision` that goes up on each change. Mobius keeps the newest revision and ignores older ones, so a retry does nothing and the order of arrival does not matter. A message with `status: final` never changes after Mobius has it. Send a tool chip's state as the `status` of its `tool_use` block (`running`, `ok`, `error`).
+         *
+         *     `role` is `assistant` (speech and tool calls) or `tool` (only `tool_result` blocks). Mobius records the agent as the author of every message, keeps only the known fields of each block, and removes Mobius secrets it recognizes (`mbat_`, `mba_`, `mbp_`, and `mbx_` tokens) before it stores or shows anything. Redact on the computer as well; Mobius cannot know your other secrets.
+         *
+         *     Mobius enforces the turn's `activity_level`: blocks above the level are not stored or shown, and they are counted in `dropped_blocks`. `image` and `document` blocks are always dropped. Past the turn's byte budget (2 MB), Mobius stores one gap marker and stops storing the messages that follow; the turn keeps running. In both cases the result is `held`: Mobius keeps the message's newest text until the turn ends, so `complete` can still name it as the answer. If `complete` says `message_unknown`, send the message again at the same revision (Mobius keeps its text again), then complete.
+         *
+         *     Limits: at most 50 messages and 256 KB a request, 64 KB a message, 4 KB for a `tool_use` input or a `tool_result` content, 16 KB for a `text` block. A larger block is cut and marked. It allows 120 requests a minute for each agent (else `429 rate_limit_exceeded` with `Retry-After`). `409 turn_finished` means the turn has ended; stop sending its messages.
+         */
+        post: operations["upsertAgentTurnMessages"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete a desktop turn
+         * @description Ends a `running` or `waiting` turn with its answer. `message_id` and `revision` name a message already sent through `upsertAgentTurnMessages`; it is the answer, and it is not stored twice. The answer is always stored and posted, whatever the activity level, and it does not count against the byte budget. In one transaction, Mobius marks that message final, saves every message it still holds, checks the output, and closes the turn. Then Mobius posts the answer in the origin's place: for a channel message, as the agent's reply in the thread. A local turn's answer is not posted; it stays in the owner's session. Do not post the answer yourself.
+         *
+         *     Structured output has one path. When the agent called the local `mobius_submit_output` tool, send its validated input as `output` with `output_source: tool`. Otherwise send no `output`, and Mobius reads the answer text as JSON when the turn has an `output_schema` (`output_source: text`).
+         *
+         *     Repeating `complete` with the same `message_id` returns the turn as it stands. Each refusal has its own `error.code`:
+         *
+         *     - `409 turn_finished`: the turn ended first (for example, the grace
+         *     period failed it). Finished is final. The answer is not posted;
+         *     tell the person it did not reach Mobius.
+         *     - `409 message_unknown`: Mobius holds no text for `message_id` at
+         *     `revision` (it was never sent, or its held text was evicted).
+         *     Send the message again at the same revision, then complete again.
+         *     - `409 message_stale`: Mobius holds a newer revision of the message
+         *     than `revision`. Complete with the newest revision.
+         *     - `400 output_invalid`: `output` does not match `output_schema`, or
+         *     the turn needs output and has none. `error.details` lists the
+         *     problems.
+         */
+        post: operations["completeAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/agents/{resource_id}/turns/{turn_id}/fail": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Fail a desktop turn
+         * @description Ends a `running` or `waiting` turn without an answer, with `end_reason: agent_failed`. Mobius saves the messages it holds and tells the origin; for a channel message, it posts "@duck stopped: <reason>" in the thread. The reason is plain text, at most 200 characters, and people see it.
+         *
+         *     Repeating `fail` with the same reason returns the turn as it stands. `409 turn_finished` means the turn has ended another way.
+         */
+        post: operations["failAgentTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/sessions": {
         parameters: {
             query?: never;
@@ -1934,7 +2158,7 @@ export interface paths {
         put?: never;
         /**
          * Approve a pending proposal as its proposed human owner
-         * @description Atomically materializes a pending proposal as a routine after human approval, with any changes the owner made on the card.
+         * @description Retired. Assistants now create routines directly, so a pending proposal can no longer be approved and this returns a conflict. A proposal approved earlier returns its routine. The request body is ignored.
          */
         post: operations["approveRoutineProposal"];
         delete?: never;
@@ -2052,86 +2276,6 @@ export interface paths {
          */
         post: operations["copySkill"];
         delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/blueprints/apply": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Apply a blueprint to an org
-         * @description Creates missing resources, updates resources Mobius manages on behalf of the blueprint, adopts matching uniquely-named resources where safe, and reports the resulting changes and bindings. With `mode: preview`, the request validates and returns a plan without mutating anything. Re-apply converges because each blueprint resource is persisted with its binding.
-         */
-        post: operations["applyBlueprint"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/blueprints/bindings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * List blueprint bindings
-         * @description Returns the org's blueprint bindings: the mapping from each blueprint-defined resource key to the Mobius resource it provisions. Optionally filtered by namespace and blueprint identifier.
-         */
-        get: operations["listBlueprintBindings"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/blueprints/{blueprint_key}/protection": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set blueprint resource protection
-         * @description Protects or unprotects every resource definition managed by one named blueprint. Protected resources can still be changed by Blueprint Apply or removed by deleting the blueprint, but ordinary resource update and delete operations return `blueprint_resource_protected`.
-         */
-        put: operations["setBlueprintProtection"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/v1/blueprints/{blueprint_key}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        post?: never;
-        /**
-         * Delete an applied blueprint
-         * @description Deletes resources that Mobius created for one named blueprint, in reverse dependency order. Adopted resources and legacy bindings whose origin is unknown are retained and unbound unless `delete_retained` is explicitly true. Deletion commits one resource at a time; retry the request after a partial failure to continue from the remaining bindings. After a non-2xx response, list the exact blueprint bindings again to see what remains. Omitting `namespace` targets only the unnamespaced blueprint; it is not a wildcard across namespaces.
-         */
-        delete: operations["deleteBlueprint"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2399,6 +2543,58 @@ export interface paths {
         patch: operations["updateTableRow"];
         trace?: never;
     };
+    "/v1/tables/{table_id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List saved views
+         * @description Lists saved filter and sort views on one table that the caller may see: every `team` view on the table plus the caller's own `personal` views. Saved views are presentation lenses and never expand underlying table permissions, project reach, or audience boundaries.
+         */
+        get: operations["listTableViews"];
+        put?: never;
+        /**
+         * Create saved view
+         * @description Creates a named filter and sort view over an existing table. A `personal` view is visible and editable only by its creator; a `team` view is visible to anyone who can read the table and requires write access to the table.
+         */
+        post: operations["createTableView"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/tables/{table_id}/views/{view_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get saved view
+         * @description Gets one saved view by ID on a table the caller can read. Another user's `personal` view returns 404.
+         */
+        get: operations["getTableView"];
+        put?: never;
+        post?: never;
+        /**
+         * Delete saved view
+         * @description Deletes a saved view without affecting any table rows or table schema.
+         */
+        delete: operations["deleteTableView"];
+        options?: never;
+        head?: never;
+        /**
+         * Update saved view
+         * @description Updates a saved view's name, description, scope, filter, or sort. Send an empty `filter` object (`{}`) to clear filters, or an empty `sort` array (`[]`) to clear sorting. Omitted fields remain unchanged. A `personal` view may be promoted to `team` by an authorized table writer; a `team` view cannot be changed back to `personal` (returns 400).
+         */
+        patch: operations["updateTableView"];
+        trace?: never;
+    };
     "/v1/channels/stream": {
         parameters: {
             query?: never;
@@ -2416,6 +2612,38 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{channel_id}/threads/{thread_root_id}/live-reply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set your live reply in a thread
+         * @description Shows your work in a thread while you do it: text, a status line, and steps, which every reader of the channel sees live. Send the whole state each time, with a `revision`; a write whose revision is not higher than the last one changes nothing. You have at most one live reply in a thread. The first write starts it and answers its `reply_id`; send that back with each later write.
+         *
+         *     Your next post in the thread (`createChannelMessage` with `thread_root_id`) takes the live reply's place. `deleteChannelLiveReply` removes it. A live reply with no write for 10 minutes disappears.
+         *
+         *     You need posting access: you are a member of the channel, and `thread_root_id` is a top-level message of it, your own included. Mobius tokens in the text, status, and steps are redacted.
+         *
+         *     The people whose messages woke you, your owner, channel admins, and organization Owners and Admins can stop it. Stop posts the text readers had, as your message, and your stream gets `live_reply.stop`. After that, your writes to that thread answer `409 live_reply_stopped` until you post there, for up to 30 days.
+         *
+         *     Refusals by `error.code`: `409 live_reply_stopped`; `409 live_reply_ended` (the `reply_id` you sent has ended; send none to start a new one); `409 turn_running` (write through your running turn instead); `429 rate_limit_exceeded` (5 writes a second per live reply, 10 open live replies).
+         */
+        put: operations["setChannelLiveReply"];
+        post?: never;
+        /**
+         * Delete your live reply in a thread
+         * @description Removes your live reply in the thread at once, for example when the work failed and you will not post. Readers see it end. A thread where you have no live reply changes nothing. It does not lift a Stop: only your post in the thread does.
+         */
+        delete: operations["deleteChannelLiveReply"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2496,9 +2724,69 @@ export interface paths {
         put?: never;
         /**
          * Create a channel message
-         * @description Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads only external agents' `@handles` out of the text: the answer says which agents the post woke (`agent_wakes`) and which `@handles` name no connected external agent (`unresolved_mentions`).
+         * @description Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads `@handles` out of the text for connected external agents (`agent_wakes`) and, on an external agent's post, for active human members of the channel (`mentions` and `notified_people`), rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither. An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`) and lifts a Stop on it.
          */
         post: operations["createChannelMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{channel_id}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a channel upload
+         * @description Stores one file for a message the caller is about to post. Until the message is sent, only the caller can see the file. Send it by passing the returned `id` in `upload_ids` of createChannelMessage. An upload nobody sends is deleted after 24 hours. Any type, up to 100 MB, within the organization's storage. Members of the channel signed in to the web app and connected external agents with a place in the channel may upload.
+         */
+        post: operations["createChannelUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{channel_id}/uploads/{upload_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a channel upload
+         * @description Deletes one of the caller's uploads that has not been sent. A file already on a message is not affected.
+         */
+        delete: operations["deleteChannelUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/channels/{channel_id}/files/{file_id}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a channel file's content
+         * @description Streams the bytes of a file attached to a live message in this channel. Members of the channel signed in to the web app, readers of public channels signed in to the web app, and connected external agents with a place in the channel may download. A file from another channel, a trashed file, or a file not attached to a live message in this channel answers 404.
+         */
+        get: operations["getChannelFileContent"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -2829,7 +3117,9 @@ export interface paths {
         };
         /**
          * List library files
-         * @description Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed.
+         * @description Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed, unless `sort` asks for the newest first.
+         *
+         *     A project's or a channel's files are listed only when the request names that project or channel. A channel's files are listed only to a person signed in to the app who can read the channel now. For anyone else, and for a channel that does not exist, the list is empty.
          */
         get: operations["listLibraryFiles"];
         put?: never;
@@ -3337,6 +3627,11 @@ export interface components {
          * @enum {string}
          */
         AgentVisibility: "organization" | "restricted" | "private" | "project";
+        /**
+         * @description How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+         * @enum {string}
+         */
+        DesktopTurnActivityLevel: "status" | "tools" | "tools_and_speech" | "full";
         /**
          * @description Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
          * @enum {string}
@@ -4183,6 +4478,8 @@ export interface components {
             timeout_seconds?: number;
             /** @description When true, validates the input but does not execute. Applies to read-only actions only. */
             dry_run?: boolean;
+            /** @description The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice. */
+            call_id?: string;
         };
         /** @description Unified invocation result for any action kind. */
         ActionInvocationResult: {
@@ -4199,6 +4496,13 @@ export interface components {
             };
             /** @description Error message. Present when status is "failed". */
             error?: string;
+            /**
+             * @description Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+             * @enum {string}
+             */
+            waiting_for?: "approval" | "event";
+            /** @description The approval a call with `waiting_for` `approval` waits on. */
+            interaction_id?: string;
         };
         /** @description Per-invocation telemetry record for one action execution. */
         ActionInvocationEntry: {
@@ -4231,11 +4535,13 @@ export interface components {
             actor_principal_type?: "human" | "agent" | "service" | "system";
             /** @description Agent resource ID when the actor was an agent. */
             agent_id?: string;
+            /** @description Name of the agent in `agent_id`, set on list responses when the agent still exists, project assistants included. Absent when the actor was not an agent. */
+            readonly agent_name?: string;
             /**
-             * @description Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.
+             * @description Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `project` is a project's own work, readable by everyone who reaches that project. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.
              * @enum {string}
              */
-            owner_kind?: "person" | "team" | "place";
+            owner_kind?: "person" | "team" | "project" | "place";
             /** @description Principal that holds custody when `owner_kind` is `person`. */
             owner_id?: string;
             /**
@@ -4243,6 +4549,10 @@ export interface components {
              * @enum {string}
              */
             visibility?: "private" | "organization";
+            /** @description Project the invocation ran in. Absent for an invocation outside any project. */
+            project_id?: string;
+            /** @description Name of the project in `project_id`, set on list responses when the project exists. Absent for an invocation outside any project. */
+            readonly project_name?: string;
             /** @description True when `parameters` were withheld because the record is private to someone else, or belongs to a chat place, and the caller is reading it as an administrator. */
             parameters_redacted?: boolean;
             /** @description Channel exchange correlated with this invocation, when applicable. */
@@ -4334,6 +4644,29 @@ export interface components {
             readiness_reason?: components["schemas"]["CapabilityReadinessReason"];
             /** @description Concrete event types currently documented for this source. */
             event_types: components["schemas"]["EventCatalogEventType"][];
+            /** @description Kinds of items a timed trigger can name for this source, each with the moments it can fire before or after. */
+            timed_item_types?: components["schemas"]["TimedItemType"][];
+        };
+        /** @description A kind of item a timed trigger can name, such as a calendar meeting. */
+        TimedItemType: {
+            /** @example google_calendar.meeting */
+            name: string;
+            /** @example Meeting */
+            label: string;
+            anchors: components["schemas"]["TimedItemAnchor"][];
+        };
+        /** @description A moment on an item a timed trigger can fire relative to. Offsets are minutes from the moment; negative is before it. */
+        TimedItemAnchor: {
+            /** @example start */
+            name: string;
+            /** @example Before a meeting starts */
+            label: string;
+            /** @example -120 */
+            min_offset_minutes: number;
+            /** @example -5 */
+            max_offset_minutes: number;
+            /** @example -15 */
+            default_offset_minutes: number;
         };
         /** @description One concrete event type exposed by an event catalog source. */
         EventCatalogEventType: {
@@ -4854,6 +5187,31 @@ export interface components {
             /**
              * @description Optional expression over the event's `{event, meta}` envelope. The run starts only when it returns true. A condition that cannot be evaluated against an event records a `failed` run with `error_code` `trigger_condition_error` and starts nothing.
              * @example event.repository.full_name == "acme/api"
+             */
+            condition?: string;
+        };
+        /** @description Starts a routine's run a set time before or after a moment on an item in a connected account, such as 15 minutes before each meeting starts. The platform schedules it from the account; no provider sends it. Meetings the account declined, all-day events, cancelled meetings, and meetings with nobody else invited never fire. */
+        TimedTrigger: {
+            /**
+             * @description The kind of item, from the event catalog's `timed_item_types`: `google_calendar.meeting` or `outlook_calendar.meeting`.
+             * @example google_calendar.meeting
+             */
+            item_type: string;
+            /**
+             * @description The moment on the item: `start` or `end` for a meeting.
+             * @example start
+             */
+            anchor: string;
+            /**
+             * @description Minutes from the anchor: negative is before it. Before a meeting starts: -120 to -5. After it ends: 0 to 60.
+             * @example -15
+             */
+            offset_minutes: number;
+            /** @description Exact connection and grant pairs whose items may start a run. */
+            source_bindings: components["schemas"]["ConnectionBinding"][];
+            /**
+             * @description Optional expression over the item's `{event, meta}` envelope, checked when the timer is scheduled and again when it fires. Meetings carry `has_external_attendees`, `external_attendee_count`, `attendee_count`, and `duration_minutes`.
+             * @example event.has_external_attendees == true
              */
             condition?: string;
         };
@@ -6325,6 +6683,258 @@ export interface components {
             notes?: string;
         };
         /**
+         * @description Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+         * @enum {string}
+         */
+        DesktopTurnStatus: "queued" | "held" | "running" | "waiting" | "completed" | "failed" | "declined" | "expired" | "cancelled";
+        /**
+         * @description Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+         * @enum {string}
+         */
+        DesktopTurnEndReason: "declined" | "expired" | "cancelled" | "agent_failed" | "computer_offline" | "deadline" | "disconnected";
+        /**
+         * @description What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+         * @enum {string}
+         */
+        DesktopTurnOriginKind: "channel_message" | "local" | "chat" | "routine_occurrence" | "workflow_step" | "agent_invoke" | "assistant_ask";
+        /** @description Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`. */
+        DesktopTurnOrigin: {
+            kind: components["schemas"]["DesktopTurnOriginKind"];
+            /** @description For `channel_message`, the channel. */
+            channel_id?: string;
+            /** @description For `channel_message`, the thread the answer goes in. */
+            thread_root_id?: string;
+            /** @description For `channel_message`, the message that sent the turn. */
+            message_id?: string;
+            /**
+             * Format: int64
+             * @description For `channel_message`, the message's position in the channel.
+             */
+            seq?: number;
+            /** @description The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one. */
+            project_id?: string | null;
+        };
+        /**
+         * @description Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+         * @enum {string}
+         */
+        DesktopTurnSenderKind: "person" | "agent" | "external_agent" | "routine" | "workflow";
+        /**
+         * @description How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+         * @enum {string}
+         */
+        DesktopTurnTrustLevel: "owner" | "same_owner_agent" | "other";
+        /** @description The sender of a desktop turn, for the computer's "Accept work from" check. */
+        DesktopTurnSender: {
+            /** @description The sender's principal ID. */
+            principal_id: string;
+            kind: components["schemas"]["DesktopTurnSenderKind"];
+            /** @description The sender's name, for display. */
+            display_name: string;
+            /** @description For an agent sender, its handle without the @. */
+            handle?: string;
+            trust_level: components["schemas"]["DesktopTurnTrustLevel"];
+        };
+        /** @description One earlier message of the origin's thread, for context. */
+        DesktopTurnContextMessage: {
+            /** @description The message's ID. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The message's position in the channel.
+             */
+            seq: number;
+            /** @description The author's principal ID. */
+            author_principal_id: string;
+            /** @description The author's name, for display. */
+            author_display_name: string;
+            /** @description The message text. */
+            text: string;
+            /** @description Set on a line the system wrote. Absent on every other message. */
+            system_kind?: string;
+            trust_level: components["schemas"]["DesktopTurnTrustLevel"];
+            /**
+             * Format: date-time
+             * @description When the message was posted.
+             */
+            created_at: string;
+        };
+        /** @description What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn. */
+        DesktopTurnPrompt: {
+            /** @description The request, such as the message that named the agent. */
+            text: string;
+            /** @description Earlier messages of the origin's thread, oldest first. */
+            context: components["schemas"]["DesktopTurnContextMessage"][];
+        };
+        /** @description One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame. */
+        DesktopTurn: {
+            /** @description The turn's ID. */
+            id: string;
+            /** @description The desktop agent's ID. */
+            agent_id: string;
+            /** @description The session the turn belongs to. A thread's turns for one agent share a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`, which sends `agent.interrupt` on the agent's stream. */
+            session_id: string;
+            /**
+             * @description Where the turn runs. Always `desktop` on this API.
+             * @enum {string}
+             */
+            execution: "desktop";
+            status: components["schemas"]["DesktopTurnStatus"];
+            origin: components["schemas"]["DesktopTurnOrigin"];
+            sender: components["schemas"]["DesktopTurnSender"];
+            prompt: components["schemas"]["DesktopTurnPrompt"];
+            /** @description How many agent turns led to this one: 0 for a person's request. An answer to a turn of hop 6 wakes no agent. */
+            hop_count: number;
+            activity_level: components["schemas"]["DesktopTurnActivityLevel"];
+            /** @description A JSON Schema the answer's structured output must match, or null when the turn wants no structured output. */
+            output_schema?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Format: date-time
+             * @description When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.
+             */
+            deadline_at: string;
+            /**
+             * Format: date-time
+             * @description When Mobius queued the turn.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.
+             */
+            held_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the computer accepted the turn, or null.
+             */
+            accepted_at?: string | null;
+            /**
+             * Format: date-time
+             * @description When the turn finished, or null while it is not finished.
+             */
+            finished_at?: string | null;
+            end_reason?: components["schemas"]["DesktopTurnEndReason"];
+            /** @description The reason the computer gave with `hold`, `decline`, or `fail`. */
+            reason?: string;
+            /** @description On a completed turn, the client ID of the answer message. */
+            answer_message_id?: string;
+            /** @description On a held turn that a person approved in Mobius, that person's principal ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn only when this is a person you expect. */
+            approved_by?: string;
+            /** @description On a completed turn that has an `output_schema`, the validated structured output. */
+            output?: {
+                [key: string]: unknown;
+            };
+            output_source?: components["schemas"]["AgentTurnOutputSource"];
+        };
+        /** @description A page of a desktop agent's turns, oldest first. */
+        DesktopTurnListResponse: {
+            /** @description The turns on this page. */
+            items: components["schemas"]["DesktopTurn"][];
+            /** @description True when more turns exist past this page. */
+            has_more?: boolean;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor?: string | null;
+        };
+        /** @description A local turn for the owner's own prompt. */
+        CreateLocalDesktopTurnRequest: {
+            /** @description The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID. */
+            context_id: string;
+            /** @description The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer. */
+            prompt_text?: string;
+            /** @description The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to. */
+            project_id?: string | null;
+        };
+        /** @description Optional details of where the computer runs the turn. */
+        AcceptDesktopTurnRequest: {
+            /** @description The ID of the CLI context the turn runs in. */
+            context_id?: string;
+        };
+        /** @description A short reason that people may see. */
+        DesktopTurnReasonRequest: {
+            /** @description Plain text, at most 200 characters. Do not include secrets. */
+            reason: string;
+        };
+        /**
+         * @description `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+         * @enum {string}
+         */
+        DesktopTurnMessageStatus: "streaming" | "final";
+        /**
+         * @description `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+         * @enum {string}
+         */
+        DesktopTurnMessageRole: "assistant" | "tool";
+        /** @description One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones. */
+        DesktopTurnMessage: {
+            /** @description The client's ID for the message, stable across revisions, such as Claude Code's `message.id` (with a suffix for a tool result). */
+            id: string;
+            /**
+             * Format: int64
+             * @description Goes up each time the message changes.
+             */
+            revision: number;
+            role: components["schemas"]["DesktopTurnMessageRole"];
+            status: components["schemas"]["DesktopTurnMessageStatus"];
+            /** @description The message's content, in the transcript's own block shape. */
+            blocks: components["schemas"]["SessionContentBlock"][];
+        };
+        /** @description A batch of whole messages for a running turn. */
+        DesktopTurnMessagesRequest: {
+            /** @description At most 50 messages and 256 KB in all. */
+            messages: components["schemas"]["DesktopTurnMessage"][];
+        };
+        /** @description What Mobius did with one message. */
+        DesktopTurnMessageResult: {
+            /** @description The message's client ID. */
+            id: string;
+            /**
+             * Format: int64
+             * @description The revision Mobius now holds for the message.
+             */
+            revision: number;
+            /**
+             * @description `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+             * @enum {string}
+             */
+            result: "stored" | "held" | "stale" | "final";
+        };
+        /** @description The outcome of a messages request. */
+        DesktopTurnMessagesResult: {
+            /** @description One entry for each message sent, in the order sent. */
+            items: components["schemas"]["DesktopTurnMessageResult"][];
+            /** @description Blocks dropped because they were above the turn's activity level, or images and documents. */
+            dropped_blocks: number;
+            /**
+             * Format: int64
+             * @description Bytes of the turn's activity Mobius has stored.
+             */
+            bytes_used: number;
+            /**
+             * Format: int64
+             * @description The turn's byte budget.
+             */
+            bytes_budget: number;
+            /** @description True once the budget is spent and Mobius has stored its gap marker. */
+            gap: boolean;
+        };
+        /** @description The answer that ends a desktop turn. */
+        CompleteDesktopTurnRequest: {
+            /** @description The client ID of an already-sent message that is the answer. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.
+             */
+            revision: number;
+            /** @description The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`. */
+            output?: {
+                [key: string]: unknown;
+            };
+            output_source?: components["schemas"]["AgentTurnOutputSource"];
+        };
+        /**
          * @description Reusable instruction bundle assignable to agents.
          * @example {
          *       "id": "skill_7n4q8x2m9p5v3r6t",
@@ -7600,10 +8210,16 @@ export interface components {
          */
         RoutineRelationship: "follower" | "responsible" | "manager";
         /**
-         * @description Narrows what a follower is notified about. Ignored on the other relationships, which are always notified.
+         * @deprecated
+         * @description Deprecated. Follow levels were removed; every follower receives completed results, one at a time or in the routine's summaries. Accepted and ignored on requests; kept on the wire for installed Apple apps.
          * @enum {string}
          */
         RoutineFollowLevel: "all_results" | "failures_only";
+        /**
+         * @description How this completed run's result reached the routine's followers: in a notification of its own (`sent`), or counted in the routine's next summary because it runs often (`summarized`). Absent when no follower notification applied.
+         * @enum {string}
+         */
+        RoutineFollowerNotice: "sent" | "summarized";
         RoutinePrincipal: {
             principal_id: string;
             relationship: components["schemas"]["RoutineRelationship"];
@@ -7708,6 +8324,8 @@ export interface components {
             schedule?: components["schemas"]["RoutineSchedule"];
             /** @description Runs the routine when a matching integration event arrives. Each matched event creates a ledger entry for each followed thread. Runs serialize within a thread, with concurrent threads bounded by the routine's concurrency setting; each-event routines serialize per routine. Waiting thread events may be coalesced into the newest entry. A run still waiting six hours later is closed `skipped` with `error_code` `stale`. `event_type` may be omitted when `follow_target` names a provider target, which derives the subscription; the `event`, `routine`, and `custom` follow targets require an explicit event type. */
             event?: components["schemas"]["EventTrigger"];
+            /** @description Runs the routine a set time before or after a moment on an item, such as 15 minutes before each meeting starts. Rejected together with `schedule` or `event`. Each firing gets its own conversation; a run not started by its deadline (the meeting's start for a before-start trigger, otherwise 30 minutes after it was due) is closed `skipped` with `error_code` `stale`. */
+            timed?: components["schemas"]["TimedTrigger"];
             /** @description Model every run uses instead of the assistant's. Omit to use the assistant's model. Whether the organization may run it is checked when each run starts. Rejected for a worker-routed assistant. */
             model_override?: string;
             /** @description Reasoning effort every run uses instead of the assistant's. Omit (or send `inherit`) to use the assistant's. */
@@ -7758,6 +8376,8 @@ export interface components {
             schedule?: components["schemas"]["RoutineSchedule"];
             /** @description Makes this an event routine, dropping any schedule it had. Rejected together with `schedule`. */
             event?: components["schemas"]["EventTrigger"];
+            /** @description Makes this a timed routine, dropping any schedule or event trigger it had. Rejected together with `schedule` or `event`. */
+            timed?: components["schemas"]["TimedTrigger"];
             /**
              * Format: int64
              * @description A person may move this either way. An agent may only lower it, so no agent widens the budget it runs under; raising it as an agent receives 403.
@@ -7823,8 +8443,10 @@ export interface components {
             trigger: components["schemas"]["RoutineTrigger"];
             /** @description Present when `trigger` is `schedule`. */
             schedule?: components["schemas"]["RoutineSchedule"];
-            /** @description Present when `trigger` is `event`. */
+            /** @description Present when `trigger` is `event` and `timed` is absent. */
             event?: components["schemas"]["EventTrigger"];
+            /** @description Present for a timed routine, which reports `trigger` `event` with no `event` object. */
+            timed?: components["schemas"]["TimedTrigger"];
             timezone: string;
             /** @description Model every run uses. Absent when runs use the assistant's model. */
             model_override?: string;
@@ -7909,6 +8531,7 @@ export interface components {
             next_attempt_at?: string;
             /** @description A completed run's headline: one line saying what it did, derived from the run's own final message with markdown removed and length capped, falling back to the scheduled time when the run said nothing. Safe to render in a table cell as-is. */
             outcome?: string;
+            follower_notice?: components["schemas"]["RoutineFollowerNotice"];
             error_code?: string;
             error_message?: string;
             turn_id?: string;
@@ -8094,329 +8717,6 @@ export interface components {
             items: components["schemas"]["Skill"][];
         };
         /**
-         * @description `apply` performs the change; `preview` validates and returns a plan without mutating resources.
-         * @enum {string}
-         */
-        BlueprintApplyMode: "preview" | "apply";
-        /**
-         * @description The kind of Mobius resource a binding or change refers to.
-         * @enum {string}
-         */
-        BlueprintResourceType: "action" | "skill" | "agent" | "table" | "routine" | "workflow";
-        /**
-         * @description What apply did (or, in preview, would do): `created` a new resource, `updated` a managed one, `adopted` a matching unmanaged one, left an `unchanged` resource untouched, or `removed` a workflow a kit no longer ships (archived if the kit created it, released if it adopted it).
-         * @enum {string}
-         */
-        BlueprintChangeAction: "created" | "updated" | "adopted" | "unchanged" | "removed";
-        /** @description A reference to a Mobius resource by direct `id`, by blueprint `key` (resolved within this apply first, then against existing bindings), or by `blueprint_ref` (resolved by key; its namespace is recorded as provenance and is not used for reference resolution in this version). */
-        BlueprintResourceRef: {
-            /** @description Direct resource id. */
-            id?: string;
-            /** @description Blueprint-defined resource key. */
-            key?: string;
-            blueprint_ref?: components["schemas"]["BlueprintRef"];
-        };
-        /** @description A namespaced blueprint key reference. */
-        BlueprintRef: {
-            namespace?: string;
-            key: string;
-        };
-        /** @description A desired blueprint plus the apply mode. */
-        ApplyBlueprintRequest: {
-            /** @description Optional namespace that forms part of the blueprint identity. */
-            namespace?: string;
-            /** @description Optional blueprint identifier that forms part of the blueprint identity. */
-            blueprint_key?: string;
-            /** @description Optional blueprint version recorded as provenance. */
-            blueprint_version?: string;
-            /** @description When set, controls whether ordinary update and delete operations may change resources managed by this blueprint. Blueprint Apply and blueprint deletion remain allowed. Omit to preserve protection on existing bindings; new bindings default to unprotected. */
-            protect_resources?: boolean;
-            mode?: components["schemas"]["BlueprintApplyMode"];
-            resources: components["schemas"]["BlueprintResources"];
-        };
-        /** @description The desired resources grouped by type. All groups are optional. */
-        BlueprintResources: {
-            actions?: components["schemas"]["BlueprintActionInput"][];
-            skills?: components["schemas"]["BlueprintSkillInput"][];
-            agents?: components["schemas"]["BlueprintAgentInput"][];
-            tables?: components["schemas"]["BlueprintTableInput"][];
-            routines?: components["schemas"]["BlueprintRoutineInput"][];
-        };
-        /** @description A desired scheduled team routine. Apply creates it paused with the reason `waiting_for_setup`, with no responsible person and no accounts. It never runs until someone names a responsible person and resumes it. Re-apply updates its name, instructions, schedule, and ceilings, and never its status, people, or accounts. */
-        BlueprintRoutineInput: {
-            key: string;
-            name: string;
-            /** @description Key of an agent in this blueprint. Fixed after the routine is created. */
-            agent_key: string;
-            instructions: string;
-            schedule: components["schemas"]["RoutineSchedule"];
-            /** Format: int64 */
-            per_occurrence_ceiling_milli: number;
-            /** Format: int64 */
-            daily_ceiling_milli: number;
-        };
-        /** @description A desired action. `name` is its immutable org-unique identity. */
-        BlueprintActionInput: {
-            /** @description Blueprint-defined handle other resources use to reference it. */
-            key: string;
-            name: string;
-            /**
-             * @description Endpoint kind. Defaults to `http`. Immutable after create.
-             * @enum {string}
-             */
-            type?: "http" | "worker";
-            /** @description Endpoint URL for http actions. */
-            endpoint?: string;
-            title?: string;
-            description?: string;
-            input_schema?: {
-                [key: string]: unknown;
-            };
-            output_schema?: {
-                [key: string]: unknown;
-            };
-            annotations?: components["schemas"]["BlueprintActionAnnotations"];
-            tags?: components["schemas"]["TagMap"];
-        };
-        /** @description Behavioral annotations describing how an action may be used. */
-        BlueprintActionAnnotations: {
-            idempotent?: boolean;
-            destructive?: boolean;
-            read_only?: boolean;
-            long_running?: boolean;
-        };
-        /** @description A desired skill. */
-        BlueprintSkillInput: {
-            key: string;
-            name: string;
-            title?: string;
-            description?: string;
-            instructions?: string;
-            /** @description Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing. */
-            allowed_actions?: string[];
-            /** @description Action selectors that must already be effective for this skill to be invoked. */
-            required_actions?: string[];
-            /** @description Optional action selectors that warn when absent and never select actions. */
-            recommended_actions?: string[];
-            tags?: components["schemas"]["TagMap"];
-        };
-        /** @description A desired agent. `skills`, when present, replaces the agent's full assignment set; omit it to leave existing assignments untouched. */
-        BlueprintAgentInput: {
-            key: string;
-            name: string;
-            description?: string;
-            model?: string;
-            /** @description Default route for model calls made by this agent. */
-            model_route?: components["schemas"]["AgentModelRoute"];
-            /** @description How selected actions are presented to the model. */
-            tool_presentation?: components["schemas"]["AgentToolPresentation"];
-            /** @description Exact reviewed actions selected for this agent. Templates should use exact selectors so the proposed authority is visible during review. An empty array selects no catalog actions. */
-            action_selectors?: components["schemas"]["ActionSelector"][];
-            system_prompt?: string;
-            /**
-             * Format: int64
-             * @description Per-turn execution timeout; `0` uses the platform default.
-             */
-            timeout_seconds?: number;
-            /** @description Desired agent lifecycle status. */
-            status?: components["schemas"]["AgentStatus"];
-            /** @description Default session-compaction policy inherited by new sessions. */
-            compaction_policy?: components["schemas"]["SessionCompactionPolicy"];
-            /** @description Default reasoning-effort level for the agent's sessions. */
-            thinking_effort?: components["schemas"]["ThinkingEffort"];
-            color?: string;
-            skills?: components["schemas"]["BlueprintResourceRef"][];
-            tags?: components["schemas"]["TagMap"];
-        };
-        /** @description A desired table. `key` is its stable Blueprint handle; `name` is org-unique (lower snake_case) and may be changed after binding. `schema` carries the full column and identity definition and is validated on apply. The identity column and the required-ness of existing columns are immutable after create, so a re-apply that changes them is rejected. */
-        BlueprintTableInput: {
-            /** @description Blueprint-defined handle other resources use to reference it. */
-            key: string;
-            name: string;
-            description?: string;
-            /** @description Optional author guidance for how this table should be used (e.g. surfaced to agents). */
-            instructions?: string;
-            schema: components["schemas"]["TableSchema"];
-        };
-        /** @description The outcome of an apply or preview. */
-        BlueprintApplyResult: {
-            /**
-             * @description `applied` for a mutating apply, `previewed` for a preview.
-             * @enum {string}
-             */
-            status: "applied" | "previewed";
-            namespace?: string;
-            blueprint_key?: string;
-            blueprint_version?: string;
-            changes: components["schemas"]["BlueprintChange"][];
-            bindings: components["schemas"]["BlueprintBinding"][];
-        };
-        BlueprintChange: {
-            resource_type: components["schemas"]["BlueprintResourceType"];
-            key: string;
-            action: components["schemas"]["BlueprintChangeAction"];
-            /** @description The provisioned resource id. Empty for would-create entries in a preview. */
-            resource_id?: string;
-        };
-        BlueprintBinding: {
-            resource_type: components["schemas"]["BlueprintResourceType"];
-            key: string;
-            resource_id: string;
-            namespace?: string;
-            blueprint_key?: string;
-            blueprint_version?: string;
-            /** @description Whether ordinary definition mutations are blocked. */
-            protected: boolean;
-            /** @description Whether deleting the blueprint will delete this resource instead of retaining it. */
-            delete_on_destroy: boolean;
-        };
-        BlueprintBindingListResponse: {
-            items: components["schemas"]["BlueprintBinding"][];
-        };
-        SetBlueprintProtectionRequest: {
-            protected: boolean;
-        };
-        BlueprintDeleteResult: {
-            /** @enum {string} */
-            status: "deleted";
-            namespace?: string;
-            blueprint_key: string;
-            /** @description Resources deleted with the blueprint. */
-            deleted: components["schemas"]["BlueprintBinding"][];
-            /** @description Adopted or legacy resources retained after their bindings were removed. */
-            retained: components["schemas"]["BlueprintBinding"][];
-        };
-        /**
-         * @description Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
-         * @enum {string}
-         */
-        ColumnType: "string" | "number" | "boolean" | "date" | "object" | "array" | "any" | "link" | "lookup" | "rollup" | "select" | "multi_select" | "file";
-        /** @description For a `link` column, the table each cell points at. A cell holds one row. */
-        ColumnLink: {
-            /** @description Target table id. A table name is accepted on write and stored as the id. */
-            table: string;
-            /**
-             * @description What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.
-             * @default restrict
-             * @enum {string}
-             */
-            on_delete?: "restrict" | "set_null";
-        };
-        /** @description For a `lookup` column, a read-only value shown from the linked row. */
-        ColumnLookup: {
-            /** @description Link column in this table. */
-            via: string;
-            /** @description Stored column in the linked table. */
-            field: string;
-        };
-        /** @description For a `rollup` column, a read-only aggregate over rows in another table that link to this row. */
-        ColumnRollup: {
-            /** @description Table id whose rows link here. A table name is accepted on write. */
-            from_table: string;
-            /** @description Link column in `from_table` that points at this table. */
-            via: string;
-            /**
-             * @description Aggregate function.
-             * @enum {string}
-             */
-            fn: "count" | "sum" | "avg" | "min" | "max";
-            /** @description Column in `from_table` to aggregate. Not used by `count`. */
-            field?: string;
-            /** @description Optional filter on `from_table` rows, in query filter syntax. */
-            where?: {
-                [key: string]: unknown;
-            };
-        };
-        /**
-         * @description Chip color from the product palette. A choice saved without one takes the next palette color.
-         * @enum {string}
-         */
-        ChoiceColor: "blue" | "green" | "yellow" | "orange" | "red" | "pink" | "grape" | "violet" | "indigo" | "cyan" | "teal" | "lime" | "gray";
-        /** @description One allowed value of a select column. */
-        ColumnChoice: {
-            /** @description The value as stored and shown. */
-            value: string;
-            color?: components["schemas"]["ChoiceColor"];
-        };
-        /** @description How a column's values read in the table. It never changes stored values. */
-        ColumnDisplay: {
-            /**
-             * @description Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.
-             * @enum {string}
-             */
-            format?: "integer" | "decimal" | "currency" | "percent" | "rating" | "progress" | "long_text" | "url" | "email" | "phone" | "date" | "datetime" | "relative";
-            /** @description Decimal places for `decimal`, `currency`, and `percent`. */
-            decimals?: number;
-            /** @description ISO 4217 code for `currency`. Defaults to USD. */
-            currency?: string;
-            /**
-             * @description For select columns, how chips are filled. Defaults to `light`.
-             * @enum {string}
-             */
-            chips?: "light" | "filled";
-        };
-        /** @description One typed column in a table schema. */
-        ColumnDef: {
-            /** @description Column name used as the key inside row `data`. */
-            name: string;
-            /** @description JSON-compatible value type accepted for this column. */
-            type: components["schemas"]["ColumnType"];
-            /**
-             * @description Whether inserts must include a non-null value for this column.
-             * @default false
-             */
-            required?: boolean;
-            /**
-             * @deprecated
-             * @description Compatibility hint retained for older schemas. It does not create a physical database index.
-             * @default false
-             */
-            indexed?: boolean;
-            /** @description Default value applied when column is absent on insert */
-            default?: unknown;
-            /** @description Human-readable explanation of the column's purpose. */
-            description?: string;
-            /**
-             * @description Whether authors should avoid using this column in new rows.
-             * @default false
-             */
-            deprecated?: boolean;
-            link?: components["schemas"]["ColumnLink"];
-            lookup?: components["schemas"]["ColumnLookup"];
-            rollup?: components["schemas"]["ColumnRollup"];
-            /** @description For a `select` or `multi_select` column, the allowed values in display and sort order. */
-            choices?: components["schemas"]["ColumnChoice"][];
-            display?: components["schemas"]["ColumnDisplay"];
-            /** @description The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. */
-            source?: string;
-        };
-        /** @description Compatibility metadata for older table schemas. Declared indexes do not create physical database indexes. */
-        IndexDef: {
-            /** @description Stable index name unique within the table schema. */
-            name: string;
-            /** @description Column names included in the index, in order. */
-            columns: string[];
-        };
-        /** @description Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column. */
-        TableSchema: {
-            /** @description Name of the required string column that uniquely identifies one row in this table. */
-            identity_column: string;
-            /** @description Optional string column optimized for secondary lookups. It cannot be changed after creation. */
-            secondary_key_column?: string;
-            /** @description Ordered list of columns accepted in row data. */
-            columns: components["schemas"]["ColumnDef"][];
-            /**
-             * @deprecated
-             * @description Compatibility metadata retained for older schemas. Index declarations do not create physical database indexes.
-             */
-            indexes?: components["schemas"]["IndexDef"][];
-            /**
-             * @description Allows rows to include undeclared keys while declared columns continue to be validated.
-             * @default false
-             */
-            open?: boolean;
-        };
-        /**
          * @description Machine principal kind. `service` is the standalone user-facing API client identity. `agent` and `system` are internal backing identities for agent execution and platform-internal work. (Human principals are managed as organization members, not on this surface.)
          * @enum {string}
          */
@@ -8493,6 +8793,136 @@ export interface components {
             /** @description Replacement role IDs for this principal in the org. Send an empty array to remove all org role assignments. Requires `mobius.org.admin`. */
             role_ids?: string[];
             tags?: components["schemas"]["TagMap"];
+        };
+        /**
+         * @description Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
+         * @enum {string}
+         */
+        ColumnType: "string" | "number" | "boolean" | "date" | "object" | "array" | "any" | "link" | "lookup" | "rollup" | "select" | "multi_select" | "file";
+        /** @description One typed column in a table schema. */
+        ColumnDef: {
+            /** @description Column name used as the key inside row `data`. */
+            name: string;
+            /** @description JSON-compatible value type accepted for this column. */
+            type: components["schemas"]["ColumnType"];
+            /**
+             * @description Whether inserts must include a non-null value for this column.
+             * @default false
+             */
+            required?: boolean;
+            /**
+             * @deprecated
+             * @description Compatibility hint retained for older schemas. It does not create a physical database index.
+             * @default false
+             */
+            indexed?: boolean;
+            /** @description Default value applied when column is absent on insert */
+            default?: unknown;
+            /** @description Human-readable explanation of the column's purpose. */
+            description?: string;
+            /**
+             * @description Whether authors should avoid using this column in new rows.
+             * @default false
+             */
+            deprecated?: boolean;
+            link?: components["schemas"]["ColumnLink"];
+            lookup?: components["schemas"]["ColumnLookup"];
+            rollup?: components["schemas"]["ColumnRollup"];
+            /** @description For a `select` or `multi_select` column, the allowed values in display and sort order. */
+            choices?: components["schemas"]["ColumnChoice"][];
+            display?: components["schemas"]["ColumnDisplay"];
+            /** @description The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. */
+            source?: string;
+        };
+        /** @description One allowed value of a select column. */
+        ColumnChoice: {
+            /** @description The value as stored and shown. */
+            value: string;
+            color?: components["schemas"]["ChoiceColor"];
+        };
+        /**
+         * @description Chip color from the product palette. A choice saved without one takes the next palette color.
+         * @enum {string}
+         */
+        ChoiceColor: "blue" | "green" | "yellow" | "orange" | "red" | "pink" | "grape" | "violet" | "indigo" | "cyan" | "teal" | "lime" | "gray";
+        /** @description How a column's values read in the table. It never changes stored values. */
+        ColumnDisplay: {
+            /**
+             * @description Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.
+             * @enum {string}
+             */
+            format?: "integer" | "decimal" | "currency" | "percent" | "rating" | "progress" | "long_text" | "url" | "email" | "phone" | "date" | "datetime" | "relative";
+            /** @description Decimal places for `decimal`, `currency`, and `percent`. */
+            decimals?: number;
+            /** @description ISO 4217 code for `currency`. Defaults to USD. */
+            currency?: string;
+            /**
+             * @description For select columns, how chips are filled. Defaults to `light`.
+             * @enum {string}
+             */
+            chips?: "light" | "filled";
+        };
+        /** @description For a `link` column, the table each cell points at. A cell holds one row. */
+        ColumnLink: {
+            /** @description Target table id. A table name is accepted on write and stored as the id. */
+            table: string;
+            /**
+             * @description What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.
+             * @default restrict
+             * @enum {string}
+             */
+            on_delete?: "restrict" | "set_null";
+        };
+        /** @description For a `lookup` column, a read-only value shown from the linked row. */
+        ColumnLookup: {
+            /** @description Link column in this table. */
+            via: string;
+            /** @description Stored column in the linked table. */
+            field: string;
+        };
+        /** @description For a `rollup` column, a read-only aggregate over rows in another table that link to this row. */
+        ColumnRollup: {
+            /** @description Table id whose rows link here. A table name is accepted on write. */
+            from_table: string;
+            /** @description Link column in `from_table` that points at this table. */
+            via: string;
+            /**
+             * @description Aggregate function.
+             * @enum {string}
+             */
+            fn: "count" | "sum" | "avg" | "min" | "max";
+            /** @description Column in `from_table` to aggregate. Not used by `count`. */
+            field?: string;
+            /** @description Optional filter on `from_table` rows, in query filter syntax. */
+            where?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description Compatibility metadata for older table schemas. Declared indexes do not create physical database indexes. */
+        IndexDef: {
+            /** @description Stable index name unique within the table schema. */
+            name: string;
+            /** @description Column names included in the index, in order. */
+            columns: string[];
+        };
+        /** @description Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column. */
+        TableSchema: {
+            /** @description Name of the required string column that uniquely identifies one row in this table. */
+            identity_column: string;
+            /** @description Optional string column optimized for secondary lookups. It cannot be changed after creation. */
+            secondary_key_column?: string;
+            /** @description Ordered list of columns accepted in row data. */
+            columns: components["schemas"]["ColumnDef"][];
+            /**
+             * @deprecated
+             * @description Compatibility metadata retained for older schemas. Index declarations do not create physical database indexes.
+             */
+            indexes?: components["schemas"]["IndexDef"][];
+            /**
+             * @description Allows rows to include undeclared keys while declared columns continue to be validated.
+             * @default false
+             */
+            open?: boolean;
         };
         /**
          * @description Table metadata and schema.
@@ -8838,10 +9268,124 @@ export interface components {
             created: boolean;
         };
         /**
+         * @description Visibility scope of a saved view. `personal` views are visible only to their owner; `team` views are visible to everyone who can read the table.
+         * @enum {string}
+         */
+        TableViewScope: "personal" | "team";
+        /** @description One column sort clause stored on a saved view. */
+        TableViewSortField: {
+            /** @description Column name (or `created_at` / `updated_at` / `id`) to sort by. */
+            field: string;
+            /**
+             * @description Sort direction for this field: `asc` or `desc`.
+             * @default asc
+             * @enum {string}
+             */
+            order?: "asc" | "desc";
+        };
+        /** @description A saved filter and sort lens over an existing table. */
+        TableView: {
+            /** @description Unique saved view identifier. */
+            id: string;
+            /** @description Table this saved view belongs to. */
+            table_id: string;
+            /** @description Human-readable display name of the saved view. */
+            name: string;
+            /** @description Optional description explaining what this view shows. */
+            description?: string;
+            scope: components["schemas"]["TableViewScope"];
+            /** @description Principal ID of the owner for `personal` views. Omitted for `team` views. */
+            owner_id?: string;
+            /** @description Column equality or operator filter using the same syntax as `queryTableRows`. */
+            filter?: {
+                [key: string]: unknown;
+            };
+            /** @description Sort clauses applied when viewing rows through this saved view. */
+            sort?: components["schemas"]["TableViewSortField"][];
+            /** @description Whether the current caller may update this saved view. */
+            can_edit: boolean;
+            /** @description Whether the current caller may delete this saved view. */
+            can_delete: boolean;
+            /** @description Principal ID who created this saved view. */
+            created_by?: string;
+            /** @description Principal ID who last updated this saved view. */
+            updated_by?: string;
+            /**
+             * Format: date-time
+             * @description Time the saved view was created.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Time the saved view was last updated.
+             */
+            updated_at: string;
+        };
+        /** @description Saved views visible to the current caller on one table. */
+        TableViewListResponse: {
+            /** @description Saved views ordered with team views first, then personal views. */
+            items: components["schemas"]["TableView"][];
+            /** @description Whether the current caller may create personal saved views on this table. */
+            can_create_personal: boolean;
+            /** @description Whether the current caller may create team-shared saved views on this table. */
+            can_create_team: boolean;
+        };
+        /** @description Request body to create a saved filter and sort view on a table. */
+        CreateTableViewRequest: {
+            /** @description Display name for the saved view (unique per table within its scope). */
+            name: string;
+            /** @description Optional description of the saved view. */
+            description?: string;
+            /** @default personal */
+            scope?: components["schemas"]["TableViewScope"];
+            /** @description Optional filter object using the same syntax as `queryTableRows`. */
+            filter?: {
+                [key: string]: unknown;
+            };
+            /** @description Optional sort clauses applied by this view. */
+            sort?: components["schemas"]["TableViewSortField"][];
+        };
+        /** @description Request body to partially update a saved view. */
+        UpdateTableViewRequest: {
+            /** @description Updated display name for the saved view. */
+            name?: string;
+            /** @description Updated description for the saved view. */
+            description?: string;
+            /** @description Updated visibility scope. A `personal` view may be promoted to `team`, but a `team` view cannot be changed back to `personal`. */
+            scope?: components["schemas"]["TableViewScope"];
+            /** @description Replacement filter object. Pass an empty object `{}` to clear filters. */
+            filter?: {
+                [key: string]: unknown;
+            };
+            /** @description Replacement sort clauses. Pass an empty array `[]` to clear sorting. */
+            sort?: components["schemas"]["TableViewSortField"][];
+        };
+        /**
+         * @description The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+         * @enum {string}
+         */
+        ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
+        /**
          * @description Chosen at creation and never changed.
          * @enum {string}
          */
         ChannelVisibility: "public" | "private";
+        /**
+         * @description `channel`: a named channel. `dm`: a direct message between people (1:1 or group). Absent means `channel`. Treat a kind you do not know as `channel`.
+         * @enum {string}
+         */
+        ChannelKind: "channel" | "dm";
+        /** @description One other person in a direct message. */
+        ChannelDirectParticipant: {
+            /** @description The participant's principal ID. */
+            principal_id: string;
+            /** @description The participant's display name. */
+            display_name: string;
+            /** @description The participant's email, when available. */
+            email?: string;
+            /** @description The participant's picture, when they have one. */
+            avatar_url?: string;
+        };
         /**
          * @description What the caller may do. `read`: a public channel they have not joined. `member`: post and react. `admin`: also add and remove people, change the topic, and archive.
          * @enum {string}
@@ -8852,6 +9396,11 @@ export interface components {
          * @enum {string}
          */
         ChannelRole: "member" | "admin";
+        /**
+         * @description Which activity in a channel alerts the member. `all`: every new top-level message, plus mentions, answers, and threads. `mentions`: mentions, answers, and threads (the default). `none`: muted; suppresses alerts and unread indicators. Treat a level you do not know as `mentions`.
+         * @enum {string}
+         */
+        ChannelNotificationLevel: "all" | "mentions" | "none";
         Channel: {
             /** @description Channel ID. */
             id: string;
@@ -8868,6 +9417,9 @@ export interface components {
             /** @description The most characters the instructions may hold. Set on single-channel reads. */
             max_instruction_chars?: number;
             visibility: components["schemas"]["ChannelVisibility"];
+            kind?: components["schemas"]["ChannelKind"];
+            /** @description For a direct message (`kind: dm`), the other participants in the conversation (excluding the caller), sorted by display name. Absent for named channels. */
+            direct_participants?: components["schemas"]["ChannelDirectParticipant"][];
             access: components["schemas"]["ChannelAccess"];
             viewer_actions?: components["schemas"]["ViewerActions"];
             /**
@@ -8877,10 +9429,14 @@ export interface components {
             last_seq: number;
             /** @description How many members the channel has. Set on single-channel reads. */
             member_count?: number;
-            /** @description Top-level messages from others after the caller's read position. Zero for non-members. */
+            /** @description Top-level messages from others after the caller's read position. Zero for non-members and muted channels. */
             unread_count: number;
-            /** @description Messages from others after the caller's read position that mention them. */
+            /** @description Top-level messages from others after the caller's read position that mention them. Zero for non-members and muted channels. */
             mention_count: number;
+            /** @description Unread replies from others in threads the caller follows. Zero for non-members and muted channels. */
+            unread_thread_reply_count?: number;
+            /** @description Unread replies from others in threads that mention the caller. Zero for non-members and muted channels. */
+            unread_thread_mention_count?: number;
             current_member?: components["schemas"]["ChannelCurrentMember"];
             /**
              * Format: date-time
@@ -8901,6 +9457,7 @@ export interface components {
              * @description The caller's read position.
              */
             last_read_seq: number;
+            notification_level?: components["schemas"]["ChannelNotificationLevel"];
             /**
              * Format: date-time
              * @description When the caller joined.
@@ -9118,10 +9675,19 @@ export interface components {
             /** @description Replies in this message's thread. */
             reply_count: number;
             /**
+             * Format: int64
+             * @description The sequence number of the newest reply in this message's thread. Absent without replies.
+             */
+            last_reply_seq?: number;
+            /**
              * Format: date-time
              * @description When the newest reply was posted. Null without replies.
              */
             last_reply_at?: string | null;
+            /** @description For a top-level message read by a channel member, whether the caller follows this thread. */
+            following_thread?: boolean;
+            /** @description For a top-level message read by a channel member, unread replies from others in this thread. */
+            unread_reply_count?: number;
             author: components["schemas"]["ChannelAuthor"];
             /** @description Markdown text. Empty for a deleted message. */
             body: string;
@@ -9135,6 +9701,8 @@ export interface components {
              */
             edited_at?: string | null;
             reactions: components["schemas"]["ChannelReactionSummary"][];
+            /** @description The files posted with the message, in order. Absent when it has none, and on a deleted message. Whoever can read the channel can open them through the Library file and artifact routes. */
+            attachments?: components["schemas"]["ChannelAttachment"][];
             /**
              * Format: date-time
              * @description When the message was posted.
@@ -9146,14 +9714,20 @@ export interface components {
             turn_id?: string | null;
             /** @description For an approval card, the held-call approval it shows. */
             interaction_id?: string | null;
-            /** @description For a thread's first message: the principals of the assistants working in the thread now. */
+            /** @description For a thread's first message: the principals of the assistants and other writers working in the thread now. */
             working_agent_ids?: string[];
+            /** @description For a thread's first message: the replies being written in the thread now, in the order they started. Each one is posted as a message when it is finished. */
+            live_replies?: components["schemas"]["ChannelLiveReply"][];
             /** @description One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it. */
             agent_wakes?: components["schemas"]["ExternalAgentWake"][];
-            /** @description Only in the answer to create: the `@handles` in the text that name no connected external agent, without the @, in the order named. Empty when every `@handle` names one. */
+            /** @description Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads. */
+            notified_people?: string[];
+            /** @description Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. */
             unresolved_mentions?: string[];
             /** @description The thread a reply to this message goes in: `thread_root_id` for a reply, else the message's own ID. Always set. */
             reply_thread_root_id?: string;
+            /** @description Only for an external agent caller: the web address of the message's thread (`<org web origin>/app/channels/<channel_id>?thread=<reply_thread_root_id>`), using the organization's branded domain when it has one. Absent when no web origin is configured or available. */
+            web_url?: string;
             /** @description Set on a line the system wrote, for example `agent_connected` or `agent_disconnected`. Nobody can edit or delete such a line. Absent on every other message. */
             system_kind?: string;
             /**
@@ -9175,6 +9749,46 @@ export interface components {
              */
             reason?: "policy" | "wake_cap" | "thread_budget" | "offline";
         };
+        ChannelLiveReply: {
+            /** @description Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID. */
+            id: string;
+            /** @description Who is writing the reply. */
+            principal_id: string;
+            /** @description Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin. */
+            can_stop: boolean;
+        };
+        /** @description The whole state of your live reply. What you leave out is empty. */
+        SetChannelLiveReplyRequest: {
+            /**
+             * Format: int64
+             * @description Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.
+             */
+            revision: number;
+            /** @description The reply so far, in channel Markdown. It can be empty. */
+            text?: string;
+            /** @description One line for what happens now, such as "Importing 3 of 12 files". Empty: readers see their client's word for working. */
+            status?: string;
+            /** @description Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`. */
+            steps?: components["schemas"]["ChannelLiveReplyStep"][];
+            /** @description The `reply_id` the first write answered. Send none to start a live reply. */
+            reply_id?: string;
+        };
+        ChannelLiveReplyWrite: {
+            /** @description Your live reply, as the thread's `live_replies` names it. Send it back with each later write. */
+            reply_id: string;
+        };
+        ChannelLiveReplyStep: {
+            /** @description Names the step within its live reply. */
+            id: string;
+            /** @description One paragraph of at most 200 characters, such as "Searched the web" or "Reading q3-forecast.pdf". Clients wrap it. */
+            label: string;
+            state: components["schemas"]["ChannelLiveReplyStepState"];
+        };
+        /**
+         * @description Treat a state you do not know as `done`.
+         * @enum {string}
+         */
+        ChannelLiveReplyStepState: "running" | "done" | "failed" | "stopped";
         ChannelMessageListResponse: {
             /** @description The original message when listing a thread. */
             root?: components["schemas"]["ChannelMessage"];
@@ -9183,12 +9797,73 @@ export interface components {
             next_cursor?: string | null;
         };
         CreateChannelMessageRequest: {
-            /** @description Markdown, up to 40,000 characters. */
+            /** @description Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file. */
             body: string;
             /** @description Reply in this message's thread. */
             thread_root_id?: string;
+            /** @description Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409. */
+            upload_ids?: string[];
             /** @description People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text. */
             mentions?: string[];
+        };
+        /** @description A file posted with a channel message, in the Library file card shape. */
+        ChannelAttachment: {
+            /**
+             * @description What the attachment is. Ignore a kind you do not know.
+             * @enum {string}
+             */
+            kind: "library_file";
+            /** @description The Library file's ID. */
+            id: string;
+            /** @description The file's name. */
+            name: string;
+            /** @description The file's media type. Empty once the file is deleted. */
+            mime_type: string;
+            /**
+             * Format: int64
+             * @description The file's size in bytes.
+             */
+            size_bytes: number;
+            /**
+             * @description How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+             * @enum {string}
+             */
+            view: "image" | "video" | "audio" | "chart" | "diagram" | "page" | "html" | "none";
+            /**
+             * @description `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+             * @enum {string}
+             */
+            state: "available" | "deleted";
+        };
+        CreateChannelUploadRequest: {
+            /**
+             * Format: binary
+             * @description The file's bytes.
+             */
+            file: string;
+            /** @description Optional file name. Defaults to the multipart filename. */
+            name?: string;
+            /** @description Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`. */
+            mime?: string;
+            /**
+             * Format: int64
+             * @description Optional declared size; when given it must match the uploaded bytes.
+             */
+            size_bytes?: number;
+        };
+        /** @description A file staged for a message. Only its uploader sees it until it is sent. */
+        ChannelUpload: {
+            /** @description The upload's ID. Send it in `upload_ids`. */
+            id: string;
+            /** @description The file's name. */
+            name: string;
+            /** @description The file's media type. */
+            mime_type: string;
+            /**
+             * Format: int64
+             * @description The file's size in bytes.
+             */
+            size_bytes: number;
         };
         ChannelReactionRequest: {
             /** @description One emoji. */
@@ -9208,21 +9883,25 @@ export interface components {
             last_read_seq: number;
             /** @description Unread top-level messages after the change. */
             unread_count: number;
-            /** @description Unread mentions after the change. */
+            /** @description Unread top-level mentions after the change. */
             mention_count: number;
+            /** @description Unread replies in followed threads after the change. */
+            unread_thread_reply_count?: number;
+            /** @description Unread mentions in threads after the change. */
+            unread_thread_mention_count?: number;
         };
         /**
-         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
          * @enum {string}
          */
-        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert";
+        ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.thread_read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert" | "live_reply.stop";
         /**
          * @description Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
          * @enum {string}
          */
         ChannelAlertReason: "mention" | "answer" | "thread" | "all";
         /**
-         * @description What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+         * @description What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
          * @enum {string}
          */
         ChannelChangeKind: "message.posted" | "message.edited" | "message.deleted" | "reaction.added" | "reaction.removed" | "member.joined" | "member.left" | "channel.updated" | "channel.archived" | "assistant.working";
@@ -9241,7 +9920,7 @@ export interface components {
             actor_principal_id?: string;
             /**
              * Format: int64
-             * @description The caller's new read position, on `channel.read`.
+             * @description The caller's new read position, on `channel.read` and `channel.thread_read`.
              */
             last_read_seq?: number;
             /** @description Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later. */
@@ -9256,8 +9935,14 @@ export interface components {
             online?: boolean;
             /** @description The control's ID, on `agent.interrupt` and `agent.answer`. */
             control_id?: string;
+            /** @description On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now. */
+            turn_id?: string;
             /** @description The prompt's call, on `agent.answer`. */
             call_id?: string;
+            /** @description The live reply a `live_reply.stop` frame stopped. */
+            reply_id?: string;
+            /** @description The thread of the live reply on `live_reply.stop`, or the thread marked read on `channel.thread_read`. */
+            thread_root_id?: string;
             /**
              * @description The owner's answer, on `agent.answer`.
              * @enum {string}
@@ -9428,6 +10113,38 @@ export interface components {
              * @description Time this quota snapshot was generated.
              */
             generated_at: string;
+            /**
+             * Format: int64
+             * @description Bytes used by current (latest) active artifact versions across the organization.
+             */
+            active_bytes?: number;
+            /**
+             * Format: int64
+             * @description Bytes used by superseded historical artifact versions across the organization.
+             */
+            older_version_bytes?: number;
+            /**
+             * Format: int64
+             * @description Bytes used by trashed Library files across the organization.
+             */
+            trashed_bytes?: number;
+            /**
+             * Format: int64
+             * @description Maximum live artifact versions allowed under the organization's plan.
+             */
+            artifact_count_limit?: number;
+            /**
+             * Format: int64
+             * @description Maximum single-file upload size in bytes under the organization's plan.
+             */
+            max_file_size_bytes?: number;
+            /** @description Whether opt-in paid storage overage is enabled for the organization. */
+            overage_enabled?: boolean;
+            /**
+             * Format: int64
+             * @description Optional total storage ceiling in bytes when paid storage overage is enabled.
+             */
+            overage_cap_bytes?: number | null;
         };
         ArtifactVersionList: {
             root_id: string;
@@ -9443,9 +10160,20 @@ export interface components {
          * @enum {string}
          */
         LibraryPlaceKind: "team" | "person" | "space" | "project";
+        /**
+         * @description Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+         * @enum {string}
+         */
+        LibraryPlaceSection: "team" | "person" | "space" | "project" | "channel";
+        /**
+         * @description How a file listing is ordered.
+         * @enum {string}
+         */
+        LibraryFileSort: "path" | "newest";
         LibraryPlace: {
             kind: components["schemas"]["LibraryPlaceKind"];
-            /** @description The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person. */
+            section?: components["schemas"]["LibraryPlaceSection"];
+            /** @description The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first. */
             id?: string;
             /** @description The space's name, for `space`, or the project's, for `project`. */
             name?: string;
@@ -9467,6 +10195,8 @@ export interface components {
             /** @description The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted. */
             head_artifact_id?: string;
             viewer_actions?: components["schemas"]["ViewerActions"];
+            posted_in?: components["schemas"]["LibraryFilePostedIn"];
+            posted_by?: components["schemas"]["LibraryFilePoster"];
             /** Format: date-time */
             created_at: string;
             /** Format: date-time */
@@ -9476,6 +10206,123 @@ export interface components {
              * @description When the file entered reversible trash. Absent for an active file.
              */
             trashed_at?: string;
+            /** @description The file this one was made from, such as the document a PDF was exported from. Absent when the file was not made from another file. Reported only when reading one file. */
+            made_from?: components["schemas"]["LibraryMadeFileLink"];
+            /** @description The files made from this one that the viewer can open and that are not in the trash, newest first. Absent when there are none. Reported only when reading one file. */
+            made_files?: components["schemas"]["LibraryMadeFileLink"][];
+        };
+        /**
+         * @description What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link without kind-specific details.
+         * @enum {string}
+         */
+        LibraryMadeFileLinkKind: "narration" | "export";
+        /**
+         * @description What the viewer may know about a link's source. `available`: the viewer can open it. `hidden`: it exists and the viewer cannot open it, so nothing else about it is reported. `trashed`: the viewer can see it and it is in the trash. `deleted`: it was deleted for good. Treat a state you do not know as `hidden`.
+         * @enum {string}
+         */
+        LibraryMadeFileLinkSourceState: "available" | "hidden" | "trashed" | "deleted";
+        /** @description A made-from link: one Library file made from another. The link belongs to the made file. It records which source version the made file was made from, and how it was made. */
+        LibraryMadeFileLink: {
+            /** @description Link ID (`mfl_...`). */
+            id: string;
+            kind: components["schemas"]["LibraryMadeFileLinkKind"];
+            /**
+             * Format: date-time
+             * @description When the made file was first linked to its source.
+             */
+            created_at: string;
+            source: components["schemas"]["LibraryMadeFileSource"];
+            made_file: components["schemas"]["LibraryMadeFileRef"];
+            /** @description The source has a newer version than the one the made file was made from. Always false when the viewer cannot see the source. */
+            source_changed: boolean;
+            export?: components["schemas"]["LibraryMadeFileExport"];
+            narration?: components["schemas"]["LibraryMadeFileNarration"];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A link's source file. Its ID, version, name, place, and path are present only when `state` is `available` or `trashed`. */
+        LibraryMadeFileSource: {
+            state: components["schemas"]["LibraryMadeFileLinkSourceState"];
+            /** @description The source's Library file ID. */
+            file_id?: string;
+            /** @description The source version the made file was made from. */
+            artifact_id?: string;
+            /** @description The source's file name. */
+            name?: string;
+            place?: components["schemas"]["LibraryPlace"];
+            /** @description The source's address within its place. */
+            path?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description A link's made file. The viewer can always open it. */
+        LibraryMadeFileRef: {
+            /** @description The made file's Library file ID. */
+            file_id: string;
+            /** @description The version the producer wrote. When the file's current version is another one, the file was changed after it was made. */
+            artifact_id: string;
+            /** @description The made file's name. */
+            name?: string;
+            place?: components["schemas"]["LibraryPlace"];
+            /** @description The made file's address within its place. */
+            path?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description How an `export` was made. Present only for that kind. */
+        LibraryMadeFileExport: {
+            /** @description The format written, lowercase, such as `pdf`, `png`, or `svg`. */
+            format: string;
+            /** @description What rendered it. */
+            renderer?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description How a `narration` was made. Present only for that kind. */
+        LibraryMadeFileNarration: {
+            /** @description The prepared reading the audio was spoken from. */
+            narration_id: string;
+            /** @description The hash of the reading's text. */
+            narration_content_sha256?: string;
+            voice?: string;
+            mode?: string;
+            /** @description The reading's sections in order. They stay when the source is deleted. */
+            sections: components["schemas"]["LibraryMadeFileNarrationSection"][];
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description One section of saved audio. */
+        LibraryMadeFileNarrationSection: {
+            /** @description The section's title. Empty for a section with none. */
+            title: string;
+            /**
+             * Format: int64
+             * @description Where the section starts in the audio, in milliseconds.
+             */
+            offset_ms: number;
+        } & {
+            [key: string]: unknown;
+        };
+        /** @description The channel message a file was posted with. Absent for a file that was not posted with a message. */
+        LibraryFilePostedIn: {
+            /** @description The channel's ID. */
+            channel_id: string;
+            /** @description The message's ID. */
+            message_id: string;
+            /**
+             * Format: int64
+             * @description The message's sequence number in the channel, to find and scroll to it.
+             */
+            seq?: number;
+            /** @description The first message of the thread, when the message is a reply in one. Absent otherwise. */
+            thread_root_id?: string;
+        };
+        /** @description Who posted a file with a channel message. Absent when `posted_in` is. */
+        LibraryFilePoster: {
+            /** @description The poster's principal ID. */
+            principal_id: string;
+            /** @description The poster's name when the file was read. */
+            display_name: string;
         };
         LibraryFileListResponse: {
             items: components["schemas"]["LibraryFile"][];
@@ -9699,11 +10546,6 @@ export interface components {
              */
             last_opened_at?: string;
         };
-        /**
-         * @description The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
-         * @enum {string}
-         */
-        ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
         ProjectListResponse: {
             items: components["schemas"]["Project"][];
             viewer: components["schemas"]["ProjectViewer"];
@@ -9902,13 +10744,20 @@ export interface components {
         ArtifactIdParam: string;
         RoutineID: string;
         RoutineProposalID: string;
+        RoutineUnfollowToken: string;
         WorkflowID: string;
         IntegrationID: string;
         WorkflowRunID: string;
         /** @description Table ID. */
         TableIDParam: string;
+        /** @description Saved table view ID. */
+        TableViewIDParam: string;
         /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
         TableNameQueryParam: string;
+        /** @description Task ID. */
+        TaskID: string;
+        /** @description Task type ID. */
+        TaskTypeID: string;
         /** @description Channel ID. */
         ChannelID: string;
         /** @description External agent ID. */
@@ -9933,6 +10782,14 @@ export interface components {
         GroupPrincipalID: string;
         /** @description The space's ID. */
         SpaceID: string;
+        /** @description The app version the call runs under, as `<project_id>:<version>`. The server accepts the live version, or any version for a manager of the project. */
+        AppVersionHeader: string;
+        /** @description The table's name in the version's `uses`. */
+        AppTableName: string;
+        /** @description The row's ID. */
+        AppRowID: string;
+        /** @description The version's number within the app, from 1. */
+        AppVersionNumber: number;
         /** @description The attachment's ID. */
         ProjectWorkflowID: string;
         /** @description The project memory entry's ID. */
@@ -9941,6 +10798,10 @@ export interface components {
         ProjectID: string;
         /** @description The project type's ID. */
         ProjectTypeID: string;
+        /** @description The narration's ID (`snr_...`). */
+        SpeechNarrationIdParam: string;
+        /** @description A voice ID from `listSpeechVoices`. Absent, unknown, or removed voices use the default voice. */
+        SpeechVoiceQueryParam: string;
     };
     requestBodies: {
         /** @description Outbound signed-context HTTP action request. */
@@ -10260,8 +11121,10 @@ export interface operations {
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Filter to invocations from a specific job. */
                 job_id?: string;
-                /** @description List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it the list holds only invocations in no project. Requires the projects feature. */
+                /** @description List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`. */
                 project_id?: string;
+                /** @description When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`. */
+                org_only?: boolean;
                 /** @description Filter to invocations executed in a specific environment. */
                 environment_id?: string;
                 /** @description Filter to invocations of a specific action. */
@@ -12365,6 +13228,428 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    listAgentTurns: {
+        parameters: {
+            query?: {
+                /** @description Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished. */
+                status?: components["schemas"]["DesktopTurnStatus"];
+                /** @description Cursor for pagination (opaque string from previous response) */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description Maximum number of items to return */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurnListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createLocalAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "context_id": "6f1c2a7e-claude-session",
+                 *       "prompt_text": "make a Mobius table of open bugs"
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateLocalDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The local turn, running */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "turn_01m3k7c2xq9v5r8s2d4f6g8h0j",
+                     *       "agent_id": "agent_01m3k6z4w2y0x8v6t4r2p0n8m6",
+                     *       "session_id": "sess_01m3k7c2xpq3w5e7r9t1y3u5i7",
+                     *       "execution": "desktop",
+                     *       "status": "queued",
+                     *       "origin": {
+                     *         "kind": "channel_message",
+                     *         "channel_id": "chan_01m3j9a1b2c3d4e5f6g7h8j9k0",
+                     *         "thread_root_id": "cmsg_01m3k7c1aa2bb3cc4dd5ee6ff7",
+                     *         "message_id": "cmsg_01m3k7c2gg8hh9jj0kk1ll2mm3",
+                     *         "seq": 412
+                     *       },
+                     *       "sender": {
+                     *         "principal_id": "user_01m1f69xymedhtvf1aa1htbyyk",
+                     *         "kind": "person",
+                     *         "display_name": "Ana Silva",
+                     *         "trust_level": "other"
+                     *       },
+                     *       "prompt": {
+                     *         "text": "@duck why does the login test fail on main?",
+                     *         "context": []
+                     *       },
+                     *       "hop_count": 0,
+                     *       "activity_level": "tools_and_speech",
+                     *       "deadline_at": "2026-12-03T17:04:05Z",
+                     *       "created_at": "2026-12-02T17:04:05Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    acceptAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AcceptDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now running */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    holdAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "Ask me is on for channel members."
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now held */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    declineAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "not accepting work from this channel"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now declined */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    upsertAgentTurnMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "messages": [
+                 *         {
+                 *           "id": "msg_01ABCxyz",
+                 *           "revision": 3,
+                 *           "role": "assistant",
+                 *           "status": "final",
+                 *           "blocks": [
+                 *             {
+                 *               "type": "text",
+                 *               "text": "The test fails because the session cookie is not set in CI."
+                 *             },
+                 *             {
+                 *               "type": "tool_use",
+                 *               "id": "toolu_01",
+                 *               "name": "Bash",
+                 *               "input": {
+                 *                 "command": "make test-login"
+                 *               },
+                 *               "status": "ok"
+                 *             }
+                 *           ]
+                 *         },
+                 *         {
+                 *           "id": "msg_01ABCxyz:toolu_01",
+                 *           "revision": 1,
+                 *           "role": "tool",
+                 *           "status": "final",
+                 *           "blocks": [
+                 *             {
+                 *               "type": "tool_result",
+                 *               "tool_use_id": "toolu_01",
+                 *               "content": "FAIL TestLogin (0.42s)"
+                 *             }
+                 *           ]
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnMessagesRequest"];
+            };
+        };
+        responses: {
+            /** @description What Mobius did with each message */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "msg_01ABCxyz",
+                     *           "revision": 3,
+                     *           "result": "stored"
+                     *         },
+                     *         {
+                     *           "id": "msg_01ABCxyz:toolu_01",
+                     *           "revision": 1,
+                     *           "result": "stored"
+                     *         }
+                     *       ],
+                     *       "dropped_blocks": 0,
+                     *       "bytes_used": 1830,
+                     *       "bytes_budget": 2097152,
+                     *       "gap": false
+                     *     }
+                     */
+                    "application/json": components["schemas"]["DesktopTurnMessagesResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    completeAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "message_id": "msg_01DEFuvw",
+                 *       "revision": 4
+                 *     }
+                 */
+                "application/json": components["schemas"]["CompleteDesktopTurnRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now completed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    failAgentTurn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Resource ID. */
+                resource_id: components["parameters"]["IDParam"];
+                /** @description The ID of one of the agent's turns. */
+                turn_id: components["parameters"]["AgentTurnIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "reason": "the coding agent exited"
+                 *     }
+                 */
+                "application/json": components["schemas"]["DesktopTurnReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The turn, now failed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DesktopTurn"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     listSessions: {
         parameters: {
             query?: {
@@ -12662,6 +13947,7 @@ export interface operations {
                 };
                 content?: never;
             };
+            429: components["responses"]["TooManyRequests"];
             503: components["responses"]["ServiceUnavailable"];
         };
     };
@@ -14245,170 +15531,6 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
-    applyBlueprint: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "namespace": "support",
-                 *       "blueprint_key": "triage",
-                 *       "blueprint_version": "1",
-                 *       "mode": "apply",
-                 *       "resources": {
-                 *         "actions": [
-                 *           {
-                 *             "key": "notify",
-                 *             "name": "support.notify",
-                 *             "title": "Notify support",
-                 *             "description": "Send a support-team notification.",
-                 *             "input_schema": {
-                 *               "type": "object"
-                 *             }
-                 *           }
-                 *         ]
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["ApplyBlueprintRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BlueprintApplyResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description A blueprint reference points at a resource that does not exist. */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description A blueprint reference or apply conflict requires human review. */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    listBlueprintBindings: {
-        parameters: {
-            query?: {
-                /** @description Optional namespace filter for the owning blueprint identity. */
-                namespace?: string;
-                /** @description Optional blueprint identifier filter. */
-                blueprint_key?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BlueprintBindingListResponse"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    setBlueprintProtection: {
-        parameters: {
-            query?: {
-                /** @description Blueprint namespace. Omit for an unnamespaced blueprint. */
-                namespace?: string;
-            };
-            header?: never;
-            path: {
-                blueprint_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SetBlueprintProtectionRequest"];
-            };
-        };
-        responses: {
-            /** @description Protection updated. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BlueprintBindingListResponse"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
-    deleteBlueprint: {
-        parameters: {
-            query?: {
-                /** @description Blueprint namespace. Omit for an unnamespaced blueprint. */
-                namespace?: string;
-                /** @description Also delete adopted resources and legacy bindings whose ownership is unknown. Defaults to false. Use only after inspecting the blueprint bindings because these resources may contain customer-authored data. */
-                delete_retained?: boolean;
-            };
-            header?: never;
-            path: {
-                blueprint_key: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Blueprint bindings removed and selected resources deleted. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["BlueprintDeleteResult"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
     listPrincipals: {
         parameters: {
             query?: {
@@ -15284,6 +16406,305 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listTableViews: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Table ID. */
+                table_id: components["parameters"]["TableIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "items": [
+                     *         {
+                     *           "id": "tview_4n8v2q7m5p9x3r6t",
+                     *           "table_id": "table_2x7q5m9v3p8r4n6t",
+                     *           "name": "High severity open",
+                     *           "description": "Critical and high findings sorted newest first.",
+                     *           "scope": "team",
+                     *           "filter": {
+                     *             "severity": {
+                     *               "$in": [
+                     *                 "high",
+                     *                 "critical"
+                     *               ]
+                     *             }
+                     *           },
+                     *           "sort": [
+                     *             {
+                     *               "field": "created_at",
+                     *               "order": "desc"
+                     *             }
+                     *           ],
+                     *           "can_edit": true,
+                     *           "can_delete": true,
+                     *           "created_by": "user_2f9s3k4m5n6p7q8r",
+                     *           "updated_by": "user_2f9s3k4m5n6p7q8r",
+                     *           "created_at": "2026-06-15T14:30:00Z",
+                     *           "updated_at": "2026-06-15T14:30:00Z"
+                     *         }
+                     *       ],
+                     *       "can_create_personal": true,
+                     *       "can_create_team": true
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TableViewListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    createTableView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Table ID. */
+                table_id: components["parameters"]["TableIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "High severity open",
+                 *       "description": "Critical and high findings sorted newest first.",
+                 *       "scope": "team",
+                 *       "filter": {
+                 *         "severity": {
+                 *           "$in": [
+                 *             "high",
+                 *             "critical"
+                 *           ]
+                 *         }
+                 *       },
+                 *       "sort": [
+                 *         {
+                 *           "field": "created_at",
+                 *           "order": "desc"
+                 *         }
+                 *       ]
+                 *     }
+                 */
+                "application/json": components["schemas"]["CreateTableViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "tview_4n8v2q7m5p9x3r6t",
+                     *       "table_id": "table_2x7q5m9v3p8r4n6t",
+                     *       "name": "High severity open",
+                     *       "description": "Critical and high findings sorted newest first.",
+                     *       "scope": "team",
+                     *       "filter": {
+                     *         "severity": {
+                     *           "$in": [
+                     *             "high",
+                     *             "critical"
+                     *           ]
+                     *         }
+                     *       },
+                     *       "sort": [
+                     *         {
+                     *           "field": "created_at",
+                     *           "order": "desc"
+                     *         }
+                     *       ],
+                     *       "can_edit": true,
+                     *       "can_delete": true,
+                     *       "created_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "updated_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "created_at": "2026-06-15T14:30:00Z",
+                     *       "updated_at": "2026-06-15T14:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getTableView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Table ID. */
+                table_id: components["parameters"]["TableIDParam"];
+                /** @description Saved table view ID. */
+                view_id: components["parameters"]["TableViewIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "tview_4n8v2q7m5p9x3r6t",
+                     *       "table_id": "table_2x7q5m9v3p8r4n6t",
+                     *       "name": "High severity open",
+                     *       "description": "Critical and high findings sorted newest first.",
+                     *       "scope": "team",
+                     *       "filter": {
+                     *         "severity": {
+                     *           "$in": [
+                     *             "high",
+                     *             "critical"
+                     *           ]
+                     *         }
+                     *       },
+                     *       "sort": [
+                     *         {
+                     *           "field": "created_at",
+                     *           "order": "desc"
+                     *         }
+                     *       ],
+                     *       "can_edit": true,
+                     *       "can_delete": true,
+                     *       "created_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "updated_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "created_at": "2026-06-15T14:30:00Z",
+                     *       "updated_at": "2026-06-15T14:30:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    deleteTableView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Table ID. */
+                table_id: components["parameters"]["TableIDParam"];
+                /** @description Saved table view ID. */
+                view_id: components["parameters"]["TableViewIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    updateTableView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Table ID. */
+                table_id: components["parameters"]["TableIDParam"];
+                /** @description Saved table view ID. */
+                view_id: components["parameters"]["TableViewIDParam"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                /**
+                 * @example {
+                 *       "name": "Critical review findings",
+                 *       "filter": {
+                 *         "severity": {
+                 *           "$eq": "critical"
+                 *         }
+                 *       }
+                 *     }
+                 */
+                "application/json": components["schemas"]["UpdateTableViewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "id": "tview_4n8v2q7m5p9x3r6t",
+                     *       "table_id": "table_2x7q5m9v3p8r4n6t",
+                     *       "name": "Critical review findings",
+                     *       "description": "Critical and high findings sorted newest first.",
+                     *       "scope": "team",
+                     *       "filter": {
+                     *         "severity": {
+                     *           "$eq": "critical"
+                     *         }
+                     *       },
+                     *       "sort": [
+                     *         {
+                     *           "field": "created_at",
+                     *           "order": "desc"
+                     *         }
+                     *       ],
+                     *       "can_edit": true,
+                     *       "can_delete": true,
+                     *       "created_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "updated_by": "user_2f9s3k4m5n6p7q8r",
+                     *       "created_at": "2026-06-15T14:30:00Z",
+                     *       "updated_at": "2026-06-15T14:35:00Z"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["TableView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
     streamChannels: {
         parameters: {
             query?: {
@@ -15318,6 +16739,69 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    setChannelLiveReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The thread's first message. */
+                thread_root_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetChannelLiveReplyRequest"];
+            };
+        };
+        responses: {
+            /** @description The live reply took the write, or already had a higher revision. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelLiveReplyWrite"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    deleteChannelLiveReply: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The thread's first message. */
+                thread_root_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live reply is gone. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     getChannel: {
@@ -15470,6 +16954,97 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    createChannelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["CreateChannelUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description The staged upload. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelUpload"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The file is larger than 100 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    deleteChannelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                upload_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: components["responses"]["NoContent"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getChannelFileContent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The Library file's ID (`ChannelAttachment.id`). */
+                file_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file's bytes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -15834,6 +17409,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
+            429: components["responses"]["TooManyRequests"];
         };
     };
     getArtifact: {
@@ -15913,12 +17489,13 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     createArtifactSignedUrl: {
         parameters: {
             query?: {
-                /** @description Requested signed URL TTL. The server caps this at the maximum supported artifact download TTL. */
+                /** @description Requested signed URL TTL. Non-worker URLs are clamped to the organization's plan maximum (15 minutes on Hobby, 1 hour on paid plans) and any narrower share or channel cap. */
                 ttl_seconds?: number;
                 /** @description How a browser should treat the bytes. `inline` lets the browser render them. `attachment` makes the browser save them under the artifact's file name. */
                 disposition?: "inline" | "attachment";
@@ -16001,9 +17578,11 @@ export interface operations {
         parameters: {
             query?: {
                 /** @description Narrow to one place. Omit for every place the caller can read. */
-                place?: components["schemas"]["LibraryPlaceKind"];
-                /** @description The space ID, when `place` is `space`, or the project ID, when it is `project`. */
+                place?: components["schemas"]["LibraryPlaceSection"];
+                /** @description The space ID, when `place` is `space`, the project ID, when it is `project`, or the channel ID, when it is `channel`. */
                 place_id?: string;
+                /** @description `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it. */
+                sort?: components["schemas"]["LibraryFileSort"];
                 /** @description Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root. */
                 folder?: string;
                 /** @description Include files in subfolders of `folder`. With `false`, only files whose folder is exactly `folder` are returned. */
@@ -16258,6 +17837,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            429: components["responses"]["TooManyRequests"];
         };
     };
     listLibraryFolders: {

@@ -73,11 +73,6 @@ test("client: org resource list helpers", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(typeof input === "string" ? input : input.toString());
-    if (url.pathname.endsWith("/blueprints/bindings")) {
-      assert.equal(url.searchParams.get("namespace"), "starter");
-      assert.equal(url.searchParams.get("blueprint_key"), "support");
-      return Response.json({ items: [] });
-    }
     if (url.pathname.endsWith("/interactions")) {
       assert.equal(url.searchParams.get("session_id"), "sess_1");
       assert.equal(url.searchParams.get("status"), "pending");
@@ -107,15 +102,6 @@ test("client: org resource list helpers", async () => {
       apiKey: "mbx_test",
       baseURL: "https://api.example.invalid",
     });
-    assert.deepEqual(
-      (
-        await client.listBlueprintBindings({
-          namespace: "starter",
-          blueprintKey: "support",
-        })
-      ).items,
-      [],
-    );
     assert.deepEqual(
       (
         await client.listInteractions({

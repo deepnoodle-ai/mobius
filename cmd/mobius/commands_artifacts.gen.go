@@ -21,7 +21,7 @@ func registerArtifactsCommands(app *cli.App) {
 		Description("Create signed artifact URL").
 		AddArg(&cli.Arg{Name: "artifact-id", Description: "ID of the artifact", Required: true}).
 		Flags(
-			cli.Int("ttl-seconds", "").Help("Requested signed URL TTL. The server caps this at the maximum supported artifact download TTL."),
+			cli.Int("ttl-seconds", "").Help("Requested signed URL TTL. Non-worker URLs are clamped to the organization's plan maximum (15 minutes on Hobby, 1 hour on paid plans) and any narrower share or channel cap."),
 			cli.String("disposition", "").Help("How a browser should treat the bytes. `inline` lets the browser render them. `attachment` makes the browser save them under the artifact's file name."),
 		).
 		Use(requireAuth()).

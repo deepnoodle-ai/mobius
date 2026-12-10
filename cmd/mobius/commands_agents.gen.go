@@ -19,6 +19,42 @@ import (
 func registerAgentsCommands(app *cli.App) {
 	agentsGrp := app.Group("agents").Description("Agent identities, memory, and lifecycle")
 	agentsGrp.Alias("agent")
+	agentsGrp.Command("accept-agent-turn").
+		Description("Accept a desktop turn").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("context-id", "").Help("The ID of the CLI context the turn runs in."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.AcceptAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("context-id") {
+				v := ctx.String("context-id")
+				body.ContextId = &v
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.AcceptAgentTurnWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "acceptAgentTurn", resp.StatusCode(), resp.Body)
+		})
+
 	agentsGrp.Command("add-members").
 		Description("Add agent members").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
@@ -55,6 +91,56 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "addAgentMembers", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("complete-agent-turn").
+		Description("Complete a desktop turn").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("message-id", "").Help("[required] The client ID of an already-sent message that is the answer."),
+			cli.String("output-source", "").Help("Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback."),
+			cli.Int("revision", "").Help("[required] The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.CompleteAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("message-id") {
+				body.MessageId = ctx.String("message-id")
+			}
+			if ctx.IsSet("output-source") {
+				v := api.AgentTurnOutputSource(ctx.String("output-source"))
+				body.OutputSource = &v
+			}
+			if ctx.IsSet("revision") {
+				body.Revision = int64(ctx.Int("revision"))
+			}
+			if body.MessageId == "" {
+				return fmt.Errorf("--message-id is required (or supply it via --file)")
+			}
+			if body.Revision == 0 {
+				return fmt.Errorf("--revision is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body, "output")
+			}
+			resp, err := client.CompleteAgentTurnWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "completeAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
 	agentsGrp.Command("copy-agent").
@@ -245,6 +331,90 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "createAgent", resp.StatusCode(), resp.Body)
 		})
 
+	agentsGrp.Command("create-agent-turn").
+		Description("Create a local turn for the owner's own prompt").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		Flags(
+			cli.String("context-id", "").Help("[required] The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID."),
+			cli.String("project-id", "").Help("The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to."),
+			cli.String("prompt-text", "").Help("The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			var body api.CreateLocalAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("context-id") {
+				body.ContextId = ctx.String("context-id")
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
+			}
+			if ctx.IsSet("prompt-text") {
+				v := ctx.String("prompt-text")
+				body.PromptText = &v
+			}
+			if body.ContextId == "" {
+				return fmt.Errorf("--context-id is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.CreateLocalAgentTurnWithResponse(ctx.Context(), p0, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "createLocalAgentTurn", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("decline-agent-turn").
+		Description("Decline a desktop turn").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.DeclineAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("reason") {
+				body.Reason = ctx.String("reason")
+			}
+			if body.Reason == "" {
+				return fmt.Errorf("--reason is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.DeclineAgentTurnWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "declineAgentTurn", resp.StatusCode(), resp.Body)
+		})
+
 	agentsGrp.Command("delete").
 		Description("Delete agent").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
@@ -309,6 +479,44 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "deleteAgentMemoryEntry", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("fail-agent-turn").
+		Description("Fail a desktop turn").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.FailAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("reason") {
+				body.Reason = ctx.String("reason")
+			}
+			if body.Reason == "" {
+				return fmt.Errorf("--reason is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.FailAgentTurnWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "failAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
 	agentsGrp.Command("get").
@@ -447,6 +655,64 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "getAgentTools", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("get-turn").
+		Description("Get a desktop agent's turn").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			resp, err := client.GetAgentTurnWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "getAgentTurn", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("hold-agent-turn").
+		Description("Hold a desktop turn for approval").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.HoldAgentTurnJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("reason") {
+				body.Reason = ctx.String("reason")
+			}
+			if body.Reason == "" {
+				return fmt.Errorf("--reason is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.HoldAgentTurnWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "holdAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
 	agentsGrp.Command("list").
@@ -722,6 +988,42 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "listAgentSkillAssignments", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("list-turns").
+		Description("List a desktop agent's turns").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		Flags(
+			cli.String("status", "").Help("Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished."),
+			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
+			cli.Int("limit", "").Help("Maximum number of items to return"),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			params := &api.ListAgentTurnsParams{}
+			if ctx.IsSet("status") {
+				v := api.DesktopTurnStatus(ctx.String("status"))
+				params.Status = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListAgentTurnsWithResponse(ctx.Context(), p0, params)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "listAgentTurns", resp.StatusCode(), resp.Body)
 		})
 
 	agentsGrp.Command("promote-memory-entry").
@@ -1286,6 +1588,46 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "updateAgentMember", resp.StatusCode(), resp.Body)
+		})
+
+	agentsGrp.Command("upsert-agent-turn-messages").
+		Description("Upsert a running turn's messages").
+		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
+		Flags(
+			cli.String("messages", "").Help("[required] At most 50 messages and 256 KB in all. Accepts JSON, @file, or @-."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.IDParam(ctx.Arg(0))
+			p1 := api.AgentTurnIDParam(ctx.Arg(1))
+			var body api.UpsertAgentTurnMessagesJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("messages") {
+				if err := decodeFlagJSON(ctx, "messages", ctx.String("messages"), &body.Messages); err != nil {
+					return err
+				}
+			}
+			if ctx.String("file") == "" && !ctx.IsSet("messages") {
+				return fmt.Errorf("--messages is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body, "messages")
+			}
+			resp, err := client.UpsertAgentTurnMessagesWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "upsertAgentTurnMessages", resp.StatusCode(), resp.Body)
 		})
 
 }

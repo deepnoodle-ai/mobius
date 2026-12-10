@@ -93,10 +93,6 @@ var overrides = map[string]Override{
 	// --- permissions ------------------------------------------------------
 	"listOrgPermissions": {Command: "list"},
 
-	// --- blueprints -------------------------------------------------------
-	"applyBlueprint":         {Command: "apply"},
-	"setBlueprintProtection": {Command: "set-protection"},
-
 	// --- artifacts --------------------------------------------------------
 	// Multipart upload: the generated client exposes it only in raw-body
 	// form, so `artifacts upload` is hand-written in artifacts.go.
@@ -194,7 +190,6 @@ var groupDescriptions = map[string]string{
 	"api-keys":        "API keys scoped to the org",
 	"artifacts":       "Stored files, uploads, and storage quota",
 	"billing":         "Recorded usage events for the org",
-	"blueprints":      "Org blueprint application and bindings",
 	"catalog":         "Available actions, events, and models",
 	"channels":        "Shared channels, messages, and members",
 	"external-agents": "Agents outside Mobius that join channels",

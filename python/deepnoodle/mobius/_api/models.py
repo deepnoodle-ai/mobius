@@ -508,6 +508,17 @@ class AgentVisibility(StrEnum):
     project = 'project'
 
 
+class DesktopTurnActivityLevel(StrEnum):
+    """
+    How much of a turn's activity may leave the computer, and the most Mobius stores. `status`: only the answer. `tools`: tool calls and results. `tools_and_speech`: also the agent's text. `full`: also thinking. Send nothing above the level; Mobius drops it. Treat a level you do not know as `status`.
+    """
+
+    status = 'status'
+    tools = 'tools'
+    tools_and_speech = 'tools_and_speech'
+    full = 'full'
+
+
 class AgentEmailReplies(StrEnum):
     """
     Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
@@ -1478,6 +1489,13 @@ class InvokeActionRequest(BaseModel):
         None,
         description='When true, validates the input but does not execute. Applies to read-only actions only.',
     )
+    call_id: str | None = Field(
+        None,
+        description="The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice.",
+        max_length=128,
+        min_length=1,
+        pattern='^[A-Za-z0-9._:-]+$',
+    )
 
 
 class Status(StrEnum):
@@ -1488,6 +1506,15 @@ class Status(StrEnum):
     active = 'active'
     completed = 'completed'
     failed = 'failed'
+
+
+class WaitingFor(StrEnum):
+    """
+    Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.
+    """
+
+    approval = 'approval'
+    event = 'event'
 
 
 class ActionInvocationResult(BaseModel):
@@ -1509,6 +1536,13 @@ class ActionInvocationResult(BaseModel):
     )
     error: str | None = Field(
         None, description='Error message. Present when status is "failed".'
+    )
+    waiting_for: WaitingFor | None = Field(
+        None,
+        description="Why an `active` desktop agent's call waits: `approval` (a person must approve it; see `interaction_id`) or `event` (the action waits for its work to finish). Send the same request again. Ignore a value you do not know, and send the request again.",
+    )
+    interaction_id: str | None = Field(
+        None, description='The approval a call with `waiting_for` `approval` waits on.'
     )
 
 
@@ -1534,11 +1568,12 @@ class ActorPrincipalType(StrEnum):
 
 class OwnerKind(StrEnum):
     """
-    Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.
+    Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `project` is a project's own work, readable by everyone who reaches that project. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.
     """
 
     person = 'person'
     team = 'team'
+    project = 'project'
     place = 'place'
 
 
@@ -1592,9 +1627,13 @@ class ActionInvocationEntry(BaseModel):
     agent_id: str | None = Field(
         None, description='Agent resource ID when the actor was an agent.'
     )
+    agent_name: str | None = Field(
+        None,
+        description='Name of the agent in `agent_id`, set on list responses when the agent still exists, project assistants included. Absent when the actor was not an agent.',
+    )
     owner_kind: OwnerKind | None = Field(
         None,
-        description='Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.',
+        description="Custody of the work this invocation belongs to: the session owner when it ran in a session, else the agent owner, else the human actor. `project` is a project's own work, readable by everyone who reaches that project. `place` is a chat in a chat app: only administrators see these records, and only the action name, times, and status.",
     )
     owner_id: str | None = Field(
         None, description='Principal that holds custody when `owner_kind` is `person`.'
@@ -1602,6 +1641,14 @@ class ActionInvocationEntry(BaseModel):
     visibility: Visibility | None = Field(
         None,
         description="Who may read the record's content, following the owning session or agent.",
+    )
+    project_id: str | None = Field(
+        None,
+        description='Project the invocation ran in. Absent for an invocation outside any project.',
+    )
+    project_name: str | None = Field(
+        None,
+        description='Name of the project in `project_id`, set on list responses when the project exists. Absent for an invocation outside any project.',
     )
     parameters_redacted: bool | None = Field(
         None,
@@ -1706,6 +1753,21 @@ class Kind3(StrEnum):
 
     integration = 'integration'
     capability = 'capability'
+
+
+class TimedItemAnchor(BaseModel):
+    """
+    A moment on an item a timed trigger can fire relative to. Offsets are minutes from the moment; negative is before it.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(..., examples=['start'])
+    label: str = Field(..., examples=['Before a meeting starts'])
+    min_offset_minutes: int = Field(..., examples=[-120])
+    max_offset_minutes: int = Field(..., examples=[-5])
+    default_offset_minutes: int = Field(..., examples=[-15])
 
 
 class EventCatalogEventType(BaseModel):
@@ -2619,6 +2681,42 @@ class EventTrigger(BaseModel):
         None,
         description="Optional expression over the event's `{event, meta}` envelope. The run starts only when it returns true. A condition that cannot be evaluated against an event records a `failed` run with `error_code` `trigger_condition_error` and starts nothing.",
         examples=['event.repository.full_name == "acme/api"'],
+    )
+
+
+class TimedTrigger(BaseModel):
+    """
+    Starts a routine's run a set time before or after a moment on an item in a connected account, such as 15 minutes before each meeting starts. The platform schedules it from the account; no provider sends it. Meetings the account declined, all-day events, cancelled meetings, and meetings with nobody else invited never fire.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    item_type: str = Field(
+        ...,
+        description="The kind of item, from the event catalog's `timed_item_types`: `google_calendar.meeting` or `outlook_calendar.meeting`.",
+        examples=['google_calendar.meeting'],
+    )
+    anchor: str = Field(
+        ...,
+        description='The moment on the item: `start` or `end` for a meeting.',
+        examples=['start'],
+    )
+    offset_minutes: int = Field(
+        ...,
+        description='Minutes from the anchor: negative is before it. Before a meeting starts: -120 to -5. After it ends: 0 to 60.',
+        examples=[-15],
+    )
+    source_bindings: list[ConnectionBinding] = Field(
+        ...,
+        description='Exact connection and grant pairs whose items may start a run.',
+        max_length=20,
+        min_length=1,
+    )
+    condition: str | None = Field(
+        None,
+        description="Optional expression over the item's `{event, meta}` envelope, checked when the timer is scheduled and again when it fires. Meetings carry `has_external_attendees`, `external_attendee_count`, `attendee_count`, and `duration_minutes`.",
+        examples=['event.has_external_attendees == true'],
     )
 
 
@@ -4688,6 +4786,293 @@ class UpdateAgentEmailMessageRequest(BaseModel):
     )
 
 
+class DesktopTurnStatus(StrEnum):
+    """
+    Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
+    """
+
+    queued = 'queued'
+    held = 'held'
+    running = 'running'
+    waiting = 'waiting'
+    completed = 'completed'
+    failed = 'failed'
+    declined = 'declined'
+    expired = 'expired'
+    cancelled = 'cancelled'
+
+
+class DesktopTurnEndReason(StrEnum):
+    """
+    Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+    """
+
+    declined = 'declined'
+    expired = 'expired'
+    cancelled = 'cancelled'
+    agent_failed = 'agent_failed'
+    computer_offline = 'computer_offline'
+    deadline = 'deadline'
+    disconnected = 'disconnected'
+
+
+class DesktopTurnOriginKind(StrEnum):
+    """
+    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+    """
+
+    channel_message = 'channel_message'
+    local = 'local'
+    chat = 'chat'
+    routine_occurrence = 'routine_occurrence'
+    workflow_step = 'workflow_step'
+    agent_invoke = 'agent_invoke'
+    assistant_ask = 'assistant_ask'
+
+
+class DesktopTurnOrigin(BaseModel):
+    """
+    Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: DesktopTurnOriginKind
+    channel_id: str | None = Field(
+        None, description='For `channel_message`, the channel.'
+    )
+    thread_root_id: str | None = Field(
+        None, description='For `channel_message`, the thread the answer goes in.'
+    )
+    message_id: str | None = Field(
+        None, description='For `channel_message`, the message that sent the turn.'
+    )
+    seq: int | None = Field(
+        None,
+        description="For `channel_message`, the message's position in the channel.",
+    )
+    project_id: str | None = Field(
+        None,
+        description='The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one.',
+    )
+
+
+class DesktopTurnSenderKind(StrEnum):
+    """
+    Who or what sent the turn: a person, an assistant (`agent`), another coding agent (`external_agent`), a routine, or a workflow. Ignore a kind you do not know.
+    """
+
+    person = 'person'
+    agent = 'agent'
+    external_agent = 'external_agent'
+    routine = 'routine'
+    workflow = 'workflow'
+
+
+class DesktopTurnTrustLevel(StrEnum):
+    """
+    How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
+    """
+
+    owner = 'owner'
+    same_owner_agent = 'same_owner_agent'
+    other = 'other'
+
+
+class DesktopTurnSender(BaseModel):
+    """
+    The sender of a desktop turn, for the computer's "Accept work from" check.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    principal_id: str = Field(..., description="The sender's principal ID.")
+    kind: DesktopTurnSenderKind
+    display_name: str = Field(..., description="The sender's name, for display.")
+    handle: str | None = Field(
+        None, description='For an agent sender, its handle without the @.'
+    )
+    trust_level: DesktopTurnTrustLevel
+
+
+class DesktopTurnContextMessage(BaseModel):
+    """
+    One earlier message of the origin's thread, for context.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message_id: str = Field(..., description="The message's ID.")
+    seq: int = Field(..., description="The message's position in the channel.")
+    author_principal_id: str = Field(..., description="The author's principal ID.")
+    author_display_name: str = Field(..., description="The author's name, for display.")
+    text: str = Field(..., description='The message text.')
+    system_kind: str | None = Field(
+        None,
+        description='Set on a line the system wrote. Absent on every other message.',
+    )
+    trust_level: DesktopTurnTrustLevel
+    created_at: AwareDatetime = Field(..., description='When the message was posted.')
+
+
+class DesktopTurnPrompt(BaseModel):
+    """
+    What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    text: str = Field(
+        ..., description='The request, such as the message that named the agent.'
+    )
+    context: list[DesktopTurnContextMessage] = Field(
+        ..., description="Earlier messages of the origin's thread, oldest first."
+    )
+
+
+class Execution(StrEnum):
+    """
+    Where the turn runs. Always `desktop` on this API.
+    """
+
+    desktop = 'desktop'
+
+
+class CreateLocalDesktopTurnRequest(BaseModel):
+    """
+    A local turn for the owner's own prompt.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    context_id: str = Field(
+        ...,
+        description='The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID.',
+        max_length=128,
+        min_length=1,
+    )
+    prompt_text: str | None = Field(
+        None,
+        description='The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer.',
+        max_length=16384,
+    )
+    project_id: str | None = Field(
+        None,
+        description='The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to.',
+        max_length=64,
+    )
+
+
+class AcceptDesktopTurnRequest(BaseModel):
+    """
+    Optional details of where the computer runs the turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    context_id: str | None = Field(
+        None,
+        description='The ID of the CLI context the turn runs in.',
+        max_length=128,
+        min_length=1,
+    )
+
+
+class DesktopTurnReasonRequest(BaseModel):
+    """
+    A short reason that people may see.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reason: str = Field(
+        ...,
+        description='Plain text, at most 200 characters. Do not include secrets.',
+        max_length=200,
+        min_length=1,
+    )
+
+
+class DesktopTurnMessageStatus(StrEnum):
+    """
+    `streaming`: the message may still change. `final`: it never changes again, and Mobius saves it to the transcript.
+    """
+
+    streaming = 'streaming'
+    final = 'final'
+
+
+class DesktopTurnMessageRole(StrEnum):
+    """
+    `assistant`: the agent's speech and tool calls. `tool`: the results of its tool calls, and only `tool_result` blocks. Mobius records the agent as the author of every message, whatever it says.
+    """
+
+    assistant = 'assistant'
+    tool = 'tool'
+
+
+class Result(StrEnum):
+    """
+    `stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.
+    """
+
+    stored = 'stored'
+    held = 'held'
+    stale = 'stale'
+    final = 'final'
+
+
+class DesktopTurnMessageResult(BaseModel):
+    """
+    What Mobius did with one message.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The message's client ID.")
+    revision: int = Field(
+        ..., description='The revision Mobius now holds for the message.'
+    )
+    result: Result = Field(
+        ...,
+        description="`stored`: this revision is now the newest, and Mobius stores and shows it. `held`: this revision is now the newest, but the turn's activity level or its spent byte budget keeps it out of the transcript; Mobius keeps its text until the turn ends, in case `complete` names it as the answer. A resend of the same revision after Mobius evicted its text keeps the text again, and returns the result of the first send. `stale`: Mobius already holds this revision with its text, or a newer one, so nothing changed. `final`: the message was already final, so nothing changed. Ignore a result you do not know.",
+    )
+
+
+class DesktopTurnMessagesResult(BaseModel):
+    """
+    The outcome of a messages request.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[DesktopTurnMessageResult] = Field(
+        ..., description='One entry for each message sent, in the order sent.'
+    )
+    dropped_blocks: int = Field(
+        ...,
+        description="Blocks dropped because they were above the turn's activity level, or images and documents.",
+        ge=0,
+    )
+    bytes_used: int = Field(
+        ..., description="Bytes of the turn's activity Mobius has stored.", ge=0
+    )
+    bytes_budget: int = Field(..., description="The turn's byte budget.", ge=0)
+    gap: bool = Field(
+        ...,
+        description='True once the budget is spent and Mobius has stored its gap marker.',
+    )
+
+
 class Source3(StrEnum):
     """
     Where the skill comes from. Every stored skill is `custom`, managed by the organization.
@@ -6096,11 +6481,20 @@ class RoutineRelationship(StrEnum):
 
 class RoutineFollowLevel(StrEnum):
     """
-    Narrows what a follower is notified about. Ignored on the other relationships, which are always notified.
+    Deprecated. Follow levels were removed; every follower receives completed results, one at a time or in the routine's summaries. Accepted and ignored on requests; kept on the wire for installed Apple apps.
     """
 
     all_results = 'all_results'
     failures_only = 'failures_only'
+
+
+class RoutineFollowerNotice(StrEnum):
+    """
+    How this completed run's result reached the routine's followers: in a notification of its own (`sent`), or counted in the routine's next summary because it runs often (`summarized`). Absent when no follower notification applied.
+    """
+
+    sent = 'sent'
+    summarized = 'summarized'
 
 
 class Kind15(StrEnum):
@@ -6455,483 +6849,6 @@ class SkillListResponse(BaseModel):
     items: list[Skill] = Field(..., description='The list of results for this page.')
 
 
-class BlueprintApplyMode(StrEnum):
-    """
-    `apply` performs the change; `preview` validates and returns a plan without mutating resources.
-    """
-
-    preview = 'preview'
-    apply = 'apply'
-
-
-class BlueprintResourceType(StrEnum):
-    """
-    The kind of Mobius resource a binding or change refers to.
-    """
-
-    action = 'action'
-    skill = 'skill'
-    agent = 'agent'
-    table = 'table'
-    routine = 'routine'
-    workflow = 'workflow'
-
-
-class BlueprintChangeAction(StrEnum):
-    """
-    What apply did (or, in preview, would do): `created` a new resource, `updated` a managed one, `adopted` a matching unmanaged one, left an `unchanged` resource untouched, or `removed` a workflow a kit no longer ships (archived if the kit created it, released if it adopted it).
-    """
-
-    created = 'created'
-    updated = 'updated'
-    adopted = 'adopted'
-    unchanged = 'unchanged'
-    removed = 'removed'
-
-
-class BlueprintRef(BaseModel):
-    """
-    A namespaced blueprint key reference.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    namespace: str | None = None
-    key: str
-
-
-class BlueprintRoutineInput(BaseModel):
-    """
-    A desired scheduled team routine. Apply creates it paused with the reason `waiting_for_setup`, with no responsible person and no accounts. It never runs until someone names a responsible person and resumes it. Re-apply updates its name, instructions, schedule, and ceilings, and never its status, people, or accounts.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    key: str
-    name: str
-    agent_key: str = Field(
-        ...,
-        description='Key of an agent in this blueprint. Fixed after the routine is created.',
-    )
-    instructions: str
-    schedule: RoutineSchedule
-    per_occurrence_ceiling_milli: int = Field(..., ge=1)
-    daily_ceiling_milli: int = Field(..., ge=1)
-
-
-class Type28(StrEnum):
-    """
-    Endpoint kind. Defaults to `http`. Immutable after create.
-    """
-
-    http = 'http'
-    worker = 'worker'
-
-
-class BlueprintActionAnnotations(BaseModel):
-    """
-    Behavioral annotations describing how an action may be used.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    idempotent: bool | None = None
-    destructive: bool | None = None
-    read_only: bool | None = None
-    long_running: bool | None = None
-
-
-class BlueprintSkillInput(BaseModel):
-    """
-    A desired skill.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    key: str
-    name: str
-    title: str | None = None
-    description: str | None = None
-    instructions: str | None = None
-    allowed_actions: list[str] | None = Field(
-        None,
-        description='Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing.',
-    )
-    required_actions: list[str] | None = Field(
-        None,
-        description='Action selectors that must already be effective for this skill to be invoked.',
-    )
-    recommended_actions: list[str] | None = Field(
-        None,
-        description='Optional action selectors that warn when absent and never select actions.',
-    )
-    tags: TagMap | None = None
-
-
-class Status9(StrEnum):
-    """
-    `applied` for a mutating apply, `previewed` for a preview.
-    """
-
-    applied = 'applied'
-    previewed = 'previewed'
-
-
-class BlueprintChange(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    resource_type: BlueprintResourceType
-    key: str
-    action: BlueprintChangeAction
-    resource_id: str | None = Field(
-        None,
-        description='The provisioned resource id. Empty for would-create entries in a preview.',
-    )
-
-
-class BlueprintBinding(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    resource_type: BlueprintResourceType
-    key: str
-    resource_id: str
-    namespace: str | None = None
-    blueprint_key: str | None = None
-    blueprint_version: str | None = None
-    protected: bool = Field(
-        ..., description='Whether ordinary definition mutations are blocked.'
-    )
-    delete_on_destroy: bool = Field(
-        ...,
-        description='Whether deleting the blueprint will delete this resource instead of retaining it.',
-    )
-
-
-class BlueprintBindingListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    items: list[BlueprintBinding]
-
-
-class SetBlueprintProtectionRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    protected: bool
-
-
-class Status10(StrEnum):
-    deleted = 'deleted'
-
-
-class BlueprintDeleteResult(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    status: Status10
-    namespace: str | None = None
-    blueprint_key: str
-    deleted: list[BlueprintBinding] = Field(
-        ..., description='Resources deleted with the blueprint.'
-    )
-    retained: list[BlueprintBinding] = Field(
-        ...,
-        description='Adopted or legacy resources retained after their bindings were removed.',
-    )
-
-
-class ColumnType(StrEnum):
-    """
-    Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
-    """
-
-    string = 'string'
-    number = 'number'
-    boolean = 'boolean'
-    date = 'date'
-    object = 'object'
-    array = 'array'
-    any = 'any'
-    link = 'link'
-    lookup = 'lookup'
-    rollup = 'rollup'
-    select = 'select'
-    multi_select = 'multi_select'
-    file = 'file'
-
-
-class OnDelete(StrEnum):
-    """
-    What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.
-    """
-
-    restrict = 'restrict'
-    set_null = 'set_null'
-
-
-class ColumnLink(BaseModel):
-    """
-    For a `link` column, the table each cell points at. A cell holds one row.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    table: str = Field(
-        ...,
-        description='Target table id. A table name is accepted on write and stored as the id.',
-    )
-    on_delete: OnDelete = Field(
-        'restrict',
-        description='What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.',
-    )
-
-
-class ColumnLookup(BaseModel):
-    """
-    For a `lookup` column, a read-only value shown from the linked row.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    via: str = Field(..., description='Link column in this table.')
-    field: str = Field(..., description='Stored column in the linked table.')
-
-
-class Fn(StrEnum):
-    """
-    Aggregate function.
-    """
-
-    count = 'count'
-    sum = 'sum'
-    avg = 'avg'
-    min = 'min'
-    max = 'max'
-
-
-class ColumnRollup(BaseModel):
-    """
-    For a `rollup` column, a read-only aggregate over rows in another table that link to this row.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    from_table: str = Field(
-        ...,
-        description='Table id whose rows link here. A table name is accepted on write.',
-    )
-    via: str = Field(
-        ..., description='Link column in `from_table` that points at this table.'
-    )
-    fn: Fn = Field(..., description='Aggregate function.')
-    field: str | None = Field(
-        None, description='Column in `from_table` to aggregate. Not used by `count`.'
-    )
-    where: dict[str, Any] | None = Field(
-        None,
-        description='Optional filter on `from_table` rows, in query filter syntax.',
-    )
-
-
-class ChoiceColor(StrEnum):
-    """
-    Chip color from the product palette. A choice saved without one takes the next palette color.
-    """
-
-    blue = 'blue'
-    green = 'green'
-    yellow = 'yellow'
-    orange = 'orange'
-    red = 'red'
-    pink = 'pink'
-    grape = 'grape'
-    violet = 'violet'
-    indigo = 'indigo'
-    cyan = 'cyan'
-    teal = 'teal'
-    lime = 'lime'
-    gray = 'gray'
-
-
-class ColumnChoice(BaseModel):
-    """
-    One allowed value of a select column.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    value: str = Field(
-        ..., description='The value as stored and shown.', max_length=100
-    )
-    color: ChoiceColor | None = None
-
-
-class Format(StrEnum):
-    """
-    Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.
-    """
-
-    integer = 'integer'
-    decimal = 'decimal'
-    currency = 'currency'
-    percent = 'percent'
-    rating = 'rating'
-    progress = 'progress'
-    long_text = 'long_text'
-    url = 'url'
-    email = 'email'
-    phone = 'phone'
-    date = 'date'
-    datetime = 'datetime'
-    relative = 'relative'
-
-
-class Chips(StrEnum):
-    """
-    For select columns, how chips are filled. Defaults to `light`.
-    """
-
-    light = 'light'
-    filled = 'filled'
-
-
-class ColumnDisplay(BaseModel):
-    """
-    How a column's values read in the table. It never changes stored values.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    format: Format | None = Field(
-        None,
-        description='Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.',
-    )
-    decimals: int | None = Field(
-        None,
-        description='Decimal places for `decimal`, `currency`, and `percent`.',
-        ge=0,
-        le=6,
-    )
-    currency: str | None = Field(
-        None,
-        description='ISO 4217 code for `currency`. Defaults to USD.',
-        max_length=3,
-        min_length=3,
-    )
-    chips: Chips | None = Field(
-        None,
-        description='For select columns, how chips are filled. Defaults to `light`.',
-    )
-
-
-class ColumnDef(BaseModel):
-    """
-    One typed column in a table schema.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    name: str = Field(..., description='Column name used as the key inside row `data`.')
-    type: ColumnType = Field(
-        ..., description='JSON-compatible value type accepted for this column.'
-    )
-    required: bool = Field(
-        False,
-        description='Whether inserts must include a non-null value for this column.',
-    )
-    indexed: bool = Field(
-        False,
-        deprecated=True,
-        description='Compatibility hint retained for older schemas. It does not create a physical database index.',
-    )
-    default: Any | None = Field(
-        None, description='Default value applied when column is absent on insert'
-    )
-    description: str | None = Field(
-        None, description="Human-readable explanation of the column's purpose."
-    )
-    deprecated: bool = Field(
-        False, description='Whether authors should avoid using this column in new rows.'
-    )
-    link: ColumnLink | None = None
-    lookup: ColumnLookup | None = None
-    rollup: ColumnRollup | None = None
-    choices: list[ColumnChoice] | None = Field(
-        None,
-        description='For a `select` or `multi_select` column, the allowed values in display and sort order.',
-        max_length=100,
-    )
-    display: ColumnDisplay | None = None
-    source: str | None = Field(
-        None,
-        description="The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it.",
-    )
-
-
-class IndexDef(BaseModel):
-    """
-    Compatibility metadata for older table schemas. Declared indexes do not create physical database indexes.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    name: str = Field(
-        ..., description='Stable index name unique within the table schema.'
-    )
-    columns: list[str] = Field(
-        ..., description='Column names included in the index, in order.'
-    )
-
-
-class TableSchema(BaseModel):
-    """
-    Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    identity_column: str = Field(
-        ...,
-        description='Name of the required string column that uniquely identifies one row in this table.',
-        min_length=1,
-    )
-    secondary_key_column: str | None = Field(
-        None,
-        description='Optional string column optimized for secondary lookups. It cannot be changed after creation.',
-    )
-    columns: list[ColumnDef] = Field(
-        ...,
-        description='Ordered list of columns accepted in row data.',
-        max_length=200,
-        min_length=1,
-    )
-    indexes: list[IndexDef] | None = Field(
-        None,
-        deprecated=True,
-        description='Compatibility metadata retained for older schemas. Index declarations do not create physical database indexes.',
-        max_length=20,
-    )
-    open: bool = Field(
-        False,
-        description='Allows rows to include undeclared keys while declared columns continue to be validated.',
-    )
-
-
 class PrincipalKind(StrEnum):
     """
     Machine principal kind. `service` is the standalone user-facing API client identity. `agent` and `system` are internal backing identities for agent execution and platform-internal work. (Human principals are managed as organization members, not on this surface.)
@@ -7050,69 +6967,194 @@ class UpdatePrincipalRequest(BaseModel):
     tags: TagMap | None = None
 
 
-class Table(BaseModel):
+class ColumnType(StrEnum):
     """
-    Table metadata and schema.
+    Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
+    """
+
+    string = 'string'
+    number = 'number'
+    boolean = 'boolean'
+    date = 'date'
+    object = 'object'
+    array = 'array'
+    any = 'any'
+    link = 'link'
+    lookup = 'lookup'
+    rollup = 'rollup'
+    select = 'select'
+    multi_select = 'multi_select'
+    file = 'file'
+
+
+class ChoiceColor(StrEnum):
+    """
+    Chip color from the product palette. A choice saved without one takes the next palette color.
+    """
+
+    blue = 'blue'
+    green = 'green'
+    yellow = 'yellow'
+    orange = 'orange'
+    red = 'red'
+    pink = 'pink'
+    grape = 'grape'
+    violet = 'violet'
+    indigo = 'indigo'
+    cyan = 'cyan'
+    teal = 'teal'
+    lime = 'lime'
+    gray = 'gray'
+
+
+class Format(StrEnum):
+    """
+    Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.
+    """
+
+    integer = 'integer'
+    decimal = 'decimal'
+    currency = 'currency'
+    percent = 'percent'
+    rating = 'rating'
+    progress = 'progress'
+    long_text = 'long_text'
+    url = 'url'
+    email = 'email'
+    phone = 'phone'
+    date = 'date'
+    datetime = 'datetime'
+    relative = 'relative'
+
+
+class Chips(StrEnum):
+    """
+    For select columns, how chips are filled. Defaults to `light`.
+    """
+
+    light = 'light'
+    filled = 'filled'
+
+
+class ColumnDisplay(BaseModel):
+    """
+    How a column's values read in the table. It never changes stored values.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: str = Field(..., description='Unique table identifier.')
-    owner: ResourceOwner
-    visibility: ResourceVisibility
-    posture: ResourcePosture
-    viewer_actions: ViewerActions | None = None
-    project_id: str | None = Field(
+    format: Format | None = Field(
         None,
-        description="Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.",
+        description='Numbers: `integer`, `decimal`, `currency`, `percent`, `rating` (1-5 stars), `progress` (0-100). Strings: `long_text`, `url`, `email`, `phone`. Dates: `date`, `datetime`, `relative`. Rollups and lookups take the number and date formats.',
+    )
+    decimals: int | None = Field(
+        None,
+        description='Decimal places for `decimal`, `currency`, and `percent`.',
+        ge=0,
+        le=6,
+    )
+    currency: str | None = Field(
+        None,
+        description='ISO 4217 code for `currency`. Defaults to USD.',
+        max_length=3,
+        min_length=3,
+    )
+    chips: Chips | None = Field(
+        None,
+        description='For select columns, how chips are filled. Defaults to `light`.',
+    )
+
+
+class OnDelete(StrEnum):
+    """
+    What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.
+    """
+
+    restrict = 'restrict'
+    set_null = 'set_null'
+
+
+class ColumnLink(BaseModel):
+    """
+    For a `link` column, the table each cell points at. A cell holds one row.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    table: str = Field(
+        ...,
+        description='Target table id. A table name is accepted on write and stored as the id.',
+    )
+    on_delete: OnDelete = Field(
+        'restrict',
+        description='What deleting a target row does. `restrict` refuses while rows link to it; `set_null` clears those cells.',
+    )
+
+
+class ColumnLookup(BaseModel):
+    """
+    For a `lookup` column, a read-only value shown from the linked row.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    via: str = Field(..., description='Link column in this table.')
+    field: str = Field(..., description='Stored column in the linked table.')
+
+
+class Fn(StrEnum):
+    """
+    Aggregate function.
+    """
+
+    count = 'count'
+    sum = 'sum'
+    avg = 'avg'
+    min = 'min'
+    max = 'max'
+
+
+class ColumnRollup(BaseModel):
+    """
+    For a `rollup` column, a read-only aggregate over rows in another table that link to this row.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    from_table: str = Field(
+        ...,
+        description='Table id whose rows link here. A table name is accepted on write.',
+    )
+    via: str = Field(
+        ..., description='Link column in `from_table` that points at this table.'
+    )
+    fn: Fn = Field(..., description='Aggregate function.')
+    field: str | None = Field(
+        None, description='Column in `from_table` to aggregate. Not used by `count`.'
+    )
+    where: dict[str, Any] | None = Field(
+        None,
+        description='Optional filter on `from_table` rows, in query filter syntax.',
+    )
+
+
+class IndexDef(BaseModel):
+    """
+    Compatibility metadata for older table schemas. Declared indexes do not create physical database indexes.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
     )
     name: str = Field(
-        ...,
-        description='Lowercase snake_case table name, unique within its project, or within the org for a table in no project.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*$',
+        ..., description='Stable index name unique within the table schema.'
     )
-    description: str | None = Field(
-        None, description='Human-readable table description.'
-    )
-    instructions: str | None = Field(
-        None,
-        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
-    )
-    schema_: TableSchema = Field(
-        ...,
-        alias='schema',
-        description='Column and index schema enforced for table rows.',
-    )
-    tags: TagMap | None = Field(
-        None,
-        description='Free-form labels used for filtering, ownership, or automation.',
-    )
-    created_by: str | None = Field(
-        None, description='User ID of the principal who created this table.'
-    )
-    updated_by: str | None = Field(
-        None, description='User ID of the principal who last updated this table.'
-    )
-    created_at: AwareDatetime = Field(..., description='Time the table was created.')
-    updated_at: AwareDatetime = Field(
-        ..., description='Time the table metadata or schema was last updated.'
-    )
-
-
-class TableListResponse(BaseModel):
-    """
-    Cursor-paginated list of tables.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    items: list[Table] = Field(..., description='Tables in the current page.')
-    has_more: bool = Field(..., description='Whether another page is available.')
-    next_cursor: str | None = Field(
-        None, description='Cursor to pass on the next request when `has_more` is true.'
+    columns: list[str] = Field(
+        ..., description='Column names included in the index, in order.'
     )
 
 
@@ -7151,70 +7193,6 @@ class TableStats(BaseModel):
     newest_row_updated_at: AwareDatetime | None = Field(
         None,
         description='Update time of the newest changed row, when the table has rows.',
-    )
-
-
-class CreateTableRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    name: str = Field(
-        ...,
-        description='Table name (lowercase, snake_case); unique within the org.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*$',
-    )
-    description: str | None = Field(
-        None,
-        description='Optional human-readable description of the table.',
-        max_length=1000,
-    )
-    instructions: str | None = Field(
-        None,
-        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
-        max_length=2000,
-    )
-    owner: ResourceOwner | None = None
-    visibility: ResourceVisibility | None = None
-    project_id: str | None = Field(
-        None,
-        description='Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature.',
-    )
-    schema_: TableSchema = Field(
-        ...,
-        alias='schema',
-        description='Column and index definition for the new table.',
-    )
-
-
-class UpdateTableRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    name: str | None = Field(
-        None,
-        description='Table name (lowercase, snake_case); unique within the org.',
-        max_length=64,
-        pattern='^[a-z][a-z0-9_]*$',
-    )
-    description: str | None = Field(
-        None,
-        description='Optional human-readable description of the table.',
-        max_length=1000,
-    )
-    instructions: str | None = Field(
-        None,
-        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
-        max_length=2000,
-    )
-    schema_: TableSchema | None = Field(
-        None,
-        alias='schema',
-        description='Replacement column and index definition. The identity column and required column settings are immutable after creation; newly added columns must be optional.',
-    )
-    project_id: str | None = Field(
-        None,
-        description="Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
     )
 
 
@@ -7421,6 +7399,185 @@ class UpsertRowResult(BaseModel):
     )
 
 
+class TableViewScope(StrEnum):
+    """
+    Visibility scope of a saved view. `personal` views are visible only to their owner; `team` views are visible to everyone who can read the table.
+    """
+
+    personal = 'personal'
+    team = 'team'
+
+
+class TableViewSortField(BaseModel):
+    """
+    One column sort clause stored on a saved view.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: str = Field(
+        ...,
+        description='Column name (or `created_at` / `updated_at` / `id`) to sort by.',
+    )
+    order: Order = Field(
+        'asc', description='Sort direction for this field: `asc` or `desc`.'
+    )
+
+
+class TableView(BaseModel):
+    """
+    A saved filter and sort lens over an existing table.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Unique saved view identifier.')
+    table_id: str = Field(..., description='Table this saved view belongs to.')
+    name: str = Field(
+        ...,
+        description='Human-readable display name of the saved view.',
+        max_length=100,
+    )
+    description: str | None = Field(
+        None,
+        description='Optional description explaining what this view shows.',
+        max_length=500,
+    )
+    scope: TableViewScope
+    owner_id: str | None = Field(
+        None,
+        description='Principal ID of the owner for `personal` views. Omitted for `team` views.',
+    )
+    filter: dict[str, Any] | None = Field(
+        None,
+        description='Column equality or operator filter using the same syntax as `queryTableRows`.',
+    )
+    sort: list[TableViewSortField] | None = Field(
+        None,
+        description='Sort clauses applied when viewing rows through this saved view.',
+        max_length=10,
+    )
+    can_edit: bool = Field(
+        ..., description='Whether the current caller may update this saved view.'
+    )
+    can_delete: bool = Field(
+        ..., description='Whether the current caller may delete this saved view.'
+    )
+    created_by: str | None = Field(
+        None, description='Principal ID who created this saved view.'
+    )
+    updated_by: str | None = Field(
+        None, description='Principal ID who last updated this saved view.'
+    )
+    created_at: AwareDatetime = Field(
+        ..., description='Time the saved view was created.'
+    )
+    updated_at: AwareDatetime = Field(
+        ..., description='Time the saved view was last updated.'
+    )
+
+
+class TableViewListResponse(BaseModel):
+    """
+    Saved views visible to the current caller on one table.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[TableView] = Field(
+        ...,
+        description='Saved views ordered with team views first, then personal views.',
+    )
+    can_create_personal: bool = Field(
+        ...,
+        description='Whether the current caller may create personal saved views on this table.',
+    )
+    can_create_team: bool = Field(
+        ...,
+        description='Whether the current caller may create team-shared saved views on this table.',
+    )
+
+
+class CreateTableViewRequest(BaseModel):
+    """
+    Request body to create a saved filter and sort view on a table.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ...,
+        description='Display name for the saved view (unique per table within its scope).',
+        max_length=100,
+        min_length=1,
+    )
+    description: str | None = Field(
+        None, description='Optional description of the saved view.', max_length=500
+    )
+    scope: TableViewScope = 'personal'
+    filter: dict[str, Any] | None = Field(
+        None,
+        description='Optional filter object using the same syntax as `queryTableRows`.',
+    )
+    sort: list[TableViewSortField] | None = Field(
+        None, description='Optional sort clauses applied by this view.', max_length=10
+    )
+
+
+class UpdateTableViewRequest(BaseModel):
+    """
+    Request body to partially update a saved view.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str | None = Field(
+        None,
+        description='Updated display name for the saved view.',
+        max_length=100,
+        min_length=1,
+    )
+    description: str | None = Field(
+        None, description='Updated description for the saved view.', max_length=500
+    )
+    scope: TableViewScope | None = Field(
+        None,
+        description='Updated visibility scope. A `personal` view may be promoted to `team`, but a `team` view cannot be changed back to `personal`.',
+    )
+    filter: dict[str, Any] | None = Field(
+        None,
+        description='Replacement filter object. Pass an empty object `{}` to clear filters.',
+    )
+    sort: list[TableViewSortField] | None = Field(
+        None,
+        description='Replacement sort clauses. Pass an empty array `[]` to clear sorting.',
+        max_length=10,
+    )
+
+
+class ProjectColor(StrEnum):
+    """
+    The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
+    """
+
+    blue = 'blue'
+    cyan = 'cyan'
+    grape = 'grape'
+    green = 'green'
+    indigo = 'indigo'
+    lime = 'lime'
+    orange = 'orange'
+    pink = 'pink'
+    red = 'red'
+    teal = 'teal'
+    violet = 'violet'
+
+
 class ChannelVisibility(StrEnum):
     """
     Chosen at creation and never changed.
@@ -7428,6 +7585,33 @@ class ChannelVisibility(StrEnum):
 
     public = 'public'
     private = 'private'
+
+
+class ChannelKind(StrEnum):
+    """
+    `channel`: a named channel. `dm`: a direct message between people (1:1 or group). Absent means `channel`. Treat a kind you do not know as `channel`.
+    """
+
+    channel = 'channel'
+    dm = 'dm'
+
+
+class ChannelDirectParticipant(BaseModel):
+    """
+    One other person in a direct message.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    principal_id: str = Field(..., description="The participant's principal ID.")
+    display_name: str = Field(..., description="The participant's display name.")
+    email: str | None = Field(
+        None, description="The participant's email, when available."
+    )
+    avatar_url: str | None = Field(
+        None, description="The participant's picture, when they have one."
+    )
 
 
 class ChannelAccess(StrEnum):
@@ -7449,6 +7633,16 @@ class ChannelRole(StrEnum):
     admin = 'admin'
 
 
+class ChannelNotificationLevel(StrEnum):
+    """
+    Which activity in a channel alerts the member. `all`: every new top-level message, plus mentions, answers, and threads. `mentions`: mentions, answers, and threads (the default). `none`: muted; suppresses alerts and unread indicators. Treat a level you do not know as `mentions`.
+    """
+
+    all = 'all'
+    mentions = 'mentions'
+    none = 'none'
+
+
 class ChannelCurrentMember(BaseModel):
     """
     The caller's membership. Null when the caller is not a member.
@@ -7459,6 +7653,7 @@ class ChannelCurrentMember(BaseModel):
     )
     role: ChannelRole
     last_read_seq: int = Field(..., description="The caller's read position.")
+    notification_level: ChannelNotificationLevel | None = None
     joined_at: AwareDatetime = Field(..., description='When the caller joined.')
 
 
@@ -7687,19 +7882,158 @@ class ExternalAgentWake(BaseModel):
     )
 
 
+class ChannelLiveReply(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID.',
+    )
+    principal_id: str = Field(..., description='Who is writing the reply.')
+    can_stop: bool = Field(
+        ...,
+        description="Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin.",
+    )
+
+
+class ChannelLiveReplyWrite(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reply_id: str = Field(
+        ...,
+        description="Your live reply, as the thread's `live_replies` names it. Send it back with each later write.",
+    )
+
+
+class ChannelLiveReplyStepState(StrEnum):
+    """
+    Treat a state you do not know as `done`.
+    """
+
+    running = 'running'
+    done = 'done'
+    failed = 'failed'
+    stopped = 'stopped'
+
+
 class CreateChannelMessageRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    body: str = Field(..., description='Markdown, up to 40,000 characters.')
+    body: str = Field(
+        ...,
+        description='Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file.',
+    )
     thread_root_id: str | None = Field(
         None, description="Reply in this message's thread."
+    )
+    upload_ids: list[str] | None = Field(
+        None,
+        description="Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.",
+        max_length=10,
     )
     mentions: list[str] | None = Field(
         None,
         description='People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text.',
         max_length=50,
     )
+
+
+class Kind17(StrEnum):
+    """
+    What the attachment is. Ignore a kind you do not know.
+    """
+
+    library_file = 'library_file'
+
+
+class View(StrEnum):
+    """
+    How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.
+    """
+
+    image = 'image'
+    video = 'video'
+    audio = 'audio'
+    chart = 'chart'
+    diagram = 'diagram'
+    page = 'page'
+    html = 'html'
+    none = 'none'
+
+
+class State4(StrEnum):
+    """
+    `deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.
+    """
+
+    available = 'available'
+    deleted = 'deleted'
+
+
+class ChannelAttachment(BaseModel):
+    """
+    A file posted with a channel message, in the Library file card shape.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: Kind17 = Field(
+        ..., description='What the attachment is. Ignore a kind you do not know.'
+    )
+    id: str = Field(..., description="The Library file's ID.")
+    name: str = Field(..., description="The file's name.")
+    mime_type: str = Field(
+        ..., description="The file's media type. Empty once the file is deleted."
+    )
+    size_bytes: int = Field(..., description="The file's size in bytes.")
+    view: View = Field(
+        ...,
+        description="How to show the file: `image`, `video`, and `audio` show or play inline, `chart` and `diagram` show as themselves, `page` shows a first-page preview, `html` runs in a sandbox, and `none` shows the file's icon, name, and size. Show a view you do not know as `none`.",
+    )
+    state: State4 = Field(
+        ...,
+        description='`deleted` while the file is in the trash or gone: show "File deleted" in its place. Treat a state you do not know as `deleted`.',
+    )
+
+
+class CreateChannelUploadRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    file: bytes = Field(..., description="The file's bytes.")
+    name: str | None = Field(
+        None,
+        description='Optional file name. Defaults to the multipart filename.',
+        max_length=256,
+    )
+    mime: str | None = Field(
+        None,
+        description='Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`.',
+        max_length=255,
+    )
+    size_bytes: int | None = Field(
+        None,
+        description='Optional declared size; when given it must match the uploaded bytes.',
+        ge=0,
+    )
+
+
+class ChannelUpload(BaseModel):
+    """
+    A file staged for a message. Only its uploader sees it until it is sent.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The upload's ID. Send it in `upload_ids`.")
+    name: str = Field(..., description="The file's name.")
+    mime_type: str = Field(..., description="The file's media type.")
+    size_bytes: int = Field(..., description="The file's size in bytes.")
 
 
 class ChannelReactionRequest(BaseModel):
@@ -7728,17 +8062,26 @@ class ChannelReadState(BaseModel):
     unread_count: int = Field(
         ..., description='Unread top-level messages after the change.'
     )
-    mention_count: int = Field(..., description='Unread mentions after the change.')
+    mention_count: int = Field(
+        ..., description='Unread top-level mentions after the change.'
+    )
+    unread_thread_reply_count: int | None = Field(
+        None, description='Unread replies in followed threads after the change.'
+    )
+    unread_thread_mention_count: int | None = Field(
+        None, description='Unread mentions in threads after the change.'
+    )
 
 
 class ChannelStreamFrameType(StrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
     channel_typing = 'channel.typing'
     channel_read = 'channel.read'
+    channel_thread_read = 'channel.thread_read'
     channel_membership = 'channel.membership'
     channel_resync = 'channel.resync'
     stream_ready = 'stream.ready'
@@ -7748,6 +8091,7 @@ class ChannelStreamFrameType(StrEnum):
     agent_answer = 'agent.answer'
     external_agent_channels = 'external_agent.channels'
     channel_alert = 'channel.alert'
+    live_reply_stop = 'live_reply.stop'
 
 
 class ChannelAlertReason(StrEnum):
@@ -7763,7 +8107,7 @@ class ChannelAlertReason(StrEnum):
 
 class ChannelChangeKind(StrEnum):
     """
-    What changed in the channel. `assistant.working`: an assistant started or stopped working in the thread of the frame's message.
+    What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
     """
 
     message_posted = 'message.posted'
@@ -7787,7 +8131,7 @@ class Decision(StrEnum):
     deny = 'deny'
 
 
-class Kind17(StrEnum):
+class Kind18(StrEnum):
     """
     `project` for a project connection: the credential pairs the project, which sends its external agents with `replaceChannelExternalAgents`. The owner can approve the commands of those agents that send a prompt. Absent means `agent`.
     """
@@ -7824,7 +8168,7 @@ class ExternalAgentConnection(BaseModel):
     owner_name: str = Field(
         ..., description='The first name of the person who connected the agent.'
     )
-    kind: Kind17 | None = Field(
+    kind: Kind18 | None = Field(
         None,
         description='`project` for a project connection: the credential pairs the project, which sends its external agents with `replaceChannelExternalAgents`. The owner can approve the commands of those agents that send a prompt. Absent means `agent`.',
     )
@@ -8028,6 +8372,33 @@ class ArtifactQuotaUsage(BaseModel):
     generated_at: AwareDatetime = Field(
         ..., description='Time this quota snapshot was generated.'
     )
+    active_bytes: int | None = Field(
+        None,
+        description='Bytes used by current (latest) active artifact versions across the organization.',
+    )
+    older_version_bytes: int | None = Field(
+        None,
+        description='Bytes used by superseded historical artifact versions across the organization.',
+    )
+    trashed_bytes: int | None = Field(
+        None, description='Bytes used by trashed Library files across the organization.'
+    )
+    artifact_count_limit: int | None = Field(
+        None,
+        description="Maximum live artifact versions allowed under the organization's plan.",
+    )
+    max_file_size_bytes: int | None = Field(
+        None,
+        description="Maximum single-file upload size in bytes under the organization's plan.",
+    )
+    overage_enabled: bool | None = Field(
+        None,
+        description='Whether opt-in paid storage overage is enabled for the organization.',
+    )
+    overage_cap_bytes: int | None = Field(
+        None,
+        description='Optional total storage ceiling in bytes when paid storage overage is enabled.',
+    )
 
 
 class ArtifactVersionList(BaseModel):
@@ -8060,14 +8431,36 @@ class LibraryPlaceKind(StrEnum):
     project = 'project'
 
 
+class LibraryPlaceSection(StrEnum):
+    """
+    Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+    """
+
+    team = 'team'
+    person = 'person'
+    space = 'space'
+    project = 'project'
+    channel = 'channel'
+
+
+class LibraryFileSort(StrEnum):
+    """
+    How a file listing is ordered.
+    """
+
+    path = 'path'
+    newest = 'newest'
+
+
 class LibraryPlace(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     kind: LibraryPlaceKind
+    section: LibraryPlaceSection | None = None
     id: str | None = Field(
         None,
-        description='The person whose files these are, for `person`, the space ID, for `space`, or the project ID, for `project`. Absent for `team`, which belongs to the organization rather than a person.',
+        description="The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first.",
     )
     name: str | None = Field(
         None,
@@ -8079,42 +8472,127 @@ class LibraryPlace(BaseModel):
     )
 
 
-class LibraryFile(BaseModel):
+class LibraryMadeFileLinkKind(StrEnum):
+    """
+    What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link without kind-specific details.
+    """
+
+    narration = 'narration'
+    export = 'export'
+
+
+class LibraryMadeFileLinkSourceState(StrEnum):
+    """
+    What the viewer may know about a link's source. `available`: the viewer can open it. `hidden`: it exists and the viewer cannot open it, so nothing else about it is reported. `trashed`: the viewer can see it and it is in the trash. `deleted`: it was deleted for good. Treat a state you do not know as `hidden`.
+    """
+
+    available = 'available'
+    hidden = 'hidden'
+    trashed = 'trashed'
+    deleted = 'deleted'
+
+
+class LibraryMadeFileSource(BaseModel):
+    """
+    A link's source file. Its ID, version, name, place, and path are present only when `state` is `available` or `trashed`.
+    """
+
     model_config = ConfigDict(
-        extra='forbid',
+        extra='allow',
     )
-    id: str = Field(..., description='Library file ID (`file_...`).')
-    place: LibraryPlace
-    path: str = Field(
-        ..., description="The file's address within its place, folder included."
+    state: LibraryMadeFileLinkSourceState
+    file_id: str | None = Field(None, description="The source's Library file ID.")
+    artifact_id: str | None = Field(
+        None, description='The source version the made file was made from.'
     )
-    name: str = Field(
-        ..., description='The file name, which is the last segment of the path.'
+    name: str | None = Field(None, description="The source's file name.")
+    place: LibraryPlace | None = None
+    path: str | None = Field(None, description="The source's address within its place.")
+
+
+class LibraryMadeFileRef(BaseModel):
+    """
+    A link's made file. The viewer can always open it.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
     )
-    parent_path: str = Field(
-        ..., description='The folder part of the path; empty at the root of the place.'
+    file_id: str = Field(..., description="The made file's Library file ID.")
+    artifact_id: str = Field(
+        ...,
+        description="The version the producer wrote. When the file's current version is another one, the file was changed after it was made.",
     )
-    root_id: str = Field(..., description='The artifact lineage at this address.')
-    head_artifact_id: str | None = Field(
-        None,
-        description='The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted.',
-    )
-    viewer_actions: ViewerActions | None = None
-    created_at: AwareDatetime
-    updated_at: AwareDatetime | None = None
-    trashed_at: AwareDatetime | None = Field(
-        None,
-        description='When the file entered reversible trash. Absent for an active file.',
+    name: str | None = Field(None, description="The made file's name.")
+    place: LibraryPlace | None = None
+    path: str | None = Field(
+        None, description="The made file's address within its place."
     )
 
 
-class LibraryFileListResponse(BaseModel):
+class LibraryMadeFileExport(BaseModel):
+    """
+    How an `export` was made. Present only for that kind.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    format: str = Field(
+        ...,
+        description='The format written, lowercase, such as `pdf`, `png`, or `svg`.',
+    )
+    renderer: str | None = Field(None, description='What rendered it.')
+
+
+class LibraryMadeFileNarrationSection(BaseModel):
+    """
+    One section of saved audio.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    title: str = Field(
+        ..., description="The section's title. Empty for a section with none."
+    )
+    offset_ms: int = Field(
+        ..., description='Where the section starts in the audio, in milliseconds.'
+    )
+
+
+class LibraryFilePostedIn(BaseModel):
+    """
+    The channel message a file was posted with. Absent for a file that was not posted with a message.
+    """
+
     model_config = ConfigDict(
         extra='forbid',
     )
-    items: list[LibraryFile]
-    has_more: bool
-    next_cursor: str | None = None
+    channel_id: str = Field(..., description="The channel's ID.")
+    message_id: str = Field(..., description="The message's ID.")
+    seq: int | None = Field(
+        None,
+        description="The message's sequence number in the channel, to find and scroll to it.",
+    )
+    thread_root_id: str | None = Field(
+        None,
+        description='The first message of the thread, when the message is a reply in one. Absent otherwise.',
+    )
+
+
+class LibraryFilePoster(BaseModel):
+    """
+    Who posted a file with a channel message. Absent when `posted_in` is.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    principal_id: str = Field(..., description="The poster's principal ID.")
+    display_name: str = Field(
+        ..., description="The poster's name when the file was read."
+    )
 
 
 class LibraryFileVersion(BaseModel):
@@ -8325,24 +8803,6 @@ class ProjectTypeRef(BaseModel):
     )
 
 
-class ProjectColor(StrEnum):
-    """
-    The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
-    """
-
-    blue = 'blue'
-    cyan = 'cyan'
-    grape = 'grape'
-    green = 'green'
-    indigo = 'indigo'
-    lime = 'lime'
-    orange = 'orange'
-    pink = 'pink'
-    red = 'red'
-    teal = 'teal'
-    violet = 'violet'
-
-
 class ProjectViewer(BaseModel):
     """
     What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
@@ -8358,7 +8818,7 @@ class ProjectViewer(BaseModel):
     )
 
 
-class Type29(StrEnum):
+class Type28(StrEnum):
     """
     What kind of item it is.
     """
@@ -8373,14 +8833,14 @@ class ProjectLeftOutItem(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    type: Type29 = Field(..., description='What kind of item it is.')
+    type: Type28 = Field(..., description='What kind of item it is.')
     name: str = Field(
         ..., description="The item's name. Empty for an item the caller may not see."
     )
     reason: str = Field(..., description='Why the copy left it out.')
 
 
-class Kind18(StrEnum):
+class Kind19(StrEnum):
     """
     What matched.
     """
@@ -8406,7 +8866,7 @@ class ProjectSearchMatch(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    kind: Kind18 = Field(..., description='What matched.')
+    kind: Kind19 = Field(..., description='What matched.')
     file_id: str = Field(..., description='The project file.')
     artifact_id: str = Field(
         ..., description="The file's current version, which holds the match."
@@ -8561,42 +9021,17 @@ class ActionCatalogListResponse(BaseModel):
     )
 
 
-class EventCatalogSource(BaseModel):
+class TimedItemType(BaseModel):
     """
-    One event source rooted at a top-level dotted prefix. Integration sources are open-set (any `<prefix>.<resource>.<event>` matches); `event_types` lists the currently-active, documented members.
+    A kind of item a timed trigger can name, such as a calendar meeting.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    follow_targets: list[RoutineFollowTarget] | None = Field(
-        None, description='Provider-defined kinds of items a routine can follow.'
-    )
-    prefix: str = Field(
-        ...,
-        description='Top-level dotted segment that names the source (`table`, `github`).',
-    )
-    kind: Kind3 = Field(
-        ...,
-        description='`integration` for provider event sources; `capability` for built-in Mobius platform event sources.',
-    )
-    display_name: str = Field(
-        ..., description='Human-readable source name for UI pickers.'
-    )
-    description: str | None = Field(
-        None, description='Short explanation of what emits events under this prefix.'
-    )
-    readiness: CapabilityReadiness = Field(
-        ...,
-        description='Whether this source can trigger work now. `capability` sources are always `ready`. `integration` sources are `ready` only when the org has an active, usable connection for the provider.',
-    )
-    readiness_reason: CapabilityReadinessReason | None = Field(
-        None,
-        description='Why an `integration` source is `needs_setup`. Omitted when `readiness` is `ready` and for `capability` sources.',
-    )
-    event_types: list[EventCatalogEventType] = Field(
-        ..., description='Concrete event types currently documented for this source.'
-    )
+    name: str = Field(..., examples=['google_calendar.meeting'])
+    label: str = Field(..., examples=['Meeting'])
+    anchors: list[TimedItemAnchor]
 
 
 class ModelProviderGroup(BaseModel):
@@ -8890,6 +9325,117 @@ class AgentToolManifest(BaseModel):
     )
 
 
+class DesktopTurn(BaseModel):
+    """
+    One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description="The turn's ID.")
+    agent_id: str = Field(..., description="The desktop agent's ID.")
+    session_id: str = Field(
+        ...,
+        description="The session the turn belongs to. A thread's turns for one agent share a session. People cancel a turn through `POST /v1/sessions/{session_id}/turns/{turn_id}/cancel`, which sends `agent.interrupt` on the agent's stream.",
+    )
+    execution: Execution = Field(
+        ..., description='Where the turn runs. Always `desktop` on this API.'
+    )
+    status: DesktopTurnStatus
+    origin: DesktopTurnOrigin
+    sender: DesktopTurnSender
+    prompt: DesktopTurnPrompt
+    hop_count: int = Field(
+        ...,
+        description="How many agent turns led to this one: 0 for a person's request. An answer to a turn of hop 6 wakes no agent.",
+        ge=0,
+        le=6,
+    )
+    activity_level: DesktopTurnActivityLevel
+    output_schema: dict[str, Any] | None = Field(
+        None,
+        description="A JSON Schema the answer's structured output must match, or null when the turn wants no structured output.",
+    )
+    deadline_at: AwareDatetime = Field(
+        ...,
+        description='When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.',
+    )
+    created_at: AwareDatetime = Field(..., description='When Mobius queued the turn.')
+    held_at: AwareDatetime | None = Field(
+        None,
+        description="When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.",
+    )
+    accepted_at: AwareDatetime | None = Field(
+        None, description='When the computer accepted the turn, or null.'
+    )
+    finished_at: AwareDatetime | None = Field(
+        None, description='When the turn finished, or null while it is not finished.'
+    )
+    end_reason: DesktopTurnEndReason | None = None
+    reason: str | None = Field(
+        None,
+        description='The reason the computer gave with `hold`, `decline`, or `fail`.',
+        max_length=200,
+    )
+    answer_message_id: str | None = Field(
+        None, description='On a completed turn, the client ID of the answer message.'
+    )
+    approved_by: str | None = Field(
+        None,
+        description='On a held turn that a person approved in Mobius, that person\'s principal ID: the owner of a "Just me" agent, or a manager of a shared one. Accept the turn only when this is a person you expect.',
+    )
+    output: dict[str, Any] | None = Field(
+        None,
+        description='On a completed turn that has an `output_schema`, the validated structured output.',
+    )
+    output_source: AgentTurnOutputSource | None = None
+
+
+class DesktopTurnListResponse(BaseModel):
+    """
+    A page of a desktop agent's turns, oldest first.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[DesktopTurn] = Field(..., description='The turns on this page.')
+    has_more: bool | None = Field(
+        None, description='True when more turns exist past this page.'
+    )
+    next_cursor: str | None = Field(
+        None,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
+    )
+
+
+class CompleteDesktopTurnRequest(BaseModel):
+    """
+    The answer that ends a desktop turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message_id: str = Field(
+        ...,
+        description='The client ID of an already-sent message that is the answer.',
+        max_length=128,
+        min_length=1,
+    )
+    revision: int = Field(
+        ...,
+        description='The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.',
+        ge=1,
+    )
+    output: dict[str, Any] | None = Field(
+        None,
+        description="The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`.",
+    )
+    output_source: AgentTurnOutputSource | None = None
+
+
 class AgentTurn(BaseModel):
     """
     One attempt of an agent working on the session — the unit that produces a transcript. A turn is triggered by a direct send to the session or an inbound channel message (channel_exchange_id). Its messages are read via the turn's transcript endpoint.
@@ -9152,6 +9698,10 @@ class RoutineCreateRequest(BaseModel):
         None,
         description="Runs the routine when a matching integration event arrives. Each matched event creates a ledger entry for each followed thread. Runs serialize within a thread, with concurrent threads bounded by the routine's concurrency setting; each-event routines serialize per routine. Waiting thread events may be coalesced into the newest entry. A run still waiting six hours later is closed `skipped` with `error_code` `stale`. `event_type` may be omitted when `follow_target` names a provider target, which derives the subscription; the `event`, `routine`, and `custom` follow targets require an explicit event type.",
     )
+    timed: TimedTrigger | None = Field(
+        None,
+        description="Runs the routine a set time before or after a moment on an item, such as 15 minutes before each meeting starts. Rejected together with `schedule` or `event`. Each firing gets its own conversation; a run not started by its deadline (the meeting's start for a before-start trigger, otherwise 30 minutes after it was due) is closed `skipped` with `error_code` `stale`.",
+    )
     model_override: str | None = Field(
         None,
         description="Model every run uses instead of the assistant's. Omit to use the assistant's model. Whether the organization may run it is checked when each run starts. Rejected for a worker-routed assistant.",
@@ -9234,6 +9784,10 @@ class RoutineUpdateRequest(BaseModel):
     event: EventTrigger | None = Field(
         None,
         description='Makes this an event routine, dropping any schedule it had. Rejected together with `schedule`.',
+    )
+    timed: TimedTrigger | None = Field(
+        None,
+        description='Makes this a timed routine, dropping any schedule or event trigger it had. Rejected together with `schedule` or `event`.',
     )
     per_occurrence_ceiling_milli: int | None = Field(
         None,
@@ -9330,7 +9884,11 @@ class Routine(BaseModel):
         None, description='Present when `trigger` is `schedule`.'
     )
     event: EventTrigger | None = Field(
-        None, description='Present when `trigger` is `event`.'
+        None, description='Present when `trigger` is `event` and `timed` is absent.'
+    )
+    timed: TimedTrigger | None = Field(
+        None,
+        description='Present for a timed routine, which reports `trigger` `event` with no `event` object.',
     )
     timezone: str
     model_override: str | None = Field(
@@ -9439,6 +9997,7 @@ class RoutineOccurrence(BaseModel):
         None,
         description="A completed run's headline: one line saying what it did, derived from the run's own final message with markdown removed and length capped, falling back to the scheduled time when the run said nothing. Safe to render in a table cell as-is.",
     )
+    follower_notice: RoutineFollowerNotice | None = None
     error_code: str | None = None
     error_message: str | None = None
     turn_id: str | None = None
@@ -9493,121 +10052,18 @@ class RoutineProposalApproval(BaseModel):
     )
 
 
-class BlueprintResourceRef(BaseModel):
+class ColumnChoice(BaseModel):
     """
-    A reference to a Mobius resource by direct `id`, by blueprint `key` (resolved within this apply first, then against existing bindings), or by `blueprint_ref` (resolved by key; its namespace is recorded as provenance and is not used for reference resolution in this version).
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    id: str | None = Field(None, description='Direct resource id.')
-    key: str | None = Field(None, description='Blueprint-defined resource key.')
-    blueprint_ref: BlueprintRef | None = None
-
-
-class BlueprintActionInput(BaseModel):
-    """
-    A desired action. `name` is its immutable org-unique identity.
+    One allowed value of a select column.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    key: str = Field(
-        ..., description='Blueprint-defined handle other resources use to reference it.'
+    value: str = Field(
+        ..., description='The value as stored and shown.', max_length=100
     )
-    name: str
-    type: Type28 | None = Field(
-        None, description='Endpoint kind. Defaults to `http`. Immutable after create.'
-    )
-    endpoint: str | None = Field(None, description='Endpoint URL for http actions.')
-    title: str | None = None
-    description: str | None = None
-    input_schema: dict[str, Any] | None = None
-    output_schema: dict[str, Any] | None = None
-    annotations: BlueprintActionAnnotations | None = None
-    tags: TagMap | None = None
-
-
-class BlueprintAgentInput(BaseModel):
-    """
-    A desired agent. `skills`, when present, replaces the agent's full assignment set; omit it to leave existing assignments untouched.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    key: str
-    name: str
-    description: str | None = None
-    model: str | None = None
-    model_route: AgentModelRoute | None = Field(
-        None, description='Default route for model calls made by this agent.'
-    )
-    tool_presentation: AgentToolPresentation | None = Field(
-        None, description='How selected actions are presented to the model.'
-    )
-    action_selectors: list[ActionSelector] | None = Field(
-        None,
-        description='Exact reviewed actions selected for this agent. Templates should use exact selectors so the proposed authority is visible during review. An empty array selects no catalog actions.',
-    )
-    system_prompt: str | None = None
-    timeout_seconds: int | None = Field(
-        None,
-        description='Per-turn execution timeout; `0` uses the platform default.',
-        ge=0,
-    )
-    status: AgentStatus | None = Field(
-        None, description='Desired agent lifecycle status.'
-    )
-    compaction_policy: SessionCompactionPolicy | None = Field(
-        None, description='Default session-compaction policy inherited by new sessions.'
-    )
-    thinking_effort: ThinkingEffort | None = Field(
-        None, description="Default reasoning-effort level for the agent's sessions."
-    )
-    color: str | None = None
-    skills: list[BlueprintResourceRef] | None = None
-    tags: TagMap | None = None
-
-
-class BlueprintTableInput(BaseModel):
-    """
-    A desired table. `key` is its stable Blueprint handle; `name` is org-unique (lower snake_case) and may be changed after binding. `schema` carries the full column and identity definition and is validated on apply. The identity column and the required-ness of existing columns are immutable after create, so a re-apply that changes them is rejected.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    key: str = Field(
-        ..., description='Blueprint-defined handle other resources use to reference it.'
-    )
-    name: str
-    description: str | None = None
-    instructions: str | None = Field(
-        None,
-        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
-    )
-    schema_: TableSchema = Field(..., alias='schema')
-
-
-class BlueprintApplyResult(BaseModel):
-    """
-    The outcome of an apply or preview.
-    """
-
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    status: Status9 = Field(
-        ..., description='`applied` for a mutating apply, `previewed` for a preview.'
-    )
-    namespace: str | None = None
-    blueprint_key: str | None = None
-    blueprint_version: str | None = None
-    changes: list[BlueprintChange]
-    bindings: list[BlueprintBinding]
+    color: ChoiceColor | None = None
 
 
 class Channel(BaseModel):
@@ -9639,6 +10095,11 @@ class Channel(BaseModel):
         description='The most characters the instructions may hold. Set on single-channel reads.',
     )
     visibility: ChannelVisibility
+    kind: ChannelKind | None = None
+    direct_participants: list[ChannelDirectParticipant] | None = Field(
+        None,
+        description='For a direct message (`kind: dm`), the other participants in the conversation (excluding the caller), sorted by display name. Absent for named channels.',
+    )
     access: ChannelAccess
     viewer_actions: ViewerActions | None = None
     last_seq: int = Field(..., description='The newest sequence number in the channel.')
@@ -9648,11 +10109,19 @@ class Channel(BaseModel):
     )
     unread_count: int = Field(
         ...,
-        description="Top-level messages from others after the caller's read position. Zero for non-members.",
+        description="Top-level messages from others after the caller's read position. Zero for non-members and muted channels.",
     )
     mention_count: int = Field(
         ...,
-        description="Messages from others after the caller's read position that mention them.",
+        description="Top-level messages from others after the caller's read position that mention them. Zero for non-members and muted channels.",
+    )
+    unread_thread_reply_count: int | None = Field(
+        None,
+        description='Unread replies from others in threads the caller follows. Zero for non-members and muted channels.',
+    )
+    unread_thread_mention_count: int | None = Field(
+        None,
+        description='Unread replies from others in threads that mention the caller. Zero for non-members and muted channels.',
     )
     current_member: ChannelCurrentMember | None = None
     archived_at: AwareDatetime | None = Field(
@@ -9826,8 +10295,20 @@ class ChannelMessage(BaseModel):
         description="The thread's first message, for a reply. Null for a top-level message.",
     )
     reply_count: int = Field(..., description="Replies in this message's thread.")
+    last_reply_seq: int | None = Field(
+        None,
+        description="The sequence number of the newest reply in this message's thread. Absent without replies.",
+    )
     last_reply_at: AwareDatetime | None = Field(
         None, description='When the newest reply was posted. Null without replies.'
+    )
+    following_thread: bool | None = Field(
+        None,
+        description='For a top-level message read by a channel member, whether the caller follows this thread.',
+    )
+    unread_reply_count: int | None = Field(
+        None,
+        description='For a top-level message read by a channel member, unread replies from others in this thread.',
     )
     author: ChannelAuthor
     body: str = Field(..., description='Markdown text. Empty for a deleted message.')
@@ -9837,6 +10318,10 @@ class ChannelMessage(BaseModel):
         None, description='When the text last changed. Null if never edited.'
     )
     reactions: list[ChannelReactionSummary]
+    attachments: list[ChannelAttachment] | None = Field(
+        None,
+        description='The files posted with the message, in order. Absent when it has none, and on a deleted message. Whoever can read the channel can open them through the Library file and artifact routes.',
+    )
     created_at: AwareDatetime = Field(..., description='When the message was posted.')
     session_id: str | None = Field(
         None,
@@ -9851,19 +10336,31 @@ class ChannelMessage(BaseModel):
     )
     working_agent_ids: list[str] | None = Field(
         None,
-        description="For a thread's first message: the principals of the assistants working in the thread now.",
+        description="For a thread's first message: the principals of the assistants and other writers working in the thread now.",
+    )
+    live_replies: list[ChannelLiveReply] | None = Field(
+        None,
+        description="For a thread's first message: the replies being written in the thread now, in the order they started. Each one is posted as a message when it is finished.",
     )
     agent_wakes: list[ExternalAgentWake] | None = Field(
         None,
         description='One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it.',
     )
+    notified_people: list[str] | None = Field(
+        None,
+        description='Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads.',
+    )
     unresolved_mentions: list[str] | None = Field(
         None,
-        description='Only in the answer to create: the `@handles` in the text that name no connected external agent, without the @, in the order named. Empty when every `@handle` names one.',
+        description="Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved.",
     )
     reply_thread_root_id: str | None = Field(
         None,
         description="The thread a reply to this message goes in: `thread_root_id` for a reply, else the message's own ID. Always set.",
+    )
+    web_url: str | None = Field(
+        None,
+        description="Only for an external agent caller: the web address of the message's thread (`<org web origin>/app/channels/<channel_id>?thread=<reply_thread_root_id>`), using the organization's branded domain when it has one. Absent when no web origin is configured or available.",
     )
     system_kind: str | None = Field(
         None,
@@ -9873,6 +10370,18 @@ class ChannelMessage(BaseModel):
         None,
         description="Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.",
     )
+
+
+class ChannelLiveReplyStep(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Names the step within its live reply.')
+    label: str = Field(
+        ...,
+        description='One paragraph of at most 200 characters, such as "Searched the web" or "Reading q3-forecast.pdf". Clients wrap it.',
+    )
+    state: ChannelLiveReplyStepState
 
 
 class ChannelMessageListResponse(BaseModel):
@@ -9900,7 +10409,8 @@ class ChannelStreamFrame(BaseModel):
         None, description='Who made the change, or who is typing.'
     )
     last_read_seq: int | None = Field(
-        None, description="The caller's new read position, on `channel.read`."
+        None,
+        description="The caller's new read position, on `channel.read` and `channel.thread_read`.",
     )
     reason: str | None = Field(
         None,
@@ -9923,11 +10433,44 @@ class ChannelStreamFrame(BaseModel):
     control_id: str | None = Field(
         None, description="The control's ID, on `agent.interrupt` and `agent.answer`."
     )
+    turn_id: str | None = Field(
+        None,
+        description="On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.",
+    )
     call_id: str | None = Field(
         None, description="The prompt's call, on `agent.answer`."
     )
+    reply_id: str | None = Field(
+        None, description='The live reply a `live_reply.stop` frame stopped.'
+    )
+    thread_root_id: str | None = Field(
+        None,
+        description='The thread of the live reply on `live_reply.stop`, or the thread marked read on `channel.thread_read`.',
+    )
     decision: Decision | None = Field(
         None, description="The owner's answer, on `agent.answer`."
+    )
+
+
+class LibraryMadeFileNarration(BaseModel):
+    """
+    How a `narration` was made. Present only for that kind.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    narration_id: str = Field(
+        ..., description='The prepared reading the audio was spoken from.'
+    )
+    narration_content_sha256: str | None = Field(
+        None, description="The hash of the reading's text."
+    )
+    voice: str | None = None
+    mode: str | None = None
+    sections: list[LibraryMadeFileNarrationSection] = Field(
+        ...,
+        description="The reading's sections in order. They stay when the source is deleted.",
     )
 
 
@@ -10038,20 +10581,45 @@ class ActionInvocationV1(BaseModel):
     )
 
 
-class EventCatalogResponse(BaseModel):
+class EventCatalogSource(BaseModel):
     """
-    The triggerable event catalog available to an org.
+    One event source rooted at a top-level dotted prefix. Integration sources are open-set (any `<prefix>.<resource>.<event>` matches); `event_types` lists the currently-active, documented members.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    items: list[EventCatalogSource] = Field(
-        ..., description='Event sources available for authoring triggers.'
+    follow_targets: list[RoutineFollowTarget] | None = Field(
+        None, description='Provider-defined kinds of items a routine can follow.'
     )
-    reserved_prefixes: list[EventCatalogReservedPrefix] = Field(
+    prefix: str = Field(
         ...,
-        description='Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.',
+        description='Top-level dotted segment that names the source (`table`, `github`).',
+    )
+    kind: Kind3 = Field(
+        ...,
+        description='`integration` for provider event sources; `capability` for built-in Mobius platform event sources.',
+    )
+    display_name: str = Field(
+        ..., description='Human-readable source name for UI pickers.'
+    )
+    description: str | None = Field(
+        None, description='Short explanation of what emits events under this prefix.'
+    )
+    readiness: CapabilityReadiness = Field(
+        ...,
+        description='Whether this source can trigger work now. `capability` sources are always `ready`. `integration` sources are `ready` only when the org has an active, usable connection for the provider.',
+    )
+    readiness_reason: CapabilityReadinessReason | None = Field(
+        None,
+        description='Why an `integration` source is `needs_setup`. Omitted when `readiness` is `ready` and for `capability` sources.',
+    )
+    event_types: list[EventCatalogEventType] = Field(
+        ..., description='Concrete event types currently documented for this source.'
+    )
+    timed_item_types: list[TimedItemType] | None = Field(
+        None,
+        description='Kinds of items a timed trigger can name for this source, each with the moments it can fire before or after.',
     )
 
 
@@ -10375,19 +10943,214 @@ class RoutineAcceptance(BaseModel):
     audience: RoutineOutputAudience
 
 
-class BlueprintResources(BaseModel):
+class ColumnDef(BaseModel):
     """
-    The desired resources grouped by type. All groups are optional.
+    One typed column in a table schema.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    actions: list[BlueprintActionInput] | None = None
-    skills: list[BlueprintSkillInput] | None = None
-    agents: list[BlueprintAgentInput] | None = None
-    tables: list[BlueprintTableInput] | None = None
-    routines: list[BlueprintRoutineInput] | None = None
+    name: str = Field(..., description='Column name used as the key inside row `data`.')
+    type: ColumnType = Field(
+        ..., description='JSON-compatible value type accepted for this column.'
+    )
+    required: bool = Field(
+        False,
+        description='Whether inserts must include a non-null value for this column.',
+    )
+    indexed: bool = Field(
+        False,
+        deprecated=True,
+        description='Compatibility hint retained for older schemas. It does not create a physical database index.',
+    )
+    default: Any | None = Field(
+        None, description='Default value applied when column is absent on insert'
+    )
+    description: str | None = Field(
+        None, description="Human-readable explanation of the column's purpose."
+    )
+    deprecated: bool = Field(
+        False, description='Whether authors should avoid using this column in new rows.'
+    )
+    link: ColumnLink | None = None
+    lookup: ColumnLookup | None = None
+    rollup: ColumnRollup | None = None
+    choices: list[ColumnChoice] | None = Field(
+        None,
+        description='For a `select` or `multi_select` column, the allowed values in display and sort order.',
+        max_length=100,
+    )
+    display: ColumnDisplay | None = None
+    source: str | None = Field(
+        None,
+        description="The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it.",
+    )
+
+
+class TableSchema(BaseModel):
+    """
+    Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    identity_column: str = Field(
+        ...,
+        description='Name of the required string column that uniquely identifies one row in this table.',
+        min_length=1,
+    )
+    secondary_key_column: str | None = Field(
+        None,
+        description='Optional string column optimized for secondary lookups. It cannot be changed after creation.',
+    )
+    columns: list[ColumnDef] = Field(
+        ...,
+        description='Ordered list of columns accepted in row data.',
+        max_length=200,
+        min_length=1,
+    )
+    indexes: list[IndexDef] | None = Field(
+        None,
+        deprecated=True,
+        description='Compatibility metadata retained for older schemas. Index declarations do not create physical database indexes.',
+        max_length=20,
+    )
+    open: bool = Field(
+        False,
+        description='Allows rows to include undeclared keys while declared columns continue to be validated.',
+    )
+
+
+class Table(BaseModel):
+    """
+    Table metadata and schema.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Unique table identifier.')
+    owner: ResourceOwner
+    visibility: ResourceVisibility
+    posture: ResourcePosture
+    viewer_actions: ViewerActions | None = None
+    project_id: str | None = Field(
+        None,
+        description="Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.",
+    )
+    name: str = Field(
+        ...,
+        description='Lowercase snake_case table name, unique within its project, or within the org for a table in no project.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    description: str | None = Field(
+        None, description='Human-readable table description.'
+    )
+    instructions: str | None = Field(
+        None,
+        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
+    )
+    schema_: TableSchema = Field(
+        ...,
+        alias='schema',
+        description='Column and index schema enforced for table rows.',
+    )
+    tags: TagMap | None = Field(
+        None,
+        description='Free-form labels used for filtering, ownership, or automation.',
+    )
+    created_by: str | None = Field(
+        None, description='User ID of the principal who created this table.'
+    )
+    updated_by: str | None = Field(
+        None, description='User ID of the principal who last updated this table.'
+    )
+    created_at: AwareDatetime = Field(..., description='Time the table was created.')
+    updated_at: AwareDatetime = Field(
+        ..., description='Time the table metadata or schema was last updated.'
+    )
+
+
+class TableListResponse(BaseModel):
+    """
+    Cursor-paginated list of tables.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Table] = Field(..., description='Tables in the current page.')
+    has_more: bool = Field(..., description='Whether another page is available.')
+    next_cursor: str | None = Field(
+        None, description='Cursor to pass on the next request when `has_more` is true.'
+    )
+
+
+class CreateTableRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ...,
+        description='Table name (lowercase, snake_case); unique within the org.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    description: str | None = Field(
+        None,
+        description='Optional human-readable description of the table.',
+        max_length=1000,
+    )
+    instructions: str | None = Field(
+        None,
+        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
+        max_length=2000,
+    )
+    owner: ResourceOwner | None = None
+    visibility: ResourceVisibility | None = None
+    project_id: str | None = Field(
+        None,
+        description='Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature.',
+    )
+    schema_: TableSchema = Field(
+        ...,
+        alias='schema',
+        description='Column and index definition for the new table.',
+    )
+
+
+class UpdateTableRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str | None = Field(
+        None,
+        description='Table name (lowercase, snake_case); unique within the org.',
+        max_length=64,
+        pattern='^[a-z][a-z0-9_]*$',
+    )
+    description: str | None = Field(
+        None,
+        description='Optional human-readable description of the table.',
+        max_length=1000,
+    )
+    instructions: str | None = Field(
+        None,
+        description='Optional author guidance for how this table should be used (e.g. surfaced to agents).',
+        max_length=2000,
+    )
+    schema_: TableSchema | None = Field(
+        None,
+        alias='schema',
+        description='Replacement column and index definition. The identity column and required column settings are immutable after creation; newly added columns must be optional.',
+    )
+    project_id: str | None = Field(
+        None,
+        description="Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
+    )
 
 
 class ProjectExternalAgentList(BaseModel):
@@ -10397,31 +11160,169 @@ class ProjectExternalAgentList(BaseModel):
     external_agents: list[ProjectExternalAgentResult]
 
 
-class ApplyBlueprintRequest(BaseModel):
+class SetChannelLiveReplyRequest(BaseModel):
     """
-    A desired blueprint plus the apply mode.
+    The whole state of your live reply. What you leave out is empty.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    namespace: str | None = Field(
+    revision: int = Field(
+        ...,
+        description='Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.',
+        ge=0,
+    )
+    text: str | None = Field(
         None,
-        description='Optional namespace that forms part of the blueprint identity.',
+        description='The reply so far, in channel Markdown. It can be empty.',
+        max_length=40000,
     )
-    blueprint_key: str | None = Field(
+    status: str | None = Field(
         None,
-        description='Optional blueprint identifier that forms part of the blueprint identity.',
+        description='One line for what happens now, such as "Importing 3 of 12 files". Empty: readers see their client\'s word for working.',
+        max_length=80,
     )
-    blueprint_version: str | None = Field(
-        None, description='Optional blueprint version recorded as provenance.'
-    )
-    protect_resources: bool | None = Field(
+    steps: list[ChannelLiveReplyStep] | None = Field(
         None,
-        description='When set, controls whether ordinary update and delete operations may change resources managed by this blueprint. Blueprint Apply and blueprint deletion remain allowed. Omit to preserve protection on existing bindings; new bindings default to unprotected.',
+        description='Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`.',
+        max_length=50,
     )
-    mode: BlueprintApplyMode | None = None
-    resources: BlueprintResources
+    reply_id: str | None = Field(
+        None,
+        description='The `reply_id` the first write answered. Send none to start a live reply.',
+    )
+
+
+class LibraryMadeFileLink(BaseModel):
+    """
+    A made-from link: one Library file made from another. The link belongs to the made file. It records which source version the made file was made from, and how it was made.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    id: str = Field(..., description='Link ID (`mfl_...`).')
+    kind: LibraryMadeFileLinkKind
+    created_at: AwareDatetime = Field(
+        ..., description='When the made file was first linked to its source.'
+    )
+    source: LibraryMadeFileSource
+    made_file: LibraryMadeFileRef
+    source_changed: bool = Field(
+        ...,
+        description='The source has a newer version than the one the made file was made from. Always false when the viewer cannot see the source.',
+    )
+    export: LibraryMadeFileExport | None = None
+    narration: LibraryMadeFileNarration | None = None
+
+
+class EventCatalogResponse(BaseModel):
+    """
+    The triggerable event catalog available to an org.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[EventCatalogSource] = Field(
+        ..., description='Event sources available for authoring triggers.'
+    )
+    reserved_prefixes: list[EventCatalogReservedPrefix] = Field(
+        ...,
+        description='Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.',
+    )
+
+
+class LibraryFile(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Library file ID (`file_...`).')
+    place: LibraryPlace
+    path: str = Field(
+        ..., description="The file's address within its place, folder included."
+    )
+    name: str = Field(
+        ..., description='The file name, which is the last segment of the path.'
+    )
+    parent_path: str = Field(
+        ..., description='The folder part of the path; empty at the root of the place.'
+    )
+    root_id: str = Field(..., description='The artifact lineage at this address.')
+    head_artifact_id: str | None = Field(
+        None,
+        description='The version readers get: an explicitly restored live version, or the latest live one. Absent only while every version has been deleted.',
+    )
+    viewer_actions: ViewerActions | None = None
+    posted_in: LibraryFilePostedIn | None = None
+    posted_by: LibraryFilePoster | None = None
+    created_at: AwareDatetime
+    updated_at: AwareDatetime | None = None
+    trashed_at: AwareDatetime | None = Field(
+        None,
+        description='When the file entered reversible trash. Absent for an active file.',
+    )
+    made_from: LibraryMadeFileLink | None = Field(
+        None,
+        description='The file this one was made from, such as the document a PDF was exported from. Absent when the file was not made from another file. Reported only when reading one file.',
+    )
+    made_files: list[LibraryMadeFileLink] | None = Field(
+        None,
+        description='The files made from this one that the viewer can open and that are not in the trash, newest first. Absent when there are none. Reported only when reading one file.',
+    )
+
+
+class LibraryFileListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[LibraryFile]
+    has_more: bool
+    next_cursor: str | None = None
+
+
+class DesktopTurnMessage(BaseModel):
+    """
+    One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description="The client's ID for the message, stable across revisions, such as Claude Code's `message.id` (with a suffix for a tool result).",
+        max_length=128,
+        min_length=1,
+        pattern='^[A-Za-z0-9._:-]+$',
+    )
+    revision: int = Field(
+        ..., description='Goes up each time the message changes.', ge=1
+    )
+    role: DesktopTurnMessageRole
+    status: DesktopTurnMessageStatus
+    blocks: list[SessionContentBlock] = Field(
+        ...,
+        description="The message's content, in the transcript's own block shape.",
+        max_length=64,
+    )
+
+
+class DesktopTurnMessagesRequest(BaseModel):
+    """
+    A batch of whole messages for a running turn.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    messages: list[DesktopTurnMessage] = Field(
+        ...,
+        description='At most 50 messages and 256 KB in all.',
+        max_length=50,
+        min_length=1,
+    )
 
 
 class SessionToolResultBlock(BaseModel):
@@ -10696,6 +11597,7 @@ class SessionTranscriptFrame(
     ) = Field(..., discriminator='event_type')
 
 
+DesktopTurnMessage.model_rebuild()
 SessionToolResultBlock.model_rebuild()
 SessionTranscriptMessage.model_rebuild()
 MessageBlockFrame.model_rebuild()
