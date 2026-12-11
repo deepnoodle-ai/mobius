@@ -605,6 +605,24 @@ func (e AgentMemoryChangeReason) Valid() bool {
 	}
 }
 
+// Defines values for AgentMemoryMode.
+const (
+	AgentMemoryModeProjectAndAssistant AgentMemoryMode = "project_and_assistant"
+	AgentMemoryModeProjectOnly         AgentMemoryMode = "project_only"
+)
+
+// Valid indicates whether the value is a known member of the AgentMemoryMode enum.
+func (e AgentMemoryMode) Valid() bool {
+	switch e {
+	case AgentMemoryModeProjectAndAssistant:
+		return true
+	case AgentMemoryModeProjectOnly:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentMessagingDMPolicy.
 const (
 	AgentMessagingDMPolicyAllowlist AgentMessagingDMPolicy = "allowlist"
@@ -2539,6 +2557,7 @@ func (e LibraryFileSort) Valid() bool {
 
 // Defines values for LibraryMadeFileLinkKind.
 const (
+	LibraryMadeFileLinkKindCopy      LibraryMadeFileLinkKind = "copy"
 	LibraryMadeFileLinkKindExport    LibraryMadeFileLinkKind = "export"
 	LibraryMadeFileLinkKindNarration LibraryMadeFileLinkKind = "narration"
 )
@@ -2546,6 +2565,8 @@ const (
 // Valid indicates whether the value is a known member of the LibraryMadeFileLinkKind enum.
 func (e LibraryMadeFileLinkKind) Valid() bool {
 	switch e {
+	case LibraryMadeFileLinkKindCopy:
+		return true
 	case LibraryMadeFileLinkKindExport:
 		return true
 	case LibraryMadeFileLinkKindNarration:
@@ -3257,7 +3278,6 @@ const (
 	ResourcePostureSharedWithEveryone ResourcePosture = "shared_with_everyone"
 	ResourcePostureSharedWithGroup    ResourcePosture = "shared_with_group"
 	ResourcePostureSomeoneElse        ResourcePosture = "someone_else"
-	ResourcePostureSpace              ResourcePosture = "space"
 	ResourcePostureTeam               ResourcePosture = "team"
 )
 
@@ -3271,8 +3291,6 @@ func (e ResourcePosture) Valid() bool {
 	case ResourcePostureSharedWithGroup:
 		return true
 	case ResourcePostureSomeoneElse:
-		return true
-	case ResourcePostureSpace:
 		return true
 	case ResourcePostureTeam:
 		return true
@@ -5222,7 +5240,7 @@ type AcceptDesktopTurnRequest struct {
 	ContextId *string `json:"context_id,omitempty"`
 }
 
-// AccessEntry One entry on a space's or a project's access list.
+// AccessEntry One entry on a project's access list.
 type AccessEntry struct {
 	// AddedAt When the entry was added.
 	AddedAt *time.Time `json:"added_at,omitempty"`
@@ -5236,7 +5254,7 @@ type AccessEntry struct {
 	// GroupId The group's ID, when kind is group.
 	GroupId *string `json:"group_id,omitempty"`
 
-	// Id The entry's ID. Empty for a private space's person before the list is first changed.
+	// Id The entry's ID.
 	Id string `json:"id"`
 
 	// Kind Who an access list entry names.
@@ -5251,7 +5269,7 @@ type AccessEntry struct {
 	// PrincipalId The person's principal ID, when kind is person.
 	PrincipalId *string `json:"principal_id,omitempty"`
 
-	// Role What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+	// Role What an access list entry lets its people do. `work` sees everything in the project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and closes it. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
 	Role AccessRole `json:"role"`
 }
 
@@ -5263,11 +5281,11 @@ type AccessGroupReach struct {
 	// Name The group's name.
 	Name *string `json:"name,omitempty"`
 
-	// Role What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+	// Role What an access list entry lets its people do. `work` sees everything in the project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and closes it. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
 	Role AccessRole `json:"role"`
 }
 
-// AccessPerson One person a space or project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+// AccessPerson One person a project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
 type AccessPerson struct {
 	// DirectRole The role of the entry naming the person directly. Absent when none does.
 	DirectRole *AccessRole `json:"direct_role,omitempty"`
@@ -5288,7 +5306,7 @@ type AccessPerson struct {
 	ViaGroups []AccessGroupReach `json:"via_groups"`
 }
 
-// AccessRole What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+// AccessRole What an access list entry lets its people do. `work` sees everything in the project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and closes it. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
 type AccessRole string
 
 // AccessSubjectKind Who an access list entry names.
@@ -5329,10 +5347,10 @@ type Action struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// SigningSecret One-time `whsec_` plus raw-URL-base64 encoded 32-byte HMAC-SHA256 signing key. Only populated on create and rotate responses; absent on all other reads. Store this value securely on first receipt — it cannot be retrieved again.
@@ -5426,10 +5444,10 @@ type ActionCatalogEntry struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture *ResourcePosture `json:"posture,omitempty"`
 
 	// Readiness Whether a catalog capability — an action, an event source, or an integration provider — is usable right now. `ready` means it can be used as-is; `needs_setup` means it is known and supported but blocked by configuration, credentials, permissions, provider runtime availability, or implementation status. This is catalog *readiness*, and is deliberately separate from a resource's lifecycle state (such as integration `status` or artifact lifecycle).
@@ -5528,6 +5546,9 @@ type ActionInvocationEntry struct {
 	// ChannelExchangeId Channel exchange correlated with this invocation, when applicable.
 	ChannelExchangeId *string `json:"channel_exchange_id,omitempty"`
 
+	// ComputerId Computer that executed this invocation, if it ran on one.
+	ComputerId *string `json:"computer_id,omitempty"`
+
 	// ConnectionId Connected account the call was dispatched on, when it used one.
 	ConnectionId *string `json:"connection_id,omitempty"`
 
@@ -5539,9 +5560,6 @@ type ActionInvocationEntry struct {
 
 	// DeliveryId Stable signed delivery and idempotency identity, when HTTP-backed.
 	DeliveryId *string `json:"delivery_id,omitempty"`
-
-	// EnvironmentId Environment that executed this invocation, if environment-backed.
-	EnvironmentId *string `json:"environment_id,omitempty"`
 
 	// ErrorMessage Human-readable error detail when status is "failed". Withheld, like `parameters`, when `parameters_redacted` is set.
 	ErrorMessage *string `json:"error_message,omitempty"`
@@ -5763,6 +5781,9 @@ type Agent struct {
 	// MemoryEnabled Hard gate for runtime memory. When false, memory tools and automatic memory context are absent for every session, and nothing at invocation time can re-enable them. Stored entries remain available to administrators.
 	MemoryEnabled bool `json:"memory_enabled"`
 
+	// MemoryMode Which memory a project assistant keeps. `project_only`, the default, keeps only the project's memory: the assistant saves there and reads its own shared memory read-only. `project_and_assistant` also keeps the assistant's own memory, as outside a project: what it learns about each person is kept for that person, and a save for everyone goes to the project's memory. Only a project assistant reads it.
+	MemoryMode *AgentMemoryMode `json:"memory_mode,omitempty"`
+
 	// Model Model identifier for agents. Accepts any id returned by `GET /v1/catalog/models` (including slash-bearing OpenRouter catalog ids), optionally `provider/`-prefixed (e.g. `xai/grok-4`); bare known ids (e.g. `claude-sonnet-4-6`) are auto-detected to their provider. Empty string falls back to the platform default.
 	Model *string `json:"model,omitempty"`
 
@@ -5772,10 +5793,10 @@ type Agent struct {
 	// Name Mutable unique name within the org. Free-form human-readable label; use `id` for stable references and job targeting.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// PrincipalId The machine principal (principals.id, kind `agent`) this agent IS. Created atomically with the agent and immutable. It is an execution identity, never the human custodian of an ordinary resource.
@@ -6266,6 +6287,9 @@ type AgentMemoryEntryListResponse struct {
 	SearchCoverage *MemorySearchCoverage `json:"search_coverage,omitempty"`
 }
 
+// AgentMemoryMode Which memory a project assistant keeps. `project_only`, the default, keeps only the project's memory: the assistant saves there and reads its own shared memory read-only. `project_and_assistant` also keeps the assistant's own memory, as outside a project: what it learns about each person is kept for that person, and a save for everyone goes to the project's memory. Only a project assistant reads it.
+type AgentMemoryMode string
+
 // AgentMessagingBinding Messaging provider account that an agent can answer from.
 type AgentMessagingBinding struct {
 	// AgentId Agent this binding belongs to.
@@ -6614,10 +6638,10 @@ type Artifact struct {
 	// Name Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// PreviousId Exact parent artifact ID; empty for version one. May point to a deleted version.
@@ -6899,7 +6923,7 @@ type BillingUsageEventListResponse struct {
 	TotalRawQuantity int64 `json:"total_raw_quantity"`
 }
 
-// BrowserSignInRequest A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+// BrowserSignInRequest A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
 type BrowserSignInRequest struct {
 	ComputerId   string `json:"computer_id"`
 	ComputerName string `json:"computer_name"`
@@ -7620,10 +7644,37 @@ type CopyAgentRequest struct {
 	Visibility AgentVisibility `json:"visibility"`
 }
 
-// CopySkillRequest defines model for CopySkillRequest.
-type CopySkillRequest struct {
-	// ProjectId The project to copy the skill into.
-	ProjectId string `json:"project_id"`
+// CopyLibraryFileRequest defines model for CopyLibraryFileRequest.
+type CopyLibraryFileRequest struct {
+	// Path An address in the destination. Defaults to the path the file has now.
+	Path *string `json:"path,omitempty"`
+
+	// Place Where the copy goes: `team` for the company's files, `person` for the caller's own, `project` for a project's files.
+	Place LibraryPlaceKind `json:"place"`
+
+	// PlaceId The project ID when `place` is `project`. Another person's files are refused.
+	PlaceId *string `json:"place_id,omitempty"`
+}
+
+// CopyLibraryFolderRequest defines model for CopyLibraryFolderRequest.
+type CopyLibraryFolderRequest struct {
+	// NewPath The folder the copy becomes in the destination. A name that is taken gets a free one.
+	NewPath string `json:"new_path"`
+
+	// Path The folder to copy, as a relative path.
+	Path string `json:"path"`
+
+	// Place Whose folder. `person` is always the caller's own files.
+	Place LibraryPlaceKind `json:"place"`
+
+	// PlaceId The project ID, when `place` is `project`.
+	PlaceId *string `json:"place_id,omitempty"`
+
+	// ToPlace Copy the folder to another place. Omit to copy within `place`. `person` is always the caller's own files.
+	ToPlace *LibraryPlaceKind `json:"to_place,omitempty"`
+
+	// ToPlaceId The project ID, when `to_place` is `project`.
+	ToPlaceId *string `json:"to_place_id,omitempty"`
 }
 
 // CreateAPIKeyRequest Request shape for creating an organization API key. Pass `principal_id` to bind the key to an existing machine principal — the key authenticates as that principal, and permissions are managed by assigning roles to the principal rather than to the key. Omit `principal_id` to bind the key to the permanent organization principal; the chosen system `role` is stored as the credential scope.
@@ -7679,7 +7730,7 @@ type CreateActionRequest struct {
 	// OutputSchema JSON Schema describing the expected output shape.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
@@ -7784,19 +7835,19 @@ type CreateArtifactRequest struct {
 	// Name Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// PreviousArtifactId Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.
 	PreviousArtifactId *string `json:"previous_artifact_id,omitempty"`
 
-	// ProjectId Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner`, `visibility`, and `space_id` must then be omitted.
+	// ProjectId Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// SizeBytes Optional declared file size. When supplied, Mobius verifies the streamed byte count exactly matches this value.
 	SizeBytes *int64 `json:"size_bytes,omitempty"`
 
-	// SpaceId Upload into this space. The caller must reach it and be able to change its files. `owner` and `visibility` must then be omitted.
+	// SpaceId Refused when set. It stays listed for installed apps built when Library spaces existed.
 	SpaceId *string `json:"space_id,omitempty"`
 
 	// Visibility Who the custodian chose to share the resource with.
@@ -7920,7 +7971,7 @@ type CreateLibraryFolderRequest struct {
 	// Place Where the folder goes. `person` is always the caller's own files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
+	// PlaceId The project ID, when `place` is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 }
 
@@ -8029,7 +8080,7 @@ type CreateSessionRequest struct {
 	// ModelOverride Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`.
 	ModelOverride *string `json:"model_override,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// ProjectId Start the chat in this project. The chat must be the caller's own private chat, and the caller must be a member of the project or invited to it. A closed project returns `409 conflict`. A `session_key` already used by a chat outside this project returns `409 conflict`. Requires the projects feature.
@@ -8067,7 +8118,7 @@ type CreateTableRequest struct {
 	// Name Table name (lowercase, snake_case); unique within the org.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// ProjectId Create the table in this project. The project owns it, so `owner` and `visibility` must be left out. The caller must be a member of the project or invited to it; a closed project returns `409 conflict`. The name need only be unique in the project. Requires the projects feature.
@@ -8779,16 +8830,25 @@ type HeldCallView struct {
 	// BodyText What recipients will read, as text. For a message with an HTML part, the HTML part with its tags removed.
 	BodyText *string `json:"body_text,omitempty"`
 
+	// EditableText True when the approver may change `body_text` before approving, by sending `edited_text` with the approval. Only a shared inbox reply that is alone on its card sets it.
+	EditableText *bool `json:"editable_text,omitempty"`
+
 	// Effect What the tool does, from its declared marks. A tool whose marks come from a remote server counts as destructive unless it is marked read-only.
 	Effect HeldCallViewEffect `json:"effect"`
 
 	// Fields The call's other arguments, as plain text, sorted by name. Every argument the layout above does not show appears here.
-	Fields     *[]HeldField    `json:"fields,omitempty"`
+	Fields *[]HeldField `json:"fields,omitempty"`
+
+	// From The address the message goes out from, when Mobius sets it rather than the account. A shared inbox reply goes out from its Reply as address.
+	From       *string         `json:"from,omitempty"`
 	Items      *[]HeldItemView `json:"items,omitempty"`
 	Label      string          `json:"label"`
 	Recipients *[]string       `json:"recipients,omitempty"`
-	Subject    *string         `json:"subject,omitempty"`
-	ToolCallId string          `json:"tool_call_id"`
+
+	// SendAt When a scheduled send goes out, as an RFC 3339 time in UTC. Absent for a send that goes out as soon as it is approved. A value that is not a valid time is shown as the call wrote it.
+	SendAt     *string `json:"send_at,omitempty"`
+	Subject    *string `json:"subject,omitempty"`
+	ToolCallId string  `json:"tool_call_id"`
 
 	// Warnings Plain cautions about the call, such as an address that mixes alphabets.
 	Warnings *[]string `json:"warnings,omitempty"`
@@ -9124,10 +9184,10 @@ type Interaction struct {
 	// Outcome Free-form JSON payload. Used both for responder-supplied values and for policy-derived values (e.g. `Interaction.outcome`, `ResolutionPolicy.proposal`); each consumer documents which.
 	Outcome *InteractionValue `json:"outcome,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// ProjectId The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use.
@@ -9519,10 +9579,10 @@ type InteractionUpsertFrame struct {
 	// Outcome Free-form JSON payload. Used both for responder-supplied values and for policy-derived values (e.g. `Interaction.outcome`, `ResolutionPolicy.proposal`); each consumer documents which.
 	Outcome *InteractionValue `json:"outcome,omitempty"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// ProjectId The project of the chat, routine run, or workflow run the interaction was asked from, recorded when it was created. Null when the source is in no project, or for a person asked from a conversation they cannot use.
@@ -9815,7 +9875,7 @@ type LibraryMadeFileLink struct {
 	// Id Link ID (`mfl_...`).
 	Id string `json:"id"`
 
-	// Kind What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link without kind-specific details.
+	// Kind What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. `copy`: a copy of the source's version at the time, made with Make a copy. Ignore a kind you do not know and show the link without kind-specific details.
 	Kind LibraryMadeFileLinkKind `json:"kind"`
 
 	// MadeFile A link's made file. The viewer can always open it.
@@ -9832,7 +9892,7 @@ type LibraryMadeFileLink struct {
 	AdditionalProperties map[string]interface{} `json:"-"`
 }
 
-// LibraryMadeFileLinkKind What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link without kind-specific details.
+// LibraryMadeFileLinkKind What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. `copy`: a copy of the source's version at the time, made with Make a copy. Ignore a kind you do not know and show the link without kind-specific details.
 type LibraryMadeFileLinkKind string
 
 // LibraryMadeFileLinkSourceState What the viewer may know about a link's source. `available`: the viewer can open it. `hidden`: it exists and the viewer cannot open it, so nothing else about it is reported. `trashed`: the viewer can see it and it is in the trash. `deleted`: it was deleted for good. Treat a state you do not know as `hidden`.
@@ -9906,23 +9966,27 @@ type LibraryPlace struct {
 	// DisplayPath The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.
 	DisplayPath *string `json:"display_path,omitempty"`
 
-	// Id The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first.
+	// Id The person whose files these are, for `person`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there; read `section` first.
 	Id *string `json:"id,omitempty"`
 
-	// Kind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+	// Kind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+	//
+	// `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
 	Kind LibraryPlaceKind `json:"kind"`
 
-	// Name The space's name, for `space`, or the project's, for `project`.
+	// Name The project's name, for `project`.
 	Name *string `json:"name,omitempty"`
 
-	// Section Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+	// Section Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
 	Section *LibraryPlaceSection `json:"section,omitempty"`
 }
 
-// LibraryPlaceKind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+// LibraryPlaceKind Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+//
+// `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
 type LibraryPlaceKind string
 
-// LibraryPlaceSection Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+// LibraryPlaceSection Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
 type LibraryPlaceSection string
 
 // MemoryContextMode Automatic memory delivery mode for agent turns.
@@ -10117,24 +10181,18 @@ type ModelProviderGroupSource string
 
 // MoveLibraryFileRequest defines model for MoveLibraryFileRequest.
 type MoveLibraryFileRequest struct {
-	// ConfirmAudienceExpansion Required when the move lets more people see the file: into the company's files, or into a space with someone who could not see it before.
-	ConfirmAudienceExpansion *bool `json:"confirm_audience_expansion,omitempty"`
-
 	// Path An address in the destination. Defaults to the path it already has.
 	Path *string `json:"path,omitempty"`
 
-	// Place Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files.
+	// Place Where the file goes: `team` for the company's files, `person` for one person's own, `project` for a project's files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`.
+	// PlaceId Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The project ID when `place` is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 }
 
 // MoveLibraryFolderRequest defines model for MoveLibraryFolderRequest.
 type MoveLibraryFolderRequest struct {
-	// ConfirmAudienceExpansion Required when a move to another place lets more people see the files: into the company's files, or into a space with someone who could not see them before.
-	ConfirmAudienceExpansion *bool `json:"confirm_audience_expansion,omitempty"`
-
 	// NewPath Where it goes. In the same place, change the last segment to rename it, or the part before it to move it under another folder. With `to_place`, it is the folder in the destination that receives the contents; empty puts them at the top of that place.
 	NewPath string `json:"new_path"`
 
@@ -10144,13 +10202,13 @@ type MoveLibraryFolderRequest struct {
 	// Place Whose folder. `person` is always the caller's own files.
 	Place LibraryPlaceKind `json:"place"`
 
-	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
+	// PlaceId The project ID, when `place` is `project`.
 	PlaceId *string `json:"place_id,omitempty"`
 
 	// ToPlace Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files.
 	ToPlace *LibraryPlaceKind `json:"to_place,omitempty"`
 
-	// ToPlaceId The space ID, when `to_place` is `space`, or the project ID, when it is `project`.
+	// ToPlaceId The project ID, when `to_place` is `project`.
 	ToPlaceId *string `json:"to_place_id,omitempty"`
 }
 
@@ -10209,6 +10267,12 @@ type OrgDeletionStatus string
 // OrgDeletionRequest defines model for OrgDeletionRequest.
 type OrgDeletionRequest struct {
 	ConfirmationName string `json:"confirmation_name"`
+}
+
+// PatchSkillRequest defines model for PatchSkillRequest.
+type PatchSkillRequest struct {
+	// ProjectId Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller.
+	ProjectId string `json:"project_id"`
 }
 
 // PermissionCatalogResponse defines model for PermissionCatalogResponse.
@@ -10640,19 +10704,19 @@ type ResourceControls struct {
 	CanEdit bool `json:"can_edit"`
 }
 
-// ResourceOwner The human, team, or Library space responsible for this resource.
+// ResourceOwner The human or team responsible for this resource.
 type ResourceOwner struct {
-	// Id Human principal ID when kind is person, the space's ID when kind is space; null for the team.
+	// Id Human principal ID when kind is person; null for the team.
 	Id *string `json:"id,omitempty"`
 
-	// Kind `space` is returned only for files in a Library space; no request may ask for it.
+	// Kind `space` is never returned and every request that names it is refused. It stays listed only so installed apps built when Library spaces existed still read this schema.
 	Kind ResourceOwnerKind `json:"kind"`
 }
 
-// ResourceOwnerKind `space` is returned only for files in a Library space; no request may ask for it.
+// ResourceOwnerKind `space` is never returned and every request that names it is refused. It stays listed only so installed apps built when Library spaces existed still read this schema.
 type ResourceOwnerKind string
 
-// ResourcePosture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+// ResourcePosture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 type ResourcePosture string
 
 // ResourceVisibility Who the custodian chose to share the resource with.
@@ -10668,6 +10732,9 @@ type RespondToInteractionRequest struct {
 
 	// Comment Optional free-text comment accompanying the action. Available on every interaction kind and never gated by the spec; the responder may always attach reasoning, caveats, or follow-up notes alongside their answers. It is one note per response, not per question.
 	Comment *string `json:"comment,omitempty"`
+
+	// EditedText Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer.
+	EditedText *string `json:"edited_text,omitempty"`
 
 	// HeldCardSeen Send true only from a view that shows the full details of the held tool calls. An approval Mobius opened for held tool calls refuses every answer without it. An external agent's permission prompt refuses an approval without it, and accepts a denial.
 	HeldCardSeen *bool `json:"held_card_seen,omitempty"`
@@ -10842,7 +10909,7 @@ type Routine struct {
 	PauseReason               *string `json:"pause_reason,omitempty"`
 	PerOccurrenceCeilingMilli int64   `json:"per_occurrence_ceiling_milli"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture *ResourcePosture `json:"posture,omitempty"`
 
 	// ProjectId The project the routine works in. Absent outside a project.
@@ -11295,7 +11362,7 @@ type RoutineUpdateRequest struct {
 	// PerOccurrenceCeilingMilli A person may move this either way. An agent may only lower it, so no agent widens the budget it runs under; raising it as an agent receives 403.
 	PerOccurrenceCeilingMilli *int64 `json:"per_occurrence_ceiling_milli,omitempty"`
 
-	// ProjectId Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
+	// ProjectId Move the routine into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private routine. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schedule Makes this a scheduled routine, dropping any event trigger it had. Rejected together with `event`.
@@ -11436,10 +11503,10 @@ type Session struct {
 	// Origin Surface that created the session: `manual`, `api`, `interaction`, `routine`, or `assistant` (one of a person's assistants asking another of theirs a question).
 	Origin SessionOrigin `json:"origin"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// ProjectId Project the chat is in. Absent for a chat in no project. A chat in a project uses the project's instructions and stays in it.
@@ -12428,10 +12495,10 @@ type Skill struct {
 	// Name Human-readable skill name.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
 	// ProjectId The project this skill belongs to. Every assistant that works in the project follows it, with no assignment. Absent for an organization skill.
@@ -12536,7 +12603,7 @@ type SkillRequest struct {
 	// Name Human-readable skill name.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
 	// ProjectId Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.
@@ -12598,13 +12665,13 @@ type Table struct {
 	// Name Lowercase snake_case table name, unique within its project, or within the org for a table in no project.
 	Name string `json:"name"`
 
-	// Owner The human, team, or Library space responsible for this resource.
+	// Owner The human or team responsible for this resource.
 	Owner ResourceOwner `json:"owner"`
 
-	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+	// Posture Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
 	Posture ResourcePosture `json:"posture"`
 
-	// ProjectId Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.
+	// ProjectId Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schema Column and index schema enforced for table rows.
@@ -12984,6 +13051,9 @@ type UpdateAgentRequest struct {
 	// MemoryEnabled Replacement runtime memory hard gate. It cannot be overridden at invocation time.
 	MemoryEnabled *bool `json:"memory_enabled,omitempty"`
 
+	// MemoryMode Which memory a project assistant keeps. `project_only`, the default, keeps only the project's memory: the assistant saves there and reads its own shared memory read-only. `project_and_assistant` also keeps the assistant's own memory, as outside a project: what it learns about each person is kept for that person, and a save for everyone goes to the project's memory. Only a project assistant reads it.
+	MemoryMode *AgentMemoryMode `json:"memory_mode,omitempty"`
+
 	// Model Replacement model identifier for agents (any id from `GET /v1/catalog/models`, including slash-bearing OpenRouter catalog ids, or an optionally `provider/`-prefixed id).
 	Model *string `json:"model,omitempty"`
 
@@ -12992,6 +13062,9 @@ type UpdateAgentRequest struct {
 
 	// Name Free-form human-readable label, 1-63 characters; must be unique within the org.
 	Name *string `json:"name,omitempty"`
+
+	// ProjectId Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
+	ProjectId *string `json:"project_id,omitempty"`
 
 	// Status Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent.
 	Status *UpdateAgentRequestStatus `json:"status,omitempty"`
@@ -13091,7 +13164,7 @@ type UpdateSessionRequest struct {
 	// ModelOverride Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 invalid_argument` with `details.argument = model_override`.
 	ModelOverride *string `json:"model_override,omitempty"`
 
-	// ProjectId Move the chat into this project. Only the owner's own private chat moves, and only from no project: a chat already in another project is refused with `409 conflict`, because a chat never moves between projects. Sending the project the chat is already in changes nothing. Requires the projects feature and a project the caller may open.
+	// ProjectId Deprecated: chats do not move into or out of projects. Sending `project_id` on `updateSession` is refused with `409 conflict`.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// Status Durable conversation session status: `active`, `archived`, or `deleted`.
@@ -13115,7 +13188,7 @@ type UpdateTableRequest struct {
 	// Name Table name (lowercase, snake_case); unique within the org.
 	Name *string `json:"name,omitempty"`
 
-	// ProjectId Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
+	// ProjectId Move the table into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private table. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// Schema Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
@@ -13631,9 +13704,6 @@ type LibraryPlaceParam string
 // LibraryProjectParam defines model for LibraryProjectParam.
 type LibraryProjectParam = string
 
-// LibrarySpaceParam defines model for LibrarySpaceParam.
-type LibrarySpaceParam = string
-
 // LimitParam defines model for LimitParam.
 type LimitParam = int
 
@@ -13726,8 +13796,8 @@ type ListActionInvocationsParams struct {
 	// OrgOnly When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`.
 	OrgOnly *bool `form:"org_only,omitempty" json:"org_only,omitempty"`
 
-	// EnvironmentId Filter to invocations executed in a specific environment.
-	EnvironmentId *string `form:"environment_id,omitempty" json:"environment_id,omitempty"`
+	// ComputerId Filter to invocations executed on a specific Computer.
+	ComputerId *string `form:"computer_id,omitempty" json:"computer_id,omitempty"`
 
 	// ActionName Filter to invocations of a specific action.
 	ActionName *string `form:"action_name,omitempty" json:"action_name,omitempty"`
@@ -13735,7 +13805,7 @@ type ListActionInvocationsParams struct {
 	// ActionId Filter to an immutable custom Action ID.
 	ActionId *string `form:"action_id,omitempty" json:"action_id,omitempty"`
 
-	// Integration Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `environment`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`.
+	// Integration Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `computer`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`.
 	Integration *string `form:"integration,omitempty" json:"integration,omitempty"`
 
 	// AgentId Filter to invocations made by a specific agent.
@@ -13927,11 +13997,8 @@ type ListArtifactsParams struct {
 	// CreatedBy Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version.
 	CreatedBy *string `form:"created_by,omitempty" json:"created_by,omitempty"`
 
-	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `space` is a space, named by `space_id`, which only its people can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files.
+	// Place Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files. `space` is refused; it stays listed for installed apps.
 	Place *ListArtifactsParamsPlace `form:"place,omitempty" json:"place,omitempty"`
-
-	// SpaceId The space ID, when `place` is `space`.
-	SpaceId *LibrarySpaceParam `form:"space_id,omitempty" json:"space_id,omitempty"`
 
 	// ProjectId The project ID, when `place` is `project`.
 	ProjectId *LibraryProjectParam `form:"project_id,omitempty" json:"project_id,omitempty"`
@@ -14095,7 +14162,7 @@ type ListLibraryFilesParams struct {
 	// Place Narrow to one place. Omit for every place the caller can read.
 	Place *LibraryPlaceSection `form:"place,omitempty" json:"place,omitempty"`
 
-	// PlaceId The space ID, when `place` is `space`, the project ID, when it is `project`, or the channel ID, when it is `channel`.
+	// PlaceId The project ID, when `place` is `project`, or the channel ID, when it is `channel`.
 	PlaceId *string `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Sort `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it.
@@ -14140,7 +14207,7 @@ type DeleteLibraryFolderParams struct {
 	// Place Whose folder. `person` is always the caller's own.
 	Place LibraryPlaceKind `form:"place" json:"place"`
 
-	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
+	// PlaceId The project ID, when `place` is `project`.
 	PlaceId *LibraryFolderPlaceIdParam `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Path The folder to delete, as a relative path.
@@ -14155,7 +14222,7 @@ type ListLibraryFoldersParams struct {
 	// Place Whose folders. `person` is always the caller's own.
 	Place LibraryPlaceKind `form:"place" json:"place"`
 
-	// PlaceId The space ID, when `place` is `space`, or the project ID, when it is `project`.
+	// PlaceId The project ID, when `place` is `project`.
 	PlaceId *LibraryFolderPlaceIdParam `form:"place_id,omitempty" json:"place_id,omitempty"`
 
 	// Parent Folder whose children are listed. Omit for the top level.
@@ -14597,11 +14664,17 @@ type CreateLibraryFileJSONRequestBody = CreateLibraryFileRequest
 // UpdateLibraryFileJSONRequestBody defines body for UpdateLibraryFile for application/json ContentType.
 type UpdateLibraryFileJSONRequestBody = UpdateLibraryFileRequest
 
+// CopyLibraryFileJSONRequestBody defines body for CopyLibraryFile for application/json ContentType.
+type CopyLibraryFileJSONRequestBody = CopyLibraryFileRequest
+
 // MoveLibraryFileJSONRequestBody defines body for MoveLibraryFile for application/json ContentType.
 type MoveLibraryFileJSONRequestBody = MoveLibraryFileRequest
 
 // CreateLibraryFolderJSONRequestBody defines body for CreateLibraryFolder for application/json ContentType.
 type CreateLibraryFolderJSONRequestBody = CreateLibraryFolderRequest
+
+// CopyLibraryFolderJSONRequestBody defines body for CopyLibraryFolder for application/json ContentType.
+type CopyLibraryFolderJSONRequestBody = CopyLibraryFolderRequest
 
 // MoveLibraryFolderJSONRequestBody defines body for MoveLibraryFolder for application/json ContentType.
 type MoveLibraryFolderJSONRequestBody = MoveLibraryFolderRequest
@@ -14669,11 +14742,11 @@ type CreateSkillJSONRequestBody = SkillRequest
 // ImportSkillJSONRequestBody defines body for ImportSkill for application/json ContentType.
 type ImportSkillJSONRequestBody = ImportSkillRequest
 
+// UpdateSkillProjectJSONRequestBody defines body for UpdateSkillProject for application/json ContentType.
+type UpdateSkillProjectJSONRequestBody = PatchSkillRequest
+
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
 type UpdateSkillJSONRequestBody = SkillRequest
-
-// CopySkillJSONRequestBody defines body for CopySkill for application/json ContentType.
-type CopySkillJSONRequestBody = CopySkillRequest
 
 // CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
 type CreateTableJSONRequestBody = CreateTableRequest
@@ -18634,6 +18707,11 @@ type ClientInterface interface {
 	// GetLibraryFileContent request
 	GetLibraryFileContent(ctx context.Context, fileId LibraryFileIdParam, params *GetLibraryFileContentParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CopyLibraryFileWithBody request with any body
+	CopyLibraryFileWithBody(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CopyLibraryFile(ctx context.Context, fileId LibraryFileIdParam, body CopyLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MoveLibraryFileWithBody request with any body
 	MoveLibraryFileWithBody(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -18655,6 +18733,11 @@ type ClientInterface interface {
 	CreateLibraryFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateLibraryFolder(ctx context.Context, body CreateLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyLibraryFolderWithBody request with any body
+	CopyLibraryFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CopyLibraryFolder(ctx context.Context, body CopyLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveLibraryFolderWithBody request with any body
 	MoveLibraryFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18932,15 +19015,15 @@ type ClientInterface interface {
 	// GetSkill request
 	GetSkill(ctx context.Context, skillId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UpdateSkillProjectWithBody request with any body
+	UpdateSkillProjectWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateSkillProject(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// UpdateSkillWithBody request with any body
 	UpdateSkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	UpdateSkill(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CopySkillWithBody request with any body
-	CopySkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CopySkill(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTables request
 	ListTables(ctx context.Context, params *ListTablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20595,6 +20678,30 @@ func (c *Client) GetLibraryFileContent(ctx context.Context, fileId LibraryFileId
 	return c.Client.Do(req)
 }
 
+func (c *Client) CopyLibraryFileWithBody(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyLibraryFileRequestWithBody(c.Server, fileId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CopyLibraryFile(ctx context.Context, fileId LibraryFileIdParam, body CopyLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyLibraryFileRequest(c.Server, fileId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) MoveLibraryFileWithBody(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveLibraryFileRequestWithBody(c.Server, fileId, contentType, body)
 	if err != nil {
@@ -20681,6 +20788,30 @@ func (c *Client) CreateLibraryFolderWithBody(ctx context.Context, contentType st
 
 func (c *Client) CreateLibraryFolder(ctx context.Context, body CreateLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateLibraryFolderRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CopyLibraryFolderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyLibraryFolderRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CopyLibraryFolder(ctx context.Context, body CopyLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyLibraryFolderRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21879,6 +22010,30 @@ func (c *Client) GetSkill(ctx context.Context, skillId string, reqEditors ...Req
 	return c.Client.Do(req)
 }
 
+func (c *Client) UpdateSkillProjectWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSkillProjectRequestWithBody(c.Server, skillId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateSkillProject(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSkillProjectRequest(c.Server, skillId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) UpdateSkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSkillRequestWithBody(c.Server, skillId, contentType, body)
 	if err != nil {
@@ -21893,30 +22048,6 @@ func (c *Client) UpdateSkillWithBody(ctx context.Context, skillId string, conten
 
 func (c *Client) UpdateSkill(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateSkillRequest(c.Server, skillId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CopySkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCopySkillRequestWithBody(c.Server, skillId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CopySkill(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCopySkillRequest(c.Server, skillId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22375,9 +22506,9 @@ func NewListActionInvocationsRequest(server string, params *ListActionInvocation
 
 		}
 
-		if params.EnvironmentId != nil {
+		if params.ComputerId != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environment_id", *params.EnvironmentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "computer_id", *params.ComputerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -25256,18 +25387,6 @@ func NewListArtifactsRequest(server string, params *ListArtifactsParams) (*http.
 
 		}
 
-		if params.SpaceId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "space_id", *params.SpaceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
 		if params.ProjectId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -27695,6 +27814,53 @@ func NewGetLibraryFileContentRequest(server string, fileId LibraryFileIdParam, p
 	return req, nil
 }
 
+// NewCopyLibraryFileRequest calls the generic CopyLibraryFile builder with application/json body
+func NewCopyLibraryFileRequest(server string, fileId LibraryFileIdParam, body CopyLibraryFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyLibraryFileRequestWithBody(server, fileId, "application/json", bodyReader)
+}
+
+// NewCopyLibraryFileRequestWithBody generates requests for CopyLibraryFile with any type of body
+func NewCopyLibraryFileRequestWithBody(server string, fileId LibraryFileIdParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "file_id", fileId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/files/%s/copy", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewMoveLibraryFileRequest calls the generic MoveLibraryFile builder with application/json body
 func NewMoveLibraryFileRequest(server string, fileId LibraryFileIdParam, body MoveLibraryFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27987,6 +28153,46 @@ func NewCreateLibraryFolderRequestWithBody(server string, contentType string, bo
 	}
 
 	operationPath := fmt.Sprintf("/v1/library/folders")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCopyLibraryFolderRequest calls the generic CopyLibraryFolder builder with application/json body
+func NewCopyLibraryFolderRequest(server string, body CopyLibraryFolderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyLibraryFolderRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCopyLibraryFolderRequestWithBody generates requests for CopyLibraryFolder with any type of body
+func NewCopyLibraryFolderRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/library/folders/copy")
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -32097,6 +32303,53 @@ func NewGetSkillRequest(server string, skillId string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewUpdateSkillProjectRequest calls the generic UpdateSkillProject builder with application/json body
+func NewUpdateSkillProjectRequest(server string, skillId string, body UpdateSkillProjectJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateSkillProjectRequestWithBody(server, skillId, "application/json", bodyReader)
+}
+
+// NewUpdateSkillProjectRequestWithBody generates requests for UpdateSkillProject with any type of body
+func NewUpdateSkillProjectRequestWithBody(server string, skillId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "skill_id", skillId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/skills/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewUpdateSkillRequest calls the generic UpdateSkill builder with application/json body
 func NewUpdateSkillRequest(server string, skillId string, body UpdateSkillJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -32135,53 +32388,6 @@ func NewUpdateSkillRequestWithBody(server string, skillId string, contentType st
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewCopySkillRequest calls the generic CopySkill builder with application/json body
-func NewCopySkillRequest(server string, skillId string, body CopySkillJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCopySkillRequestWithBody(server, skillId, "application/json", bodyReader)
-}
-
-// NewCopySkillRequestWithBody generates requests for CopySkill with any type of body
-func NewCopySkillRequestWithBody(server string, skillId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "skill_id", skillId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/skills/%s/copy", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -33485,6 +33691,11 @@ type ClientWithResponsesInterface interface {
 	// GetLibraryFileContentWithResponse request
 	GetLibraryFileContentWithResponse(ctx context.Context, fileId LibraryFileIdParam, params *GetLibraryFileContentParams, reqEditors ...RequestEditorFn) (*GetLibraryFileContentResponse, error)
 
+	// CopyLibraryFileWithBodyWithResponse request with any body
+	CopyLibraryFileWithBodyWithResponse(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyLibraryFileResponse, error)
+
+	CopyLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, body CopyLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyLibraryFileResponse, error)
+
 	// MoveLibraryFileWithBodyWithResponse request with any body
 	MoveLibraryFileWithBodyWithResponse(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveLibraryFileResponse, error)
 
@@ -33506,6 +33717,11 @@ type ClientWithResponsesInterface interface {
 	CreateLibraryFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLibraryFolderResponse, error)
 
 	CreateLibraryFolderWithResponse(ctx context.Context, body CreateLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLibraryFolderResponse, error)
+
+	// CopyLibraryFolderWithBodyWithResponse request with any body
+	CopyLibraryFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyLibraryFolderResponse, error)
+
+	CopyLibraryFolderWithResponse(ctx context.Context, body CopyLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyLibraryFolderResponse, error)
 
 	// MoveLibraryFolderWithBodyWithResponse request with any body
 	MoveLibraryFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveLibraryFolderResponse, error)
@@ -33783,15 +33999,15 @@ type ClientWithResponsesInterface interface {
 	// GetSkillWithResponse request
 	GetSkillWithResponse(ctx context.Context, skillId string, reqEditors ...RequestEditorFn) (*GetSkillResponse, error)
 
+	// UpdateSkillProjectWithBodyWithResponse request with any body
+	UpdateSkillProjectWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error)
+
+	UpdateSkillProjectWithResponse(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error)
+
 	// UpdateSkillWithBodyWithResponse request with any body
 	UpdateSkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
 
 	UpdateSkillWithResponse(ctx context.Context, skillId string, body UpdateSkillJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
-
-	// CopySkillWithBodyWithResponse request with any body
-	CopySkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopySkillResponse, error)
-
-	CopySkillWithResponse(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CopySkillResponse, error)
 
 	// ListTablesWithResponse request
 	ListTablesWithResponse(ctx context.Context, params *ListTablesParams, reqEditors ...RequestEditorFn) (*ListTablesResponse, error)
@@ -37107,6 +37323,40 @@ func (r GetLibraryFileContentResponse) ContentType() string {
 	return ""
 }
 
+type CopyLibraryFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *LibraryFile
+	JSON400      *BadRequest
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyLibraryFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyLibraryFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyLibraryFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MoveLibraryFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37300,6 +37550,41 @@ func (r CreateLibraryFolderResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CreateLibraryFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CopyLibraryFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *LibraryFolderChangeResult
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyLibraryFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyLibraryFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyLibraryFolderResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39932,6 +40217,42 @@ func (r GetSkillResponse) ContentType() string {
 	return ""
 }
 
+type UpdateSkillProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Skill
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateSkillProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateSkillProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateSkillProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type UpdateSkillResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39962,41 +40283,6 @@ func (r UpdateSkillResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateSkillResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CopySkillResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *Skill
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-}
-
-// Status returns HTTPResponse.Status
-func (r CopySkillResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CopySkillResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CopySkillResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41831,6 +42117,23 @@ func (c *ClientWithResponses) GetLibraryFileContentWithResponse(ctx context.Cont
 	return ParseGetLibraryFileContentResponse(rsp)
 }
 
+// CopyLibraryFileWithBodyWithResponse request with arbitrary body returning *CopyLibraryFileResponse
+func (c *ClientWithResponses) CopyLibraryFileWithBodyWithResponse(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyLibraryFileResponse, error) {
+	rsp, err := c.CopyLibraryFileWithBody(ctx, fileId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyLibraryFileResponse(rsp)
+}
+
+func (c *ClientWithResponses) CopyLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, body CopyLibraryFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyLibraryFileResponse, error) {
+	rsp, err := c.CopyLibraryFile(ctx, fileId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyLibraryFileResponse(rsp)
+}
+
 // MoveLibraryFileWithBodyWithResponse request with arbitrary body returning *MoveLibraryFileResponse
 func (c *ClientWithResponses) MoveLibraryFileWithBodyWithResponse(ctx context.Context, fileId LibraryFileIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveLibraryFileResponse, error) {
 	rsp, err := c.MoveLibraryFileWithBody(ctx, fileId, contentType, body, reqEditors...)
@@ -41899,6 +42202,23 @@ func (c *ClientWithResponses) CreateLibraryFolderWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseCreateLibraryFolderResponse(rsp)
+}
+
+// CopyLibraryFolderWithBodyWithResponse request with arbitrary body returning *CopyLibraryFolderResponse
+func (c *ClientWithResponses) CopyLibraryFolderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyLibraryFolderResponse, error) {
+	rsp, err := c.CopyLibraryFolderWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyLibraryFolderResponse(rsp)
+}
+
+func (c *ClientWithResponses) CopyLibraryFolderWithResponse(ctx context.Context, body CopyLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyLibraryFolderResponse, error) {
+	rsp, err := c.CopyLibraryFolder(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyLibraryFolderResponse(rsp)
 }
 
 // MoveLibraryFolderWithBodyWithResponse request with arbitrary body returning *MoveLibraryFolderResponse
@@ -42771,6 +43091,23 @@ func (c *ClientWithResponses) GetSkillWithResponse(ctx context.Context, skillId 
 	return ParseGetSkillResponse(rsp)
 }
 
+// UpdateSkillProjectWithBodyWithResponse request with arbitrary body returning *UpdateSkillProjectResponse
+func (c *ClientWithResponses) UpdateSkillProjectWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error) {
+	rsp, err := c.UpdateSkillProjectWithBody(ctx, skillId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSkillProjectResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateSkillProjectWithResponse(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error) {
+	rsp, err := c.UpdateSkillProject(ctx, skillId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateSkillProjectResponse(rsp)
+}
+
 // UpdateSkillWithBodyWithResponse request with arbitrary body returning *UpdateSkillResponse
 func (c *ClientWithResponses) UpdateSkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error) {
 	rsp, err := c.UpdateSkillWithBody(ctx, skillId, contentType, body, reqEditors...)
@@ -42786,23 +43123,6 @@ func (c *ClientWithResponses) UpdateSkillWithResponse(ctx context.Context, skill
 		return nil, err
 	}
 	return ParseUpdateSkillResponse(rsp)
-}
-
-// CopySkillWithBodyWithResponse request with arbitrary body returning *CopySkillResponse
-func (c *ClientWithResponses) CopySkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopySkillResponse, error) {
-	rsp, err := c.CopySkillWithBody(ctx, skillId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCopySkillResponse(rsp)
-}
-
-func (c *ClientWithResponses) CopySkillWithResponse(ctx context.Context, skillId string, body CopySkillJSONRequestBody, reqEditors ...RequestEditorFn) (*CopySkillResponse, error) {
-	rsp, err := c.CopySkill(ctx, skillId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCopySkillResponse(rsp)
 }
 
 // ListTablesWithResponse request returning *ListTablesResponse
@@ -48219,6 +48539,60 @@ func ParseGetLibraryFileContentResponse(rsp *http.Response) (*GetLibraryFileCont
 	return response, nil
 }
 
+// ParseCopyLibraryFileResponse parses an HTTP response from a CopyLibraryFileWithResponse call
+func ParseCopyLibraryFileResponse(rsp *http.Response) (*CopyLibraryFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyLibraryFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest LibraryFile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseMoveLibraryFileResponse parses an HTTP response from a MoveLibraryFileWithResponse call
 func ParseMoveLibraryFileResponse(rsp *http.Response) (*MoveLibraryFileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -48502,6 +48876,67 @@ func ParseCreateLibraryFolderResponse(rsp *http.Response) (*CreateLibraryFolderR
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCopyLibraryFolderResponse parses an HTTP response from a CopyLibraryFolderWithResponse call
+func ParseCopyLibraryFolderResponse(rsp *http.Response) (*CopyLibraryFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyLibraryFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest LibraryFolderChangeResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
@@ -52538,6 +52973,74 @@ func ParseGetSkillResponse(rsp *http.Response) (*GetSkillResponse, error) {
 	return response, nil
 }
 
+// ParseUpdateSkillProjectResponse parses an HTTP response from a UpdateSkillProjectWithResponse call
+func ParseUpdateSkillProjectResponse(rsp *http.Response) (*UpdateSkillProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateSkillProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Skill
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseUpdateSkillResponse parses an HTTP response from a UpdateSkillWithResponse call
 func ParseUpdateSkillResponse(rsp *http.Response) (*UpdateSkillResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -52600,67 +53103,6 @@ func ParseUpdateSkillResponse(rsp *http.Response) (*UpdateSkillResponse, error) 
 			return nil, err
 		}
 		response.JSON429 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCopySkillResponse parses an HTTP response from a CopySkillWithResponse call
-func ParseCopySkillResponse(rsp *http.Response) (*CopySkillResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CopySkillResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Skill
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
 
 	}
 

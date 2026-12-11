@@ -33,8 +33,8 @@ func (c *Client) ListActionCatalog(ctx context.Context) ([]api.ActionCatalogEntr
 type ListActionInvocationsOptions struct {
 	// JobID filters to invocations from a specific job.
 	JobID string
-	// EnvironmentID filters to invocations executed in a specific environment.
-	EnvironmentID string
+	// ComputerID filters to invocations executed on a specific Computer.
+	ComputerID string
 	// ActionName filters to invocations of a specific action.
 	ActionName string
 	// ActionID filters to an immutable custom or organization Action ID.
@@ -66,8 +66,8 @@ func (c *Client) ListActionInvocations(ctx context.Context, opts *ListActionInvo
 		if opts.JobID != "" {
 			params.JobId = &opts.JobID
 		}
-		if opts.EnvironmentID != "" {
-			params.EnvironmentId = &opts.EnvironmentID
+		if opts.ComputerID != "" {
+			params.ComputerId = &opts.ComputerID
 		}
 		if opts.ActionName != "" {
 			params.ActionName = &opts.ActionName

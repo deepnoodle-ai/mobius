@@ -78,7 +78,9 @@ var overrides = map[string]Override{
 	"createPrincipal": {Skip: true},
 
 	// --- skills -----------------------------------------------------------
-	"copySkill": {Command: "copy"},
+	// An empty `project_id` moves the skill out of its project, so the
+	// required-field check must accept "" when the flag is set.
+	"updateSkillProject": {Command: "move", Description: "Move a skill into a project, or out of one with --project-id \"\"", EmptyStringFields: []string{"project_id"}},
 	// Hand-written so `skills import PATH|-` takes the skill document itself
 	// (a Claude Code / Dive-style markdown file) instead of a JSON request
 	// body wrapping it.
@@ -126,6 +128,9 @@ var overrides = map[string]Override{
 	// the destination place.
 	"moveLibraryFolder":  {Command: "move-folder", EmptyStringFields: []string{"new_path"}},
 	"restoreLibraryFile": {Command: "restore", Description: "Restore a file from the trash"},
+	// `copyLibraryFile` would derive to `copy-library-file`; pair with move.
+	"copyLibraryFile":   {Command: "copy", Description: "Copy a file to another place"},
+	"copyLibraryFolder": {Command: "copy-folder", Description: "Copy a folder and every file under it"},
 
 	// --- routines ---------------------------------------------------------
 	"runRoutineNow":               {Command: "run-now"},

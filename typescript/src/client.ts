@@ -563,8 +563,8 @@ export interface ListRolesOptions {
 export interface ListActionInvocationsOptions {
   /** Filter to invocations from a specific job. */
   jobId?: string;
-  /** Filter to invocations executed in a specific environment. */
-  environmentId?: string;
+  /** Filter to invocations executed on a specific Computer. */
+  computerId?: string;
   /** Filter to invocations of a specific action. */
   actionName?: string;
   /** Filter to an immutable custom or organization Action ID. */
@@ -976,7 +976,7 @@ export class Client {
   ): Promise<ActionInvocationListResponse> {
     const path = withQuery("/v1/action-invocations", {
       job_id: opts.jobId,
-      environment_id: opts.environmentId,
+      computer_id: opts.computerId,
       action_name: opts.actionName,
       action_id: opts.actionId,
       definition_scope: opts.definitionScope,

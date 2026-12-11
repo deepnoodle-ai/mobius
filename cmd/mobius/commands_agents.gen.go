@@ -1381,9 +1381,11 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("external-ref", "").Help("Assign-once client identity key, unique within the org. Accepted when the agent has no external_ref, or when it repeats the current value idempotently. Changing an already-set value returns 409."),
 			cli.String("memory-context", "").Help("Replacement automatic memory delivery policy. Send an empty object to clear the stored override and restore the bounded index default. Otherwise `mode` is required (`index`, `full`, or `off`) and `max_bytes` is optional. Accepts JSON, @file, or @-."),
 			cli.Bool("memory-enabled", "").Help("Replacement runtime memory hard gate. It cannot be overridden at invocation time."),
+			cli.String("memory-mode", "").Help("Which memory a project assistant keeps. `project_only`, the default, keeps only the project's memory: the assistant saves there and reads its own shared memory read-only. `project_and_assistant` also keeps the assistant's own memory, as outside a project: what it learns about each person is kept for that person, and a save for everyone goes to the project's memory. Only a project assistant reads it."),
 			cli.String("model", "").Help("Replacement model identifier for agents (any id from `GET /v1/catalog/models`, including slash-bearing OpenRouter catalog ids, or an optionally `provider/`-prefixed id)."),
 			cli.String("model-route", "").Help("Default model route used by built-in messaging and by any turn that does not override the route. Accepts JSON, @file, or @-."),
 			cli.String("name", "").Help("Free-form human-readable label, 1-63 characters; must be unique within the org."),
+			cli.String("project-id", "").Help("Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature."),
 			cli.String("status", "").Help("Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent."),
 			cli.String("system-prompt", "").Help("Replacement system prompt for agents."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
@@ -1446,6 +1448,10 @@ func registerAgentsCommands(app *cli.App) {
 				v := ctx.Bool("memory-enabled")
 				body.MemoryEnabled = &v
 			}
+			if ctx.IsSet("memory-mode") {
+				v := api.AgentMemoryMode(ctx.String("memory-mode"))
+				body.MemoryMode = &v
+			}
 			if ctx.IsSet("model") {
 				v := ctx.String("model")
 				body.Model = &v
@@ -1458,6 +1464,10 @@ func registerAgentsCommands(app *cli.App) {
 			if ctx.IsSet("name") {
 				v := ctx.String("name")
 				body.Name = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				body.ProjectId = &v
 			}
 			if ctx.IsSet("status") {
 				v := api.UpdateAgentRequestStatus(ctx.String("status"))
@@ -1489,7 +1499,7 @@ func registerAgentsCommands(app *cli.App) {
 				v := api.AgentToolPresentation(ctx.String("tool-presentation"))
 				body.ToolPresentation = &v
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("action-selectors") && !ctx.IsSet("color") && !ctx.IsSet("compaction-policy") && !ctx.IsSet("description") && !ctx.IsSet("email-replies") && !ctx.IsSet("expected-updated-at") && !ctx.IsSet("external-ref") && !ctx.IsSet("memory-context") && !ctx.IsSet("memory-enabled") && !ctx.IsSet("model") && !ctx.IsSet("model-route") && !ctx.IsSet("name") && !ctx.IsSet("status") && !ctx.IsSet("system-prompt") && !ctx.IsSet("tag") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timeout-seconds") && !ctx.IsSet("tool-approval-mode") && !ctx.IsSet("tool-presentation") {
+			if ctx.String("file") == "" && !ctx.IsSet("action-selectors") && !ctx.IsSet("color") && !ctx.IsSet("compaction-policy") && !ctx.IsSet("description") && !ctx.IsSet("email-replies") && !ctx.IsSet("expected-updated-at") && !ctx.IsSet("external-ref") && !ctx.IsSet("memory-context") && !ctx.IsSet("memory-enabled") && !ctx.IsSet("memory-mode") && !ctx.IsSet("model") && !ctx.IsSet("model-route") && !ctx.IsSet("name") && !ctx.IsSet("project-id") && !ctx.IsSet("status") && !ctx.IsSet("system-prompt") && !ctx.IsSet("tag") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timeout-seconds") && !ctx.IsSet("tool-approval-mode") && !ctx.IsSet("tool-presentation") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {

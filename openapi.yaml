@@ -387,9 +387,9 @@ paths:
           absent). Cannot be combined with `project_id`.
         schema:
           type: boolean
-      - name: environment_id
+      - name: computer_id
         in: query
-        description: Filter to invocations executed in a specific environment.
+        description: Filter to invocations executed on a specific Computer.
         schema:
           type: string
       - name: action_name
@@ -406,8 +406,8 @@ paths:
         in: query
         description: Action name prefix; the provider or built-in namespace. Matches invocations
           whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in
-          namespace (`mobius`, `environment`), or an MCP server slug. The trailing dot is
-          implied, so `gmail` does not match `gmail_extra.send`.
+          namespace (`mobius`, `computer`), or an MCP server slug. The trailing dot is implied,
+          so `gmail` does not match `gmail_extra.send`.
         schema:
           type: string
       - name: agent_id
@@ -5111,6 +5111,45 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+    patch:
+      operationId: updateSkillProject
+      tags:
+      - skills
+      summary: Update skill project
+      description: 'Moves a skill into a project (`project_id: "prj_..."`), out of its project
+        (`project_id: ""`, becoming private to the caller), or directly between projects.'
+      parameters:
+      - name: skill_id
+        in: path
+        required: true
+        description: Skill ID.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchSkillRequest'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Skill'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteSkill
       tags:
@@ -5136,46 +5175,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/skills/{skill_id}/copy:
-    post:
-      operationId: copySkill
-      tags:
-      - skills
-      summary: Copy a skill into a project
-      description: |-
-        Copies one of the caller's own skills into a project, as a project skill. Everyone who works in the project can read the copy, and every assistant working there follows it. The original stays where it is, and the two are separate afterward. To take it back out, a manager of the project deletes the copy.
-
-        Only the skill's owner copies it: a team skill, or a skill another person shared, is refused. The caller must manage the open project. A project that already has a skill with the same name refuses the copy. A project skill is never copied. Requires the projects feature.
-      parameters:
-      - name: skill_id
-        in: path
-        required: true
-        description: Skill ID.
-        schema:
-          type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/CopySkillRequest'
-      responses:
-        '201':
-          description: The copy, in the project.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Skill'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
   /v1/principals:
     post:
       operationId: createPrincipal
@@ -7060,7 +7059,6 @@ paths:
         description: Only files created by this principal (for example, an assistant's `principal_id`).
           With `latest_only=true`, this matches the creator of the returned current version.
       - $ref: '#/components/parameters/LibraryPlaceParam'
-      - $ref: '#/components/parameters/LibrarySpaceParam'
       - $ref: '#/components/parameters/LibraryProjectParam'
       - $ref: '#/components/parameters/CursorParam'
       - $ref: '#/components/parameters/LimitParam'
@@ -7318,7 +7316,7 @@ paths:
       - library
       summary: List library files
       description: |-
-        Returns the files in the places the caller can read: the company's, their own, and every space whose access list they are on. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed, unless `sort` asks for the newest first.
+        Returns the files in the places the caller can read: the company's, and their own. Optional filters narrow by place, folder, and path substring. Ordered by path so a listing reads like a directory rather than a feed, unless `sort` asks for the newest first.
 
         A project's or a channel's files are listed only when the request names that project or channel. A channel's files are listed only to a person signed in to the app who can read the channel now. For anyone else, and for a channel that does not exist, the list is empty.
       parameters:
@@ -7333,8 +7331,8 @@ paths:
         required: false
         schema:
           type: string
-        description: The space ID, when `place` is `space`, the project ID, when it is `project`,
-          or the channel ID, when it is `channel`.
+        description: The project ID, when `place` is `project`, or the channel ID, when it
+          is `channel`.
       - name: sort
         in: query
         required: false
@@ -7554,9 +7552,9 @@ paths:
       - library
       summary: Move library file
       description: |-
-        Moves a file between places, which is how it is shared or taken back. Moving into the company's files makes the whole lineage readable by every member and detaches the assistant container; it takes the ordinary build permission and `confirm_audience_expansion`, never organization administration. Moving a file the company owns into a person's files takes an administrator, so a file nobody owns cannot be claimed by whoever gets there first. A destination path that is already taken is always refused.
+        Moves a file to another place (your own files, Team, or a project), or to a new path in the same place. The whole lineage moves, and the file takes the new place's audience.
 
-        A move into or out of a project's files follows the delete rule: moving out takes the right to delete the file in the project and goes only to the caller's own files or the company's files, and moving in takes the right to manage the file where it is and to work in the open project. A move in from Team or a space also takes an administrator, unless Everyone is on the project's list. A move out of a project with Everyone on its list into the caller's own files takes an administrator, as a move out of Team does. Every such move needs `confirm_audience_expansion`, because it changes who sees the file; `previewProjectAccessChange` with `move_files` names who gains and who loses access. A file from one person's own account does not move into a project.
+        Two rules decide a move between places. The caller needs the right to change files in both places, and only a person signed in themselves moves files between places. Moving a file out of a shared place also takes someone who manages that place: admins manage Team, and a project is managed by the people who manage it on its access list, the same people who can rename it and change its list. Moving out of the caller's own files needs nothing more. A move inside one place takes only the change right. A destination path that is already taken is refused, and a chat's files do not move between places.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
       requestBody:
@@ -7746,7 +7744,7 @@ paths:
       description: |-
         Renames a folder or moves it under another folder in the same place, or, with `to_place`, moves it to another place. Every file and subfolder in it moves together, files in the trash included, or none do. Refused when the new path is already a folder or a file, and when a moved file would land where a file in the trash still is; that refusal names the trashed file.
 
-        A move to another place follows the file move's rules: the caller needs the right to change files in both places, a move that narrows who sees the files (out of the company's files into a space, or into the caller's own files) takes an administrator who is in the space, and a move that lets more people see the files needs `confirm_audience_expansion`. A move into or out of a project follows the file move's project rule and always needs `confirm_audience_expansion`.
+        A move to another place follows the file move's two rules: the caller needs the right to change files in both places, and moving out of a shared place (Team or a project) takes someone who manages it. Every file in the folder is in the same place, so one answer covers the whole folder.
       requestBody:
         required: true
         content:
@@ -7756,6 +7754,72 @@ paths:
       responses:
         '200':
           description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFolderChangeResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/library/files/{file_id}/copy:
+    post:
+      operationId: copyLibraryFile
+      tags:
+      - library
+      summary: Copy library file
+      description: |-
+        Makes a copy of a file in a place where the caller can add files. Anyone who can open the file can copy it. The original stays where it is, with the same audience. The copy is a new file with the destination's audience, made by the caller, holding only the version readers get now. It records the file it was made from as a `copy` made-from link.
+
+        A destination path that is already taken gets a free name instead: `report.pdf` becomes `report (2).pdf`. Only a person signed in themselves copies a file into another place; an assistant, a routine, or an API key cannot. A file in the trash is not copied.
+      parameters:
+      - $ref: '#/components/parameters/LibraryFileIdParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyLibraryFileRequest'
+      responses:
+        '201':
+          description: The copy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LibraryFile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /v1/library/folders/copy:
+    post:
+      operationId: copyLibraryFolder
+      tags:
+      - library
+      summary: Copy library folder
+      description: |-
+        Copies every file below a folder that is not in the trash, at the same paths below the new folder, along with its empty folders, into a place where the caller can add files. It follows the file copy's rules. Either every file is copied or none is.
+
+        When `new_path` is already a folder or a file in the destination, the copy gets a free name instead: `reports` becomes `reports (2)`. A folder with more than 200 files is refused; copy its subfolders one at a time.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CopyLibraryFolderRequest'
+      responses:
+        '201':
+          description: The copy
           content:
             application/json:
               schema:
@@ -8027,11 +8091,11 @@ components:
       description: Organization ID.
       schema:
         type: string
-    EnvironmentIDParam:
-      name: environment_id
+    ComputerIDParam:
+      name: computer_id
       in: path
       required: true
-      description: Environment ID.
+      description: Computer ID.
       schema:
         type: string
     SignInIDParam:
@@ -8266,17 +8330,10 @@ components:
         - project
       description: Narrows the listing to one section of the Library. `company` is the company's
         files, which everyone in the organization can read. `personal` is the caller's own
-        files, which only the caller can read. `space` is a space, named by `space_id`, which
-        only its people can read. `project` is a project's files, named by `project_id`, which
-        only the people who reach the project can read. Omit it to list every section the
-        caller can read; that never includes project files.
-    LibrarySpaceParam:
-      name: space_id
-      in: query
-      required: false
-      schema:
-        type: string
-      description: The space ID, when `place` is `space`.
+        files, which only the caller can read. `project` is a project's files, named by `project_id`,
+        which only the people who reach the project can read. Omit it to list every section
+        the caller can read; that never includes project files. `space` is refused; it stays
+        listed for installed apps.
     LibraryProjectParam:
       name: project_id
       in: query
@@ -8307,7 +8364,7 @@ components:
       required: false
       schema:
         type: string
-      description: The space ID, when `place` is `space`, or the project ID, when it is `project`.
+      description: The project ID, when `place` is `project`.
     GroupID:
       name: group_id
       in: path
@@ -8320,13 +8377,6 @@ components:
       in: path
       required: true
       description: The person.
-      schema:
-        type: string
-    SpaceID:
-      name: space_id
-      in: path
-      required: true
-      description: The space's ID.
       schema:
         type: string
     AppVersionHeader:
@@ -8533,7 +8583,7 @@ components:
       additionalProperties: false
       required:
       - kind
-      description: The human, team, or Library space responsible for this resource.
+      description: The human or team responsible for this resource.
       properties:
         kind:
           type: string
@@ -8541,13 +8591,13 @@ components:
           - person
           - team
           - space
-          description: '`space` is returned only for files in a Library space; no request
-            may ask for it.'
+          description: '`space` is never returned and every request that names it is refused.
+            It stays listed only so installed apps built when Library spaces existed still
+            read this schema.'
         id:
           type: string
           nullable: true
-          description: Human principal ID when kind is person, the space's ID when kind is
-            space; null for the team.
+          description: Human principal ID when kind is person; null for the team.
     ResourceVisibility:
       type: string
       enum:
@@ -8578,12 +8628,10 @@ components:
       - shared_with_group
       - team
       - someone_else
-      - space
       description: 'Employee-facing effective ownership and audience posture for the current
         caller. `shared_with_everyone` is a person''s thing the whole organization can see,
         whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant,
-        or a routine shown to named people. `space` is a file in a Library space, which only
-        the people the space reaches see.'
+        or a routine shown to named people.'
     ResourceControls:
       type: object
       additionalProperties: false
@@ -8633,10 +8681,10 @@ components:
       - work
       - manage
       description: What an access list entry lets its people do. `work` sees everything in
-        the space or project and works with it, as org role allows. `manage` can work, and
-        also renames it, changes its access list, and deletes a space or closes a project.
-        On a group, `manage` means the group's managers manage and its other members work.
-        On Everyone, `manage` means the admins manage.
+        the project and works with it, as org role allows. `manage` can work, and also renames
+        it, changes its access list, and closes it. On a group, `manage` means the group's
+        managers manage and its other members work. On Everyone, `manage` means the admins
+        manage.
     AccessSubjectKind:
       type: string
       enum:
@@ -8652,12 +8700,11 @@ components:
       - kind
       - role
       - name
-      description: One entry on a space's or a project's access list.
+      description: One entry on a project's access list.
       properties:
         id:
           type: string
-          description: The entry's ID. Empty for a private space's person before the list
-            is first changed.
+          description: The entry's ID.
         kind:
           $ref: '#/components/schemas/AccessSubjectKind'
         role:
@@ -8708,8 +8755,8 @@ components:
       - display_name
       - role
       - via_groups
-      description: One person a space or project reaches, their role, and why. People reached
-        only through Everyone are not listed; the Everyone entry stands for them.
+      description: One person a project reaches, their role, and why. People reached only
+        through Everyone are not listed; the Everyone entry stands for them.
       properties:
         principal_id:
           type: string
@@ -9029,6 +9076,17 @@ components:
         matched by their verified email; it is the default. `anyone` also answers people outside
         that audience; those conversations run without company accounts and cannot send email,
         call webhooks, or take destructive actions.
+    AgentMemoryMode:
+      type: string
+      enum:
+      - project_only
+      - project_and_assistant
+      x-open-enum: true
+      description: 'Which memory a project assistant keeps. `project_only`, the default, keeps
+        only the project''s memory: the assistant saves there and reads its own shared memory
+        read-only. `project_and_assistant` also keeps the assistant''s own memory, as outside
+        a project: what it learns about each person is kept for that person, and a save for
+        everyone goes to the project''s memory. Only a project assistant reads it.'
     Agent:
       type: object
       additionalProperties: false
@@ -9174,6 +9232,8 @@ components:
             notifications to the agent.
         email_replies:
           $ref: '#/components/schemas/AgentEmailReplies'
+        memory_mode:
+          $ref: '#/components/schemas/AgentMemoryMode'
         tags:
           $ref: '#/components/schemas/TagMap'
           description: Free-form labels used for filtering, ownership, or automation.
@@ -10427,9 +10487,9 @@ components:
         job_id:
           type: string
           description: Job that triggered this invocation, if job-backed.
-        environment_id:
+        computer_id:
           type: string
-          description: Environment that executed this invocation, if environment-backed.
+          description: Computer that executed this invocation, if it ran on one.
         step_name:
           type: string
           description: Name of the step that triggered this invocation.
@@ -12995,9 +13055,9 @@ components:
       - computer_name
       - site
       description: 'A sign-in request''s card: an assistant needs a sign-in for `site` on
-        the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer
-        the interaction''s `outcome` question with `saved`; Dismiss answers `dismissed`. The
-        password never goes in the answer.'
+        the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the
+        interaction''s `outcome` question with `saved`; Dismiss answers `dismissed`. The password
+        never goes in the answer.'
       properties:
         computer_id:
           type: string
@@ -13057,6 +13117,15 @@ components:
         account:
           type: string
           description: The account the call runs on, from the resolved connection.
+        from:
+          type: string
+          description: The address the message goes out from, when Mobius sets it rather than
+            the account. A shared inbox reply goes out from its Reply as address.
+        editable_text:
+          type: boolean
+          description: True when the approver may change `body_text` before approving, by
+            sending `edited_text` with the approval. Only a shared inbox reply that is alone
+            on its card sets it.
         recipients:
           type: array
           items:
@@ -13076,6 +13145,11 @@ components:
           items:
             type: string
           description: Names of the files the message carries.
+        send_at:
+          type: string
+          description: When a scheduled send goes out, as an RFC 3339 time in UTC. Absent
+            for a send that goes out as soon as it is approved. A value that is not a valid
+            time is shown as the call wrote it.
         warnings:
           type: array
           description: Plain cautions about the call, such as an address that mixes alphabets.
@@ -13571,6 +13645,12 @@ components:
             tool calls. An approval Mobius opened for held tool calls refuses every answer
             without it. An external agent's permission prompt refuses an approval without
             it, and accepts a denial.
+        edited_text:
+          type: string
+          maxLength: 20000
+          description: Text that replaces the held message's text when the person approves.
+            Accepted only on an approval whose held call has `editable_text` set (a shared
+            inbox reply), and only with an approve answer.
     CancelInteractionRequest:
       type: object
       additionalProperties: false
@@ -14239,6 +14319,13 @@ components:
             otherwise it returns 409 with code `agent_changed` and saves nothing. Required
             when the request replaces `system_prompt` or `action_selectors`; without it those
             requests return 400 with code `agent_version_required`.
+        project_id:
+          type: string
+          description: 'Move the assistant into this project (from outside or directly from
+            another project), or send an empty string to move a project assistant out of its
+            project so it becomes private to the caller. Send `project_id` alone: with any
+            other field the request is refused with `400 bad_request`. Requires the projects
+            feature.'
         name:
           type: string
           description: Free-form human-readable label, 1-63 characters; must be unique within
@@ -14307,6 +14394,9 @@ components:
         email_replies:
           $ref: '#/components/schemas/AgentEmailReplies'
           description: Replacement setting for whose mail the agent answers by email.
+        memory_mode:
+          $ref: '#/components/schemas/AgentMemoryMode'
+          description: Replacement setting for which memory a project assistant keeps.
         memory_context:
           $ref: '#/components/schemas/UpdateMemoryContextPolicy'
         tool_approval_mode:
@@ -16148,11 +16238,8 @@ components:
             invalid_argument` with `details.argument = model_override`.
         project_id:
           type: string
-          description: 'Move the chat into this project. Only the owner''s own private chat
-            moves, and only from no project: a chat already in another project is refused
-            with `409 conflict`, because a chat never moves between projects. Sending the
-            project the chat is already in changes nothing. Requires the projects feature
-            and a project the caller may open.'
+          description: 'Deprecated: chats do not move into or out of projects. Sending `project_id`
+            on `updateSession` is refused with `409 conflict`.'
     SessionTranscriptMessage:
       type: object
       additionalProperties: false
@@ -18169,22 +18256,12 @@ components:
           description: Only a person may change this. An agent manager receives 403.
         project_id:
           type: string
-          description: 'Move the routine into this project. The project then holds it, as
-            it holds a routine made there: everyone in the project sees it, and its runs use
-            only company accounts granted to the whole team. Only a routine in no project
-            moves: a routine already in another project is refused with `409 conflict`, because
-            a routine never moves between projects or out of one. Sending the project the
-            routine is already in changes nothing. Only the owner moves a person''s routine,
-            and they become responsible for it; only an Admin moves a team routine, which
-            keeps the responsible people who work in the project. The caller must be able
-            to add work to the project, which must be open. The routine keeps its assistant,
-            which must be a team assistant, as for a routine made in the project. It keeps
-            its accounts, which are not granted or widened. A routine whose assistant does
-            not qualify, or that starts on an event, posts its results to a chat app, uses
-            an account in a person''s own name, or uses a company account its assistant may
-            use only for some people, is refused with `409 conflict`, naming what to change.
-            Send it alone: with any other field the request is refused with `400 bad_request`.
-            Requires the projects feature.'
+          description: 'Move the routine into this project (from outside or directly from
+            another project), or send an empty string to move it out of its project so it
+            becomes the caller''s own private routine. Moving out of a project requires managing
+            the open source project; moving into a project requires working in the open target
+            project. Send it alone: with any other field the request is refused with `400
+            bad_request`. Requires the projects feature.'
     Routine:
       type: object
       additionalProperties: false
@@ -18826,7 +18903,7 @@ components:
         - github.create_review_comment
         tags:
           owner: product
-    CopySkillRequest:
+    PatchSkillRequest:
       type: object
       additionalProperties: false
       required:
@@ -18834,8 +18911,8 @@ components:
       properties:
         project_id:
           type: string
-          minLength: 1
-          description: The project to copy the skill into.
+          description: Target project ID to move the skill into, or empty string to move the
+            skill out of its project so it becomes private to the caller.
     ImportSkillRequest:
       type: object
       additionalProperties: false
@@ -19301,8 +19378,8 @@ components:
         project_id:
           type: string
           description: 'Project the table belongs to. Absent for a table in no project. A
-            project''s table is the project''s: only people who reach the project see it,
-            and it never moves out.'
+            project''s table is held by the project: only people who reach the project see
+            it.'
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -19510,16 +19587,12 @@ components:
             column settings are immutable after creation; newly added columns must be optional.
         project_id:
           type: string
-          description: 'Move the table into this project. The project then owns it, as it
-            owns a table made there: only people who reach the project see it, and the caller
-            manages its setup there. Only a table in no project moves: a table already in
-            another project is refused with `409 conflict`, because a table never moves between
-            projects or out of one. Sending the project the table is already in changes nothing.
-            The caller must be able to manage the table and to add work to the project, which
-            must be open. A table with another table of its name in the project, a synced
-            table, or a table whose links would cross the project''s boundary is refused with
-            `409 conflict`. Send it alone: with any other field the request is refused with
-            `400 bad_request`. Requires the projects feature.'
+          description: 'Move the table into this project (from outside or directly from another
+            project), or send an empty string to move it out of its project so it becomes
+            the caller''s own private table. Moving out of a project requires managing the
+            open source project; moving into a project requires working in the open target
+            project. Send it alone: with any other field the request is refused with `400
+            bad_request`. Requires the projects feature.'
     TableRow:
       type: object
       additionalProperties: false
@@ -21349,13 +21422,12 @@ components:
           description: Optional audience. Omit to keep the upload private.
         space_id:
           type: string
-          description: Upload into this space. The caller must reach it and be able to change
-            its files. `owner` and `visibility` must then be omitted.
+          description: Refused when set. It stays listed for installed apps built when Library
+            spaces existed.
         project_id:
           type: string
           description: Upload into this project's files. The caller must be able to put work
-            into the project, and it must be open. `owner`, `visibility`, and `space_id` must
-            then be omitted.
+            into the project, and it must be open. `owner` and `visibility` must then be omitted.
         convert:
           type: string
           enum:
@@ -21475,12 +21547,10 @@ components:
       - person
       - space
       - project
-      description: Which place a file is in. `team` is the company's files, identical for
-        every member; `person` is one person's own; `space` is a space, which only the people
-        on its access list can see (or, for a private space, only its person); `project` is
-        a project's files, which only the people who reach the project can see. A listing
-        or search names a project to reach its files. It is the same vocabulary as resource
-        ownership, because it is the same distinction.
+      description: |-
+        Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+
+        `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
     LibraryPlaceSection:
       type: string
       x-open-enum: true
@@ -21490,9 +21560,10 @@ components:
       - space
       - project
       - channel
-      description: 'Which section of the Library a file is in: the kinds of `LibraryPlaceKind`,
-        plus `channel`, a channel''s files, which only the people who can read the channel
-        see. Treat a section you do not know as a place you cannot open.'
+      description: 'Which section of the Library a file is in: `team`, `person`, `project`,
+        or `channel`, a channel''s files, which only the people who can read the channel see.
+        `space` is never returned and every request that names it is refused; it stays listed
+        for installed apps. Treat a section you do not know as a place you cannot open.'
     LibraryFileSort:
       type: string
       x-open-enum: true
@@ -21512,14 +21583,13 @@ components:
           $ref: '#/components/schemas/LibraryPlaceSection'
         id:
           type: string
-          description: The person whose files these are, for `person`, the space ID, for `space`,
-            the project ID, for `project`, or the channel ID, when `section` is `channel`.
-            Absent for `team`, which belongs to the organization rather than a person. `kind`
-            cannot name a channel, so a channel's file reports `space` there, the closest
-            kind; read `section` first.
+          description: The person whose files these are, for `person`, the project ID, for
+            `project`, or the channel ID, when `section` is `channel`. Absent for `team`,
+            which belongs to the organization rather than a person. `kind` cannot name a channel,
+            so a channel's file reports `space` there; read `section` first.
         name:
           type: string
-          description: The space's name, for `space`, or the project's, for `project`.
+          description: The project's name, for `project`.
         display_path:
           type: string
           description: 'The address as the Library shows it: `My files/reports/q3.md` for
@@ -21593,10 +21663,12 @@ components:
       enum:
       - narration
       - export
+      - copy
       description: 'What the made file is to its source. `narration`: the saved audio of a
         document read aloud. `export`: the source rendered in another format, such as a PDF
-        of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link
-        without kind-specific details.'
+        of a DOCX or an image of a diagram. `copy`: a copy of the source''s version at the
+        time, made with Make a copy. Ignore a kind you do not know and show the link without
+        kind-specific details.'
     LibraryMadeFileLinkSourceState:
       type: string
       x-open-enum: true
@@ -21872,20 +21944,15 @@ components:
           allOf:
           - $ref: '#/components/schemas/LibraryPlaceKind'
           description: 'Where the file goes: `team` for the company''s files, `person` for
-            one person''s own, `space` for a space, `project` for a project''s files.'
+            one person''s own, `project` for a project''s files.'
         place_id:
           type: string
           description: Whose files, when `place` is `person`. Defaults to the caller's own;
-            another person's is refused. The space ID when `place` is `space`, the project
-            ID when it is `project`.
+            another person's is refused. The project ID when `place` is `project`.
         path:
           type: string
           maxLength: 256
           description: An address in the destination. Defaults to the path it already has.
-        confirm_audience_expansion:
-          type: boolean
-          description: 'Required when the move lets more people see the file: into the company''s
-            files, or into a space with someone who could not see it before.'
     LibraryFileContent:
       type: object
       additionalProperties: false
@@ -21956,8 +22023,7 @@ components:
           description: Where the folder goes. `person` is always the caller's own files.
         place_id:
           type: string
-          description: The space ID, when `place` is `space`, or the project ID, when it is
-            `project`.
+          description: The project ID, when `place` is `project`.
         path:
           type: string
           maxLength: 256
@@ -21980,8 +22046,7 @@ components:
           description: Whose folder. `person` is always the caller's own files.
         place_id:
           type: string
-          description: The space ID, when `place` is `space`, or the project ID, when it is
-            `project`.
+          description: The project ID, when `place` is `project`.
         path:
           type: string
           maxLength: 256
@@ -22000,13 +22065,7 @@ components:
             is always the caller's own files.
         to_place_id:
           type: string
-          description: The space ID, when `to_place` is `space`, or the project ID, when it
-            is `project`.
-        confirm_audience_expansion:
-          type: boolean
-          description: 'Required when a move to another place lets more people see the files:
-            into the company''s files, or into a space with someone who could not see them
-            before.'
+          description: The project ID, when `to_place` is `project`.
       example:
         place: team
         path: reports
@@ -22045,6 +22104,64 @@ components:
         path: reports
         new_path: archive/reports-2026
         file_count: 12
+    CopyLibraryFileRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - place
+      properties:
+        place:
+          allOf:
+          - $ref: '#/components/schemas/LibraryPlaceKind'
+          description: 'Where the copy goes: `team` for the company''s files, `person` for
+            the caller''s own, `project` for a project''s files.'
+        place_id:
+          type: string
+          description: The project ID when `place` is `project`. Another person's files are
+            refused.
+        path:
+          type: string
+          maxLength: 256
+          description: An address in the destination. Defaults to the path the file has now.
+      example:
+        place: person
+    CopyLibraryFolderRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - place
+      - path
+      - new_path
+      properties:
+        place:
+          allOf:
+          - $ref: '#/components/schemas/LibraryPlaceKind'
+          description: Whose folder. `person` is always the caller's own files.
+        place_id:
+          type: string
+          description: The project ID, when `place` is `project`.
+        path:
+          type: string
+          maxLength: 256
+          description: The folder to copy, as a relative path.
+        new_path:
+          type: string
+          maxLength: 256
+          description: The folder the copy becomes in the destination. A name that is taken
+            gets a free one.
+        to_place:
+          allOf:
+          - $ref: '#/components/schemas/LibraryPlaceKind'
+          description: Copy the folder to another place. Omit to copy within `place`. `person`
+            is always the caller's own files.
+        to_place_id:
+          type: string
+          description: The project ID, when `to_place` is `project`.
+      example:
+        place: team
+        path: reports
+        new_path: reports
+        to_place: person
     ProjectTypeRef:
       type: object
       additionalProperties: false

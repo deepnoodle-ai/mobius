@@ -260,6 +260,7 @@ func registerInteractionsCommands(app *cli.App) {
 			cli.String("action", "").Help("Operation to perform through the canonical response endpoint. `submit` answers the interaction."),
 			cli.String("answers", "").Help("[required] The responder's complete answer set. Required for `submit`. Every required question must be answered; there is no partial submit. Accepts JSON, @file, or @-."),
 			cli.String("comment", "").Help("Optional free-text comment accompanying the action. Available on every interaction kind and never gated by the spec; the responder may always attach reasoning, caveats, or follow-up notes alongside their answers. It is one note per response, not per question."),
+			cli.String("edited-text", "").Help("Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer."),
 			cli.Bool("held-card-seen", "").Help("Send true only from a view that shows the full details of the held tool calls. An approval Mobius opened for held tool calls refuses every answer without it. An external agent's permission prompt refuses an approval without it, and accepts a denial."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -288,6 +289,10 @@ func registerInteractionsCommands(app *cli.App) {
 			if ctx.IsSet("comment") {
 				v := ctx.String("comment")
 				body.Comment = &v
+			}
+			if ctx.IsSet("edited-text") {
+				v := ctx.String("edited-text")
+				body.EditedText = &v
 			}
 			if ctx.IsSet("held-card-seen") {
 				v := ctx.Bool("held-card-seen")

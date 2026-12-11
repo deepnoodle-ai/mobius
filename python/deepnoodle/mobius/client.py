@@ -212,7 +212,7 @@ class ListActionInvocationsOptions:
     """Filters for the org's action invocation audit records."""
 
     job_id: str | None = None
-    environment_id: str | None = None
+    computer_id: str | None = None
     action_name: str | None = None
     action_id: str | None = None
     # Scope that owns the selected definition: "platform" or "custom".
