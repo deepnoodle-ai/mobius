@@ -38,7 +38,7 @@ test("client: listActionInvocations encodes every filter", async () => {
     async (client) => {
       await client.listActionInvocations({
         jobId: "job_1",
-        environmentId: "env_1",
+        computerId: "cmp_1",
         actionName: "crm.sync",
         actionId: "act_1",
         definitionScope: "custom",
@@ -55,7 +55,7 @@ test("client: listActionInvocations encodes every filter", async () => {
   assert.deepEqual(queries, [
     {
       job_id: "job_1",
-      environment_id: "env_1",
+      computer_id: "cmp_1",
       action_name: "crm.sync",
       action_id: "act_1",
       definition_scope: "custom",

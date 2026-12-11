@@ -21,7 +21,7 @@ func TestListActionInvocationsEncodesEveryFilter(t *testing.T) {
 
 	_, err := c.ListActionInvocations(context.Background(), &ListActionInvocationsOptions{
 		JobID:           "job_1",
-		EnvironmentID:   "env_1",
+		ComputerID:      "cmp_1",
 		ActionName:      "crm.sync",
 		ActionID:        "act_1",
 		DefinitionScope: api.ListActionInvocationsParamsDefinitionScopeCustom,
@@ -37,7 +37,7 @@ func TestListActionInvocationsEncodesEveryFilter(t *testing.T) {
 	}
 	want := map[string]string{
 		"job_id":           "job_1",
-		"environment_id":   "env_1",
+		"computer_id":      "cmp_1",
 		"action_name":      "crm.sync",
 		"action_id":        "act_1",
 		"definition_scope": "custom",

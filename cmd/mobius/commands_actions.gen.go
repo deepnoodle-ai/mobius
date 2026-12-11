@@ -111,10 +111,10 @@ func registerActionsCommands(app *cli.App) {
 			cli.String("job-id", "").Help("Filter to invocations from a specific job."),
 			cli.String("project-id", "").Help("List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`."),
 			cli.Bool("org-only", "").Help("When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`."),
-			cli.String("environment-id", "").Help("Filter to invocations executed in a specific environment."),
+			cli.String("computer-id", "").Help("Filter to invocations executed on a specific Computer."),
 			cli.String("action-name", "").Help("Filter to invocations of a specific action."),
 			cli.String("action-id", "").Help("Filter to an immutable custom Action ID."),
-			cli.String("integration", "").Help("Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `environment`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`."),
+			cli.String("integration", "").Help("Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `computer`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`."),
 			cli.String("agent-id", "").Help("Filter to invocations made by a specific agent."),
 			cli.String("started-after", "").Help("Only include invocations started at or after this time (inclusive). Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
 			cli.String("started-before", "").Help("Only include invocations started strictly before this time (exclusive). Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
@@ -153,9 +153,9 @@ func registerActionsCommands(app *cli.App) {
 				v := ctx.Bool("org-only")
 				params.OrgOnly = &v
 			}
-			if ctx.IsSet("environment-id") {
-				v := ctx.String("environment-id")
-				params.EnvironmentId = &v
+			if ctx.IsSet("computer-id") {
+				v := ctx.String("computer-id")
+				params.ComputerId = &v
 			}
 			if ctx.IsSet("action-name") {
 				v := ctx.String("action-name")

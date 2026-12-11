@@ -49,7 +49,7 @@ class ErrorResponse(BaseModel):
 
 class Kind(StrEnum):
     """
-    `space` is returned only for files in a Library space; no request may ask for it.
+    `space` is never returned and every request that names it is refused. It stays listed only so installed apps built when Library spaces existed still read this schema.
     """
 
     person = 'person'
@@ -59,7 +59,7 @@ class Kind(StrEnum):
 
 class ResourceOwner(BaseModel):
     """
-    The human, team, or Library space responsible for this resource.
+    The human or team responsible for this resource.
     """
 
     model_config = ConfigDict(
@@ -67,11 +67,10 @@ class ResourceOwner(BaseModel):
     )
     kind: Kind = Field(
         ...,
-        description='`space` is returned only for files in a Library space; no request may ask for it.',
+        description='`space` is never returned and every request that names it is refused. It stays listed only so installed apps built when Library spaces existed still read this schema.',
     )
     id: str | None = Field(
-        None,
-        description="Human principal ID when kind is person, the space's ID when kind is space; null for the team.",
+        None, description='Human principal ID when kind is person; null for the team.'
     )
 
 
@@ -102,7 +101,7 @@ class ResourceContainer(BaseModel):
 
 class ResourcePosture(StrEnum):
     """
-    Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people. `space` is a file in a Library space, which only the people the space reaches see.
+    Employee-facing effective ownership and audience posture for the current caller. `shared_with_everyone` is a person's thing the whole organization can see, whoever owns it. `shared_with_group` is a thing only named people reach: a group assistant, or a routine shown to named people.
     """
 
     only_you = 'only_you'
@@ -110,7 +109,6 @@ class ResourcePosture(StrEnum):
     shared_with_group = 'shared_with_group'
     team = 'team'
     someone_else = 'someone_else'
-    space = 'space'
 
 
 class ResourceControls(BaseModel):
@@ -157,7 +155,7 @@ class ViewerActions(BaseModel):
 
 class AccessRole(StrEnum):
     """
-    What an access list entry lets its people do. `work` sees everything in the space or project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and deletes a space or closes a project. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+    What an access list entry lets its people do. `work` sees everything in the project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and closes it. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
     """
 
     work = 'work'
@@ -176,16 +174,13 @@ class AccessSubjectKind(StrEnum):
 
 class AccessEntry(BaseModel):
     """
-    One entry on a space's or a project's access list.
+    One entry on a project's access list.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: str = Field(
-        ...,
-        description="The entry's ID. Empty for a private space's person before the list is first changed.",
-    )
+    id: str = Field(..., description="The entry's ID.")
     kind: AccessSubjectKind
     role: AccessRole
     group_id: str | None = Field(
@@ -224,7 +219,7 @@ class AccessGroupReach(BaseModel):
 
 class AccessPerson(BaseModel):
     """
-    One person a space or project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+    One person a project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
     """
 
     model_config = ConfigDict(
@@ -529,6 +524,15 @@ class AgentEmailReplies(StrEnum):
     anyone = 'anyone'
 
 
+class AgentMemoryMode(StrEnum):
+    """
+    Which memory a project assistant keeps. `project_only`, the default, keeps only the project's memory: the assistant saves there and reads its own shared memory read-only. `project_and_assistant` also keeps the assistant's own memory, as outside a project: what it learns about each person is kept for that person, and a save for everyone goes to the project's memory. Only a project assistant reads it.
+    """
+
+    project_only = 'project_only'
+    project_and_assistant = 'project_and_assistant'
+
+
 class Agent(BaseModel):
     """
     AI actor identity. An agent IS a principal (its permissions are role assignments on that principal) with instructions, configuration, and session presence.
@@ -635,6 +639,7 @@ class Agent(BaseModel):
         description='Inbox address provisioned via POST /v1/agents/{resource_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent.',
     )
     email_replies: AgentEmailReplies
+    memory_mode: AgentMemoryMode | None = None
     tags: TagMap | None = Field(
         None,
         description='Free-form labels used for filtering, ownership, or automation.',
@@ -1598,9 +1603,8 @@ class ActionInvocationEntry(BaseModel):
     job_id: str | None = Field(
         None, description='Job that triggered this invocation, if job-backed.'
     )
-    environment_id: str | None = Field(
-        None,
-        description='Environment that executed this invocation, if environment-backed.',
+    computer_id: str | None = Field(
+        None, description='Computer that executed this invocation, if it ran on one.'
     )
     step_name: str | None = Field(
         None, description='Name of the step that triggered this invocation.'
@@ -3576,7 +3580,7 @@ class ComputerTakeoverRequest(BaseModel):
 
 class BrowserSignInRequest(BaseModel):
     """
-    A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createEnvironmentSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+    A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
     """
 
     model_config = ConfigDict(
@@ -3753,6 +3757,11 @@ class RespondToInteractionRequest(BaseModel):
     held_card_seen: bool | None = Field(
         None,
         description="Send true only from a view that shows the full details of the held tool calls. An approval Mobius opened for held tool calls refuses every answer without it. An external agent's permission prompt refuses an approval without it, and accepts a denial.",
+    )
+    edited_text: str | None = Field(
+        None,
+        description="Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer.",
+        max_length=20000,
     )
 
 
@@ -4202,6 +4211,10 @@ class UpdateAgentRequest(BaseModel):
         None,
         description="The agent's `updated_at` as the caller last read it. When set, the update saves only if the agent is unchanged since then, compared to the microsecond; otherwise it returns 409 with code `agent_changed` and saves nothing. Required when the request replaces `system_prompt` or `action_selectors`; without it those requests return 400 with code `agent_version_required`.",
     )
+    project_id: str | None = Field(
+        None,
+        description='Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.',
+    )
     name: str | None = Field(
         None,
         description='Free-form human-readable label, 1-63 characters; must be unique within the org.',
@@ -4261,6 +4274,10 @@ class UpdateAgentRequest(BaseModel):
     email_replies: AgentEmailReplies | None = Field(
         None,
         description='Replacement setting for whose mail the agent answers by email.',
+    )
+    memory_mode: AgentMemoryMode | None = Field(
+        None,
+        description='Replacement setting for which memory a project assistant keeps.',
     )
     memory_context: UpdateMemoryContextPolicy | None = None
     tool_approval_mode: ToolApprovalMode | None = Field(
@@ -5561,7 +5578,7 @@ class UpdateSessionRequest(BaseModel):
     )
     project_id: str | None = Field(
         None,
-        description="Move the chat into this project. Only the owner's own private chat moves, and only from no project: a chat already in another project is refused with `409 conflict`, because a chat never moves between projects. Sending the project the chat is already in changes nothing. Requires the projects feature and a project the caller may open.",
+        description='Deprecated: chats do not move into or out of projects. Sending `project_id` on `updateSession` is refused with `409 conflict`.',
     )
 
 
@@ -6823,12 +6840,13 @@ class SkillRequest(BaseModel):
     tags: TagMap | None = Field(None, description='Labels to apply to the skill.')
 
 
-class CopySkillRequest(BaseModel):
+class PatchSkillRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
     project_id: str = Field(
-        ..., description='The project to copy the skill into.', min_length=1
+        ...,
+        description='Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller.',
     )
 
 
@@ -8314,11 +8332,11 @@ class CreateArtifactRequest(BaseModel):
     )
     space_id: str | None = Field(
         None,
-        description='Upload into this space. The caller must reach it and be able to change its files. `owner` and `visibility` must then be omitted.',
+        description='Refused when set. It stays listed for installed apps built when Library spaces existed.',
     )
     project_id: str | None = Field(
         None,
-        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner`, `visibility`, and `space_id` must then be omitted.",
+        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.",
     )
     convert: Convert | None = Field(
         None,
@@ -8422,7 +8440,9 @@ class ArtifactVersionList(BaseModel):
 
 class LibraryPlaceKind(StrEnum):
     """
-    Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `space` is a space, which only the people on its access list can see (or, for a private space, only its person); `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+    Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+
+    `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
     """
 
     team = 'team'
@@ -8433,7 +8453,7 @@ class LibraryPlaceKind(StrEnum):
 
 class LibraryPlaceSection(StrEnum):
     """
-    Which section of the Library a file is in: the kinds of `LibraryPlaceKind`, plus `channel`, a channel's files, which only the people who can read the channel see. Treat a section you do not know as a place you cannot open.
+    Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
     """
 
     team = 'team'
@@ -8460,12 +8480,9 @@ class LibraryPlace(BaseModel):
     section: LibraryPlaceSection | None = None
     id: str | None = Field(
         None,
-        description="The person whose files these are, for `person`, the space ID, for `space`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there, the closest kind; read `section` first.",
+        description="The person whose files these are, for `person`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there; read `section` first.",
     )
-    name: str | None = Field(
-        None,
-        description="The space's name, for `space`, or the project's, for `project`.",
-    )
+    name: str | None = Field(None, description="The project's name, for `project`.")
     display_path: str | None = Field(
         None,
         description='The address as the Library shows it: `My files/reports/q3.md` for a person\'s file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.',
@@ -8474,11 +8491,12 @@ class LibraryPlace(BaseModel):
 
 class LibraryMadeFileLinkKind(StrEnum):
     """
-    What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. Ignore a kind you do not know and show the link without kind-specific details.
+    What the made file is to its source. `narration`: the saved audio of a document read aloud. `export`: the source rendered in another format, such as a PDF of a DOCX or an image of a diagram. `copy`: a copy of the source's version at the time, made with Make a copy. Ignore a kind you do not know and show the link without kind-specific details.
     """
 
     narration = 'narration'
     export = 'export'
+    copy = 'copy'
 
 
 class LibraryMadeFileLinkSourceState(StrEnum):
@@ -8656,20 +8674,16 @@ class MoveLibraryFileRequest(BaseModel):
     )
     place: LibraryPlaceKind = Field(
         ...,
-        description="Where the file goes: `team` for the company's files, `person` for one person's own, `space` for a space, `project` for a project's files.",
+        description="Where the file goes: `team` for the company's files, `person` for one person's own, `project` for a project's files.",
     )
     place_id: str | None = Field(
         None,
-        description="Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The space ID when `place` is `space`, the project ID when it is `project`.",
+        description="Whose files, when `place` is `person`. Defaults to the caller's own; another person's is refused. The project ID when `place` is `project`.",
     )
     path: str | None = Field(
         None,
         description='An address in the destination. Defaults to the path it already has.',
         max_length=256,
-    )
-    confirm_audience_expansion: bool | None = Field(
-        None,
-        description="Required when the move lets more people see the file: into the company's files, or into a space with someone who could not see it before.",
     )
 
 
@@ -8719,8 +8733,7 @@ class CreateLibraryFolderRequest(BaseModel):
         description="Where the folder goes. `person` is always the caller's own files.",
     )
     place_id: str | None = Field(
-        None,
-        description='The space ID, when `place` is `space`, or the project ID, when it is `project`.',
+        None, description='The project ID, when `place` is `project`.'
     )
     path: str = Field(
         ...,
@@ -8737,8 +8750,7 @@ class MoveLibraryFolderRequest(BaseModel):
         ..., description="Whose folder. `person` is always the caller's own files."
     )
     place_id: str | None = Field(
-        None,
-        description='The space ID, when `place` is `space`, or the project ID, when it is `project`.',
+        None, description='The project ID, when `place` is `project`.'
     )
     path: str = Field(
         ..., description='The folder to move, as a relative path.', max_length=256
@@ -8753,12 +8765,7 @@ class MoveLibraryFolderRequest(BaseModel):
         description="Move the folder to another place. Omit to stay in `place`. `person` is always the caller's own files.",
     )
     to_place_id: str | None = Field(
-        None,
-        description='The space ID, when `to_place` is `space`, or the project ID, when it is `project`.',
-    )
-    confirm_audience_expansion: bool | None = Field(
-        None,
-        description="Required when a move to another place lets more people see the files: into the company's files, or into a space with someone who could not see them before.",
+        None, description='The project ID, when `to_place` is `project`.'
     )
 
 
@@ -8780,6 +8787,52 @@ class LibraryFolderChangeResult(BaseModel):
         description='Files moved by a move, or moved to the trash by a delete. Files already in the trash are not counted for a delete.',
     )
     dry_run: bool | None = Field(None, description='True when nothing was changed.')
+
+
+class CopyLibraryFileRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    place: LibraryPlaceKind = Field(
+        ...,
+        description="Where the copy goes: `team` for the company's files, `person` for the caller's own, `project` for a project's files.",
+    )
+    place_id: str | None = Field(
+        None,
+        description="The project ID when `place` is `project`. Another person's files are refused.",
+    )
+    path: str | None = Field(
+        None,
+        description='An address in the destination. Defaults to the path the file has now.',
+        max_length=256,
+    )
+
+
+class CopyLibraryFolderRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    place: LibraryPlaceKind = Field(
+        ..., description="Whose folder. `person` is always the caller's own files."
+    )
+    place_id: str | None = Field(
+        None, description='The project ID, when `place` is `project`.'
+    )
+    path: str = Field(
+        ..., description='The folder to copy, as a relative path.', max_length=256
+    )
+    new_path: str = Field(
+        ...,
+        description='The folder the copy becomes in the destination. A name that is taken gets a free one.',
+        max_length=256,
+    )
+    to_place: LibraryPlaceKind | None = Field(
+        None,
+        description="Copy the folder to another place. Omit to copy within `place`. `person` is always the caller's own files.",
+    )
+    to_place_id: str | None = Field(
+        None, description='The project ID, when `to_place` is `project`.'
+    )
 
 
 class ProjectTypeRef(BaseModel):
@@ -9185,6 +9238,15 @@ class HeldCallView(BaseModel):
     account: str | None = Field(
         None, description='The account the call runs on, from the resolved connection.'
     )
+    from_: str | None = Field(
+        None,
+        alias='from',
+        description='The address the message goes out from, when Mobius sets it rather than the account. A shared inbox reply goes out from its Reply as address.',
+    )
+    editable_text: bool | None = Field(
+        None,
+        description='True when the approver may change `body_text` before approving, by sending `edited_text` with the approval. Only a shared inbox reply that is alone on its card sets it.',
+    )
     recipients: list[str] | None = None
     subject: str | None = None
     body_text: str | None = Field(
@@ -9197,6 +9259,10 @@ class HeldCallView(BaseModel):
     )
     attachments: list[str] | None = Field(
         None, description='Names of the files the message carries.'
+    )
+    send_at: str | None = Field(
+        None,
+        description='When a scheduled send goes out, as an RFC 3339 time in UTC. Absent for a send that goes out as soon as it is approved. A value that is not a valid time is shown as the call wrote it.',
     )
     warnings: list[str] | None = Field(
         None,
@@ -9805,7 +9871,7 @@ class RoutineUpdateRequest(BaseModel):
     )
     project_id: str | None = Field(
         None,
-        description="Move the routine into this project. The project then holds it, as it holds a routine made there: everyone in the project sees it, and its runs use only company accounts granted to the whole team. Only a routine in no project moves: a routine already in another project is refused with `409 conflict`, because a routine never moves between projects or out of one. Sending the project the routine is already in changes nothing. Only the owner moves a person's routine, and they become responsible for it; only an Admin moves a team routine, which keeps the responsible people who work in the project. The caller must be able to add work to the project, which must be open. The routine keeps its assistant, which must be a team assistant, as for a routine made in the project. It keeps its accounts, which are not granted or widened. A routine whose assistant does not qualify, or that starts on an event, posts its results to a chat app, uses an account in a person's own name, or uses a company account its assistant may use only for some people, is refused with `409 conflict`, naming what to change. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
+        description="Move the routine into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private routine. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
     )
 
 
@@ -11038,7 +11104,7 @@ class Table(BaseModel):
     viewer_actions: ViewerActions | None = None
     project_id: str | None = Field(
         None,
-        description="Project the table belongs to. Absent for a table in no project. A project's table is the project's: only people who reach the project see it, and it never moves out.",
+        description="Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.",
     )
     name: str = Field(
         ...,
@@ -11149,7 +11215,7 @@ class UpdateTableRequest(BaseModel):
     )
     project_id: str | None = Field(
         None,
-        description="Move the table into this project. The project then owns it, as it owns a table made there: only people who reach the project see it, and the caller manages its setup there. Only a table in no project moves: a table already in another project is refused with `409 conflict`, because a table never moves between projects or out of one. Sending the project the table is already in changes nothing. The caller must be able to manage the table and to add work to the project, which must be open. A table with another table of its name in the project, a synced table, or a table whose links would cross the project's boundary is refused with `409 conflict`. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
+        description="Move the table into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private table. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.",
     )
 
 

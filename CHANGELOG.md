@@ -10,6 +10,21 @@ the minor version.
 
 ## [Unreleased]
 
+Breaking: the action-invocations filter is now `computer_id` (was
+`environment_id`), so `ListActionInvocationsOptions` renames that field in all
+three SDKs. `copySkill` (`mobius skills copy`) is gone; use `mobius skills move`.
+
+### Added
+
+- Synced `openapi.yaml` with `mobius-cloud` `main` (`679e587d7`):
+  - Library copies: `copyLibraryFile` and `copyLibraryFolder` (`mobius library copy`, `copy-folder`).
+  - `updateSkillProject` moves a skill into or out of a project (`mobius skills move`).
+  - Agents gain `memory_mode` and `project_id` on update; approvals accept `edited_text`.
+
+### Removed
+
+- Library spaces: the `space_id` filter is gone, and the `space` place is refused (kept in the enum for installed apps).
+
 ## [0.13.0] - 2026-12-10
 
 Breaking: `mobius-cloud` retired the Blueprints endpoints (mobius-cloud #3816).

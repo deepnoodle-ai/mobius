@@ -34,7 +34,7 @@ def test_list_encodes_every_filter() -> None:
     client.list_action_invocations(
         ListActionInvocationsOptions(
             job_id="job_1",
-            environment_id="env_1",
+            computer_id="cmp_1",
             action_name="crm.sync",
             action_id="act_1",
             definition_scope="custom",
@@ -51,7 +51,7 @@ def test_list_encodes_every_filter() -> None:
     assert seen == [
         {
             "job_id": "job_1",
-            "environment_id": "env_1",
+            "computer_id": "cmp_1",
             "action_name": "crm.sync",
             "action_id": "act_1",
             "definition_scope": "custom",

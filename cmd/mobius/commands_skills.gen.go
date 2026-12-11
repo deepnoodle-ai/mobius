@@ -19,42 +19,6 @@ import (
 func registerSkillsCommands(app *cli.App) {
 	skillsGrp := app.Group("skills").Description("Skill templates that shape agent behavior and tool access")
 	skillsGrp.Alias("skill")
-	skillsGrp.Command("copy").
-		Description("Copy a skill into a project").
-		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
-		Flags(
-			cli.String("project-id", "").Help("[required] The project to copy the skill into."),
-			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
-			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
-		).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := ctx.Arg(0)
-			var body api.CopySkillJSONRequestBody
-			if err := readJSONBody(ctx, &body); err != nil {
-				return err
-			}
-			if ctx.IsSet("project-id") {
-				body.ProjectId = ctx.String("project-id")
-			}
-			if body.ProjectId == "" {
-				return fmt.Errorf("--project-id is required (or supply it via --file)")
-			}
-			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
-			}
-			resp, err := client.CopySkillWithResponse(ctx.Context(), p0, body)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "copySkill", resp.StatusCode(), resp.Body)
-		})
-
 	skillsGrp.Command("create").
 		Description("Create skill").
 		Flags(
@@ -62,7 +26,7 @@ func registerSkillsCommands(app *cli.App) {
 			cli.String("description", "").Help("Markdown description of the skill's purpose."),
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
-			cli.String("owner", "").Help("The human, team, or Library space responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("owner", "").Help("The human or team responsible for this resource. Accepts JSON, @file, or @-."),
 			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
 			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
 			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
@@ -203,6 +167,43 @@ func registerSkillsCommands(app *cli.App) {
 			return printResponse(ctx, "listSkills", resp.StatusCode(), resp.Body)
 		})
 
+	skillsGrp.Command("move").
+		Description("Move a skill into a project, or out of one with --project-id \"\"").
+		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
+		Flags(
+			cli.String("project-id", "").Help("[required] Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := ctx.Arg(0)
+			var body api.UpdateSkillProjectJSONRequestBody
+			fileKeys, err := readJSONBodyKeys(ctx, &body)
+			if err != nil {
+				return err
+			}
+			if ctx.IsSet("project-id") {
+				body.ProjectId = ctx.String("project-id")
+			}
+			if !ctx.IsSet("project-id") && !fileKeys["project_id"] {
+				return fmt.Errorf("--project-id is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.UpdateSkillProjectWithResponse(ctx.Context(), p0, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "updateSkillProject", resp.StatusCode(), resp.Body)
+		})
+
 	skillsGrp.Command("update").
 		Description("Update skill").
 		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
@@ -211,7 +212,7 @@ func registerSkillsCommands(app *cli.App) {
 			cli.String("description", "").Help("Markdown description of the skill's purpose."),
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
-			cli.String("owner", "").Help("The human, team, or Library space responsible for this resource. Accepts JSON, @file, or @-."),
+			cli.String("owner", "").Help("The human or team responsible for this resource. Accepts JSON, @file, or @-."),
 			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
 			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
 			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
