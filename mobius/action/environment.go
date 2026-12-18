@@ -1217,15 +1217,20 @@ func commandDir(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// An empty dir is the workspace root: name the folder itself.
+	name := path
+	if strings.TrimSpace(name) == "" {
+		name = dir
+	}
 	info, err := os.Stat(dir)
 	if os.IsNotExist(err) {
-		return "", fmt.Errorf("dir %q does not exist", path)
+		return "", fmt.Errorf("dir %q does not exist", name)
 	}
 	if err != nil {
 		return "", err
 	}
 	if !info.IsDir() {
-		return "", fmt.Errorf("dir %q is not a folder", path)
+		return "", fmt.Errorf("dir %q is not a folder", name)
 	}
 	return dir, nil
 }

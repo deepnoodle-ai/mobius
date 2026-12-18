@@ -222,16 +222,33 @@ func TestEnvironmentBashActionKeepsSmallOutputIntact(t *testing.T) {
 	}
 }
 
-// A dir that does not exist is named as the problem, not reported as a
-// missing bash ("fork/exec /usr/bin/bash: no such file or directory").
-func TestEnvironmentBashActionNamesAMissingDir(t *testing.T) {
-	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", realPath(t, t.TempDir()))
-	_, err := NewEnvironmentBashAction().Execute(testActionContext{Context: context.Background()}, map[string]any{
-		"command": "true",
-		"dir":     "app",
-	})
-	if err == nil || err.Error() != `dir "app" does not exist` {
-		t.Fatalf("err = %v, want the missing dir named", err)
+// Every action that starts a command in dir names a missing dir, or a dir
+// that is a file, instead of reporting a missing program ("fork/exec
+// /usr/bin/bash: no such file or directory").
+func TestEnvironmentCommandActionsNameABadDir(t *testing.T) {
+	root := realPath(t, t.TempDir())
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", root)
+	writeFile(t, root, "notes.txt", "x")
+	actions := map[string]mobius.Action{
+		"bash":       NewEnvironmentBashAction(),
+		"git.status": NewEnvironmentGitStatusAction(),
+		"git.diff":   NewEnvironmentGitDiffAction(),
+		"git.fetch":  NewEnvironmentGitFetchAction(),
+	}
+	dirs := map[string]string{
+		"app":       `dir "app" does not exist`,
+		"notes.txt": `dir "notes.txt" is not a folder`,
+	}
+	for name, action := range actions {
+		for dir, want := range dirs {
+			_, err := action.Execute(testActionContext{Context: context.Background()}, map[string]any{
+				"command": "true",
+				"dir":     dir,
+			})
+			if err == nil || err.Error() != want {
+				t.Errorf("%s in %q: err = %v, want %s", name, dir, err, want)
+			}
+		}
 	}
 }
 
