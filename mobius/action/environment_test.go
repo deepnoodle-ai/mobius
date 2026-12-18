@@ -222,6 +222,19 @@ func TestEnvironmentBashActionKeepsSmallOutputIntact(t *testing.T) {
 	}
 }
 
+// A dir that does not exist is named as the problem, not reported as a
+// missing bash ("fork/exec /usr/bin/bash: no such file or directory").
+func TestEnvironmentBashActionNamesAMissingDir(t *testing.T) {
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", realPath(t, t.TempDir()))
+	_, err := NewEnvironmentBashAction().Execute(testActionContext{Context: context.Background()}, map[string]any{
+		"command": "true",
+		"dir":     "app",
+	})
+	if err == nil || err.Error() != `dir "app" does not exist` {
+		t.Fatalf("err = %v, want the missing dir named", err)
+	}
+}
+
 // git diff: a single oversized file falls back to head+tail on the bytes but
 // still surfaces the diff header and the --stat recovery hint.
 func TestEnvironmentGitDiffActionTruncatesSingleLargeFile(t *testing.T) {
