@@ -267,12 +267,10 @@ func TestParseSpecReadsEmptySecurityAsNoAuth(t *testing.T) {
 	}
 }
 
-// A required string whose empty value is real (EmptyOK) is checked for key
-// presence, so `--new-path ""` reaches the server. Other required strings
-// keep the zero-value check.
-// A required bool has no "missing" zero value, so the command checks that the
-// flag or the --file body set it instead of sending false.
-func TestRequiredBoolChecksPresence(t *testing.T) {
+// A required bool or integer has no "missing" zero value, so the command
+// checks that the flag or the --file body set it instead of sending false or
+// 0. A server-checked field gets no check and no [required] mark.
+func TestRequiredZeroValuesCheckPresence(t *testing.T) {
 	var b bytes.Buffer
 	err := renderCommand(&b, "agents", PlannedCommand{
 		OperationID: "setFlag",
@@ -281,15 +279,24 @@ func TestRequiredBoolChecksPresence(t *testing.T) {
 		Method:      &Method{Name: "SetFlag", Params: []Param{{Name: "body", Type: "SetFlagJSONRequestBody"}}},
 		Body: &BodyArg{GoName: "body", TypeName: "SetFlagJSONRequestBody", Required: true, Fields: []BodyField{
 			{GoField: "Manager", FlagName: "manager", JSONName: "manager", ElemType: "bool", Kind: "bool", Required: true},
+			{GoField: "Revision", FlagName: "revision", JSONName: "revision", ElemType: "int64", Kind: "int64", Required: true},
+			{GoField: "Body", FlagName: "body", JSONName: "body", ElemType: "string", Kind: "string", Required: true,
+				ServerChecked: true, Description: "Text"},
 		}},
 	})
 	assert.NoError(t, err)
 	got := b.String()
 	assert.Contains(t, got, `fileKeys, err := readJSONBodyKeys(ctx, &body)`)
 	assert.Contains(t, got, `if !ctx.IsSet("manager") && !fileKeys["manager"] {`)
-	assert.Contains(t, got, `--manager is required (or supply it via --file)`)
+	assert.Contains(t, got, `if !ctx.IsSet("revision") && !fileKeys["revision"] {`)
+	assert.NotContains(t, got, `body.Revision == 0`)
+	assert.NotContains(t, got, `--body is required`)
+	assert.NotContains(t, got, `[required] Text`)
 }
 
+// A required string whose empty value is real (EmptyOK) is checked for key
+// presence, so `--new-path ""` reaches the server. Other required strings
+// keep the zero-value check.
 func TestRequiredStringEmptyOKChecksPresence(t *testing.T) {
 	var b bytes.Buffer
 	err := renderCommand(&b, "library", PlannedCommand{

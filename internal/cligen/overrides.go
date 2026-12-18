@@ -18,13 +18,18 @@ package main
 //   - EmptyStringFields names required string body fields, by wire name,
 //     whose empty string is a real value. The required check then fails only
 //     when neither the flag nor --file supplies the key, so `--x ""` passes.
+//   - ServerCheckedFields names required body fields, by wire name, whose
+//     rule depends on other fields, such as a message body that may be empty
+//     when files are attached. The command does not check them and leaves
+//     the rule to the server.
 type Override struct {
-	Skip              bool
-	Group             string
-	Command           string
-	Description       string
-	AllowEmptyBody    bool
-	EmptyStringFields []string
+	Skip                bool
+	Group               string
+	Command             string
+	Description         string
+	AllowEmptyBody      bool
+	EmptyStringFields   []string
+	ServerCheckedFields []string
 }
 
 // overrides is the generator's override table, keyed by operationId.
@@ -187,6 +192,9 @@ var overrides = map[string]Override{
 	"replaceChannelExternalAgents": {Command: "replace-external-agents"},
 	"findChannelMessages":          {Command: "find-messages"},
 	"setChannelLiveReply":          {Command: "set-live-reply"},
+	// The body may be empty when upload_ids names a file, and Mobius writes
+	// it from the view's button for a widget_submission.
+	"createChannelMessage": {ServerCheckedFields: []string{"body"}},
 	// Multipart upload: the generated client exposes it only in raw-body
 	// form. Not in the CLI yet.
 	"createChannelUpload": {Skip: true},

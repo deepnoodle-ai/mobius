@@ -76,7 +76,8 @@ func registerAgentsCommands(app *cli.App) {
 			p0 := api.IDParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.CompleteAgentTurnJSONRequestBody
-			if err := readJSONBody(ctx, &body); err != nil {
+			fileKeys, err := readJSONBodyKeys(ctx, &body)
+			if err != nil {
 				return err
 			}
 			if ctx.IsSet("message-id") {
@@ -92,7 +93,7 @@ func registerAgentsCommands(app *cli.App) {
 			if body.MessageId == "" {
 				return fmt.Errorf("--message-id is required (or supply it via --file)")
 			}
-			if body.Revision == 0 {
+			if !ctx.IsSet("revision") && !fileKeys["revision"] {
 				return fmt.Errorf("--revision is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {

@@ -202,7 +202,8 @@ func registerRoutinesCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			var body api.CreateRoutineJSONRequestBody
-			if err := readJSONBody(ctx, &body); err != nil {
+			fileKeys, err := readJSONBodyKeys(ctx, &body)
+			if err != nil {
 				return err
 			}
 			if ctx.IsSet("agent-id") {
@@ -308,13 +309,13 @@ func registerRoutinesCommands(app *cli.App) {
 			if body.AgentId == "" {
 				return fmt.Errorf("--agent-id is required (or supply it via --file)")
 			}
-			if body.DailyCeilingMilli == 0 {
+			if !ctx.IsSet("daily-ceiling-milli") && !fileKeys["daily_ceiling_milli"] {
 				return fmt.Errorf("--daily-ceiling-milli is required (or supply it via --file)")
 			}
 			if body.Instructions == "" {
 				return fmt.Errorf("--instructions is required (or supply it via --file)")
 			}
-			if body.PerOccurrenceCeilingMilli == 0 {
+			if !ctx.IsSet("per-occurrence-ceiling-milli") && !fileKeys["per_occurrence_ceiling_milli"] {
 				return fmt.Errorf("--per-occurrence-ceiling-milli is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {

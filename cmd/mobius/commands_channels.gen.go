@@ -82,7 +82,7 @@ func registerChannelsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
 			cli.String("idempotency-key", "").Help("A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message."),
-			cli.String("body", "").Help("[required] Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
+			cli.String("body", "").Help("Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
 			cli.Strings("mentions", "").Help("People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text."),
 			cli.String("thread-root-id", "").Help("Reply in this message's thread."),
 			cli.Strings("upload-ids", "").Help("Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409."),
@@ -126,9 +126,6 @@ func registerChannelsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "widget-submission", ctx.String("widget-submission"), &body.WidgetSubmission); err != nil {
 					return err
 				}
-			}
-			if body.Body == "" {
-				return fmt.Errorf("--body is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "widget_submission")
@@ -389,7 +386,8 @@ func registerChannelsCommands(app *cli.App) {
 			p0 := api.ChannelID(ctx.Arg(0))
 			p1 := ctx.Arg(1)
 			var body api.SetChannelLiveReplyJSONRequestBody
-			if err := readJSONBody(ctx, &body); err != nil {
+			fileKeys, err := readJSONBodyKeys(ctx, &body)
+			if err != nil {
 				return err
 			}
 			if ctx.IsSet("reply-id") {
@@ -412,7 +410,7 @@ func registerChannelsCommands(app *cli.App) {
 				v := ctx.String("text")
 				body.Text = &v
 			}
-			if body.Revision == 0 {
+			if !ctx.IsSet("revision") && !fileKeys["revision"] {
 				return fmt.Errorf("--revision is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {

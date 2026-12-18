@@ -120,6 +120,56 @@ func TestGeneratedSkillInstructionsHelpDocumentsLeadingAtEscape(t *testing.T) {
 	assert.Contains(t, result.Stdout, "Use @@ to escape a literal leading @")
 }
 
+// A required integer's 0 is a real value, so the command checks that the
+// flag or --file set it instead of sending 0 for an omitted value.
+func TestGeneratedRequiredIntRejectsOmittedValue(t *testing.T) {
+	dir := t.TempDir()
+	withRevision := filepath.Join(dir, "with.json")
+	assert.NoError(t, os.WriteFile(withRevision, []byte(`{"revision": 0}`), 0o644))
+	withoutRevision := filepath.Join(dir, "without.json")
+	assert.NoError(t, os.WriteFile(withoutRevision, []byte(`{"text": "hi"}`), 0o644))
+
+	for _, tc := range []struct {
+		name  string
+		flags []string
+		ok    bool
+	}{
+		{name: "omitted"},
+		{name: "file omits field", flags: []string{"--file", withoutRevision}},
+		{name: "explicit zero flag", flags: []string{"--revision=0"}, ok: true},
+		{name: "file sets zero", flags: []string{"--file", withRevision}, ok: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			args := []string{
+				"channels", "set-live-reply", "ch_test", "msg_test",
+				"--dry-run", "--api-key", "mbx_test",
+			}
+			result := newApp().Test(t, cli.TestArgs(append(args, tc.flags...)...))
+			if tc.ok {
+				assert.True(t, result.Success(), "set-live-reply failed: %v\nstderr: %s", result.Err, result.Stderr)
+				assert.Contains(t, result.Stdout, `"revision": 0`)
+				return
+			}
+			assert.False(t, result.Success())
+			assert.Error(t, result.Err)
+			assert.Contains(t, result.Err.Error(), "--revision is required")
+		})
+	}
+}
+
+// A post may leave out the body when it attaches files or answers a view;
+// the server decides, so the command sends it.
+func TestGeneratedChannelPostAllowsNoBody(t *testing.T) {
+	for _, flags := range [][]string{
+		{"--widget-submission", `{"message_id":"msg_1","widget_id":"wdg_1","component_id":"send","data":{}}`},
+		{"--upload-ids", "upl_1"},
+	} {
+		args := append([]string{"channels", "create-message", "ch_test", "--dry-run", "--api-key", "mbx_test"}, flags...)
+		result := newApp().Test(t, cli.TestArgs(args...))
+		assert.True(t, result.Success(), "create-message %v failed: %v\nstderr: %s", flags, result.Err, result.Stderr)
+	}
+}
+
 // restoreAgent's body is all optional and a bare restore keeps the old name,
 // so the command must send an empty body instead of demanding a flag.
 func TestGeneratedRestoreAgentAllowsBareRestore(t *testing.T) {
