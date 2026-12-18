@@ -142,6 +142,7 @@ func registerExternalAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "external-agent-id", Description: "External agent ID.", Required: true}).
 		Flags(
 			cli.String("ask", "").Help("The short form of what the agent asks, such as \"Run go test\". At most 80 bytes. Only the owner sees it."),
+			cli.String("background", "").Help("The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`. Accepts JSON, @file, or @-."),
 			cli.String("control-id", "").Help("The `control_id` of the last control frame the client applied (`agent.interrupt` or `agent.answer`). The echo of an interrupt closes the open request with reason `interrupted`."),
 			cli.String("prompt", "").Help("Asks the owner to approve or deny one call that the agent holds. Mobius opens a request named to the owner only. One request is open per agent. A prompt with the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes nothing. Any other prompt while one is open is `409 prompt_open`, and the open request stays as it is. A prompt for a call that is over (the owner answered it, the client settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds. The owner's answer arrives as an `agent.answer` frame for this `call_id`. Accepts JSON, @file, or @-."),
 			cli.String("settled", "").Help("Closes the open request when the call ended without a remote answer. Accepts JSON, @file, or @-."),
@@ -165,6 +166,11 @@ func registerExternalAgentsCommands(app *cli.App) {
 				v := ctx.String("ask")
 				body.Ask = &v
 			}
+			if ctx.IsSet("background") {
+				if err := decodeFlagJSON(ctx, "background", ctx.String("background"), &body.Background); err != nil {
+					return err
+				}
+			}
 			if ctx.IsSet("control-id") {
 				v := ctx.String("control-id")
 				body.ControlId = &v
@@ -186,7 +192,7 @@ func registerExternalAgentsCommands(app *cli.App) {
 				return fmt.Errorf("--state is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "prompt", "settled")
+				return printDryRun(ctx, body, "background", "prompt", "settled")
 			}
 			resp, err := client.SetExternalAgentStatusWithResponse(ctx.Context(), p0, body)
 			if err != nil {

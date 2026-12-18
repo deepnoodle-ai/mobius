@@ -13,17 +13,30 @@ the minor version.
 Breaking: the action-invocations filter is now `computer_id` (was
 `environment_id`), so `ListActionInvocationsOptions` renames that field in all
 three SDKs. `copySkill` (`mobius skills copy`) is gone; use `mobius skills move`.
+The agent member operations (`mobius agents add-members`, `remove-member`,
+`update-member`) are gone: set access with `access` on create and copy, and a
+role with `role` on update. `UpdateAgentRequest` drops `project_id`.
 
 ### Added
 
-- Synced `openapi.yaml` with `mobius-cloud` `main` (`679e587d7`):
+- Synced `openapi.yaml` with `mobius-cloud` `main` (`679e587d7`, then `b1feabdea6`):
   - Library copies: `copyLibraryFile` and `copyLibraryFolder` (`mobius library copy`, `copy-folder`).
   - `updateSkillProject` moves a skill into or out of a project (`mobius skills move`).
-  - Agents gain `memory_mode` and `project_id` on update; approvals accept `edited_text`.
+  - Agents gain `memory_mode`, `role`, and `use_speaker_calendar` on update; approvals accept `edited_text`.
+  - Live data streams: `ingestLiveStreamEvent`; external agents gain `closeExternalAgentStream`, `revokeProjectAgentTokens`, and background status.
+  - Widgets on chat and channel messages, with `widget_submission` on session input and channel posts.
 
 ### Removed
 
 - Library spaces: the `space_id` filter is gone, and the `space` place is refused (kept in the enum for installed apps).
+- Agent members: `addAgentMembers`, `removeAgentMember`, and `updateAgentMember`.
+
+### Fixed
+
+- A computer command whose `dir` does not exist now says so, instead of `fork/exec /usr/bin/bash: no such file or directory` (#282).
+- `mobius channels create-message` sends a post with no `--body` when it attaches files or answers a view; the server decides.
+- The CLI accepts `0` for a required integer, such as `channels set-live-reply --revision 0`.
+- Python: generated enums accept values they do not know, so a newer server's response still parses (#278).
 
 ## [0.13.0] - 2026-12-10
 

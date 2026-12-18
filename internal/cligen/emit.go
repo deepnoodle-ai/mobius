@@ -83,6 +83,9 @@ type BodyField struct {
 	// EmptyOK marks a required string whose empty value is real, so the
 	// required check tests key presence instead of the zero value.
 	EmptyOK bool
+	// ServerChecked marks a required field whose rule depends on other
+	// fields. The command does not check it; the server does.
+	ServerChecked bool
 }
 
 // buildPlan resolves every ClientWithResponses method against the OpenAPI spec
@@ -147,6 +150,18 @@ func buildPlan(client *ClientInfo, spec map[string]*SpecOp, overrides map[string
 				for i := range pc.Body.Fields {
 					if pc.Body.Fields[i].JSONName == name {
 						pc.Body.Fields[i].EmptyOK = true
+						found = true
+					}
+				}
+				if !found {
+					warns = append(warns, fmt.Sprintf("override %s: no body field %q", opID, name))
+				}
+			}
+			for _, name := range ov.ServerCheckedFields {
+				found := false
+				for i := range pc.Body.Fields {
+					if pc.Body.Fields[i].JSONName == name {
+						pc.Body.Fields[i].ServerChecked = true
 						found = true
 					}
 				}
@@ -394,13 +409,23 @@ func summarizeHelp(s string) string {
 	return strings.Join(strings.Fields(s), " ")
 }
 
-// needsFileKeys reports whether a body has a required bool or string-list
-// field that is settable by flag. Its zero value (false, []) is a valid
-// answer, so the command decodes --file with readJSONBodyKeys and checks
-// presence instead.
+// presenceChecked reports whether a required field's zero value (false, [],
+// 0, or an allowed "") is a valid answer, so its required check tests
+// whether the flag or --file set it instead of testing the value.
+func presenceChecked(f BodyField) bool {
+	switch f.Kind {
+	case "bool", "strings", "int", "int64":
+		return true
+	}
+	return f.EmptyOK
+}
+
+// needsFileKeys reports whether a body has a presence-checked required
+// field that is settable by flag, so the command decodes --file with
+// readJSONBodyKeys.
 func needsFileKeys(body *BodyArg) bool {
 	for _, f := range body.Fields {
-		if (f.Kind == "bool" || f.Kind == "strings" || f.EmptyOK) && f.Required && !isReservedFlag(f.FlagName) {
+		if presenceChecked(f) && f.Required && !f.ServerChecked && !isReservedFlag(f.FlagName) {
 			return true
 		}
 	}
@@ -812,7 +837,7 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 			if isCommandTailField(c, f) {
 				help += " For values beginning with '-', use --command=<value> or argv after --."
 			}
-			if f.Required {
+			if f.Required && !f.ServerChecked {
 				help = "[required] " + help
 			}
 			if isTagMapField(f) {
@@ -1054,22 +1079,16 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 		// the value, surface a friendly error rather than letting the server
 		// reject the request.
 		for _, f := range c.Body.Fields {
-			if !f.Required || isReservedFlag(f.FlagName) {
+			if !f.Required || f.ServerChecked || isReservedFlag(f.FlagName) {
 				continue
 			}
 			var zeroExpr string
-			switch f.Kind {
-			case "string":
-				if f.EmptyOK {
-					zeroExpr = fmt.Sprintf("!ctx.IsSet(%q) && !fileKeys[%q]", f.FlagName, f.JSONName)
-				} else {
-					zeroExpr = fmt.Sprintf("body.%s == \"\"", f.GoField)
-				}
-			case "int", "int64":
-				zeroExpr = fmt.Sprintf("body.%s == 0", f.GoField)
-			case "strings", "bool":
+			switch {
+			case presenceChecked(f):
 				zeroExpr = fmt.Sprintf("!ctx.IsSet(%q) && !fileKeys[%q]", f.FlagName, f.JSONName)
-			case "json":
+			case f.Kind == "string":
+				zeroExpr = fmt.Sprintf("body.%s == \"\"", f.GoField)
+			case f.Kind == "json":
 				// Can't reliably zero-check an arbitrary Go value; fall back
 				// to "was either --file or the flag provided".
 				zeroExpr = fmt.Sprintf("ctx.String(\"file\") == \"\" && !ctx.IsSet(%q)", f.FlagName)

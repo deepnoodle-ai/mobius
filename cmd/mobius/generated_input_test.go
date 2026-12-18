@@ -120,14 +120,14 @@ func TestGeneratedSkillInstructionsHelpDocumentsLeadingAtEscape(t *testing.T) {
 	assert.Contains(t, result.Stdout, "Use @@ to escape a literal leading @")
 }
 
-// A required bool has no "missing" zero value, so the command must reject an
-// omitted value instead of sending false (which would demote a manager).
-func TestGeneratedRequiredBoolRejectsOmittedValue(t *testing.T) {
+// A required integer's 0 is a real value, so the command checks that the
+// flag or --file set it instead of sending 0 for an omitted value.
+func TestGeneratedRequiredIntRejectsOmittedValue(t *testing.T) {
 	dir := t.TempDir()
-	withManager := filepath.Join(dir, "with.json")
-	assert.NoError(t, os.WriteFile(withManager, []byte(`{"manager": false}`), 0o644))
-	withoutManager := filepath.Join(dir, "without.json")
-	assert.NoError(t, os.WriteFile(withoutManager, []byte(`{}`), 0o644))
+	withRevision := filepath.Join(dir, "with.json")
+	assert.NoError(t, os.WriteFile(withRevision, []byte(`{"revision": 0}`), 0o644))
+	withoutRevision := filepath.Join(dir, "without.json")
+	assert.NoError(t, os.WriteFile(withoutRevision, []byte(`{"text": "hi"}`), 0o644))
 
 	for _, tc := range []struct {
 		name  string
@@ -135,25 +135,38 @@ func TestGeneratedRequiredBoolRejectsOmittedValue(t *testing.T) {
 		ok    bool
 	}{
 		{name: "omitted"},
-		{name: "file omits field", flags: []string{"--file", withoutManager}},
-		{name: "explicit false flag", flags: []string{"--manager=false"}, ok: true},
-		{name: "file sets false", flags: []string{"--file", withManager}, ok: true},
+		{name: "file omits field", flags: []string{"--file", withoutRevision}},
+		{name: "explicit zero flag", flags: []string{"--revision=0"}, ok: true},
+		{name: "file sets zero", flags: []string{"--file", withRevision}, ok: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			args := []string{
-				"agents", "update-member", "agent_test", "principal_test",
+				"channels", "set-live-reply", "ch_test", "msg_test",
 				"--dry-run", "--api-key", "mbx_test",
 			}
 			result := newApp().Test(t, cli.TestArgs(append(args, tc.flags...)...))
 			if tc.ok {
-				assert.True(t, result.Success(), "update-member failed: %v\nstderr: %s", result.Err, result.Stderr)
-				assert.Contains(t, result.Stdout, `"manager": false`)
+				assert.True(t, result.Success(), "set-live-reply failed: %v\nstderr: %s", result.Err, result.Stderr)
+				assert.Contains(t, result.Stdout, `"revision": 0`)
 				return
 			}
 			assert.False(t, result.Success())
 			assert.Error(t, result.Err)
-			assert.Contains(t, result.Err.Error(), "--manager is required")
+			assert.Contains(t, result.Err.Error(), "--revision is required")
 		})
+	}
+}
+
+// A post may leave out the body when it attaches files or answers a view;
+// the server decides, so the command sends it.
+func TestGeneratedChannelPostAllowsNoBody(t *testing.T) {
+	for _, flags := range [][]string{
+		{"--widget-submission", `{"message_id":"msg_1","widget_id":"wdg_1","component_id":"send","data":{}}`},
+		{"--upload-ids", "upl_1"},
+	} {
+		args := append([]string{"channels", "create-message", "ch_test", "--dry-run", "--api-key", "mbx_test"}, flags...)
+		result := newApp().Test(t, cli.TestArgs(args...))
+		assert.True(t, result.Success(), "create-message %v failed: %v\nstderr: %s", flags, result.Err, result.Stderr)
 	}
 }
 

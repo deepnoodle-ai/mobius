@@ -85,6 +85,9 @@ tags:
 - name: projects
   x-displayName: Projects
   description: Projects API operations.
+- name: streams
+  x-displayName: Streams
+  description: Streams API operations.
 paths:
   /v1/api-keys:
     post:
@@ -462,6 +465,15 @@ paths:
         description: Filter by terminal status (e.g. "success", "failed").
         schema:
           type: string
+      - name: include_system
+        in: query
+        description: When true, also list Mobius's own system jobs (actions in the `mobius.internal.`
+          namespace, such as thumbnail rendering and table sync steps). By default they are
+          left out, so the list shows the tools assistants, routines, and people used. An
+          `action_name` filter that names a system job lists it either way.
+        schema:
+          type: boolean
+          default: false
       responses:
         '200':
           description: OK
@@ -1281,6 +1293,7 @@ paths:
     get:
       operationId: listInteractions
       x-native-app: true
+      x-desktop-app: true
       tags:
       - interactions
       summary: List interactions
@@ -1346,6 +1359,7 @@ paths:
   /v1/interactions/{resource_id}:
     get:
       operationId: getInteraction
+      x-desktop-app: true
       tags:
       - interactions
       summary: Get interaction
@@ -1369,6 +1383,7 @@ paths:
     post:
       operationId: respondToInteraction
       x-native-app: true
+      x-desktop-app: true
       tags:
       - interactions
       summary: Respond to interaction
@@ -1461,6 +1476,7 @@ paths:
     post:
       operationId: cancelInteraction
       x-native-app: true
+      x-desktop-app: true
       tags:
       - interactions
       summary: Cancel open interaction
@@ -1590,6 +1606,15 @@ paths:
         description: Filter by administrative status (active/inactive), independent of presence.
         schema:
           $ref: '#/components/schemas/AgentStatus'
+      - name: include_projects
+        in: query
+        description: Also list the project assistants the caller can see, in any project.
+          They are left out otherwise. Use it to name the assistant behind a record. A project
+          assistant works only in its own project, so leave it out when offering assistants
+          to choose from. Ignored with `project_id`.
+        schema:
+          type: boolean
+          default: false
       - name: project_id
         in: query
         description: List this project's assistants instead of the org's. A person who can
@@ -1777,8 +1802,9 @@ paths:
       - agents
       summary: List agent members
       description: Returns the members of a group (`restricted`) or personal (`private`) assistant
-        to everyone who can reach it. An Admin, or a manager of a group assistant whose role
-        can build, may change them. An `organization` agent has no members and returns zero.
+        to everyone who can reach it. A group assistant's members are everyone its access
+        list reaches, by name or through a group; `manager` marks Can manage. Change them
+        with `replaceAgentAccess`. An `organization` agent has no members and returns zero.
       parameters:
       - $ref: '#/components/parameters/IDParam'
       responses:
@@ -1794,40 +1820,6 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-    post:
-      operationId: addAgentMembers
-      tags:
-      - agents
-      summary: Add agent members
-      description: |-
-        Adds principals to a `restricted` agent's audience. Idempotent: adding a principal who is already a member changes nothing.
-
-        A new member reads the ENTIRE shared layer, including everything promoted before they joined. A `private` agent's one member is the person it belongs to; adding anyone else is refused.
-      parameters:
-      - $ref: '#/components/parameters/IDParam'
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AddAgentMembersRequest'
-      responses:
-        '200':
-          description: The audience after the add.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentMemberListResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
   /v1/agents/{resource_id}/copy:
     post:
       operationId: copyAgent
@@ -1855,72 +1847,6 @@ paths:
                 $ref: '#/components/schemas/AgentCopy'
         '400':
           $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-  /v1/agents/{resource_id}/members/{principal_id}:
-    patch:
-      operationId: updateAgentMember
-      tags:
-      - agents
-      summary: Update whether a member is a manager
-      description: Sets whether a member manages this group assistant. Managers edit its setup,
-        its members and managers, and its shared memory when their role can build. For managers
-        and Admins.
-      parameters:
-      - $ref: '#/components/parameters/IDParam'
-      - name: principal_id
-        in: path
-        required: true
-        description: The member to change.
-        schema:
-          type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateAgentMemberRequest'
-      responses:
-        '200':
-          description: The members after the change.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AgentMemberListResponse'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-    delete:
-      operationId: removeAgentMember
-      tags:
-      - agents
-      summary: Remove an agent member
-      description: |-
-        Drops one principal from the audience. They lose reach on their next request.
-
-        Nothing they wrote is deleted: their private partition on this agent is retained and nobody can read it, and anything they promoted stays, because promotion made it the group's. Removing the last member is refused with `409`: delete the agent instead.
-      parameters:
-      - $ref: '#/components/parameters/IDParam'
-      - name: principal_id
-        in: path
-        required: true
-        description: The principal to remove from the audience.
-        schema:
-          type: string
-      responses:
-        '204':
-          description: Removed
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -4240,6 +4166,10 @@ paths:
   /v1/routines:
     get:
       operationId: listRoutines
+      x-mcp:
+        name: mobius_routines_list
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - routines
@@ -4345,6 +4275,10 @@ paths:
   /v1/routines/occurrences:
     get:
       operationId: listRoutineOccurrences
+      x-mcp:
+        name: mobius_routines_list_occurrences
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - routines
@@ -4437,6 +4371,10 @@ paths:
   /v1/routines/occurrences/{occurrence_id}:
     get:
       operationId: getRoutineOccurrence
+      x-mcp:
+        name: mobius_routines_get_occurrence
+        effect: readonly
+        scope: mcp:read
       tags:
       - routines
       summary: Get one routine occurrence
@@ -4463,6 +4401,10 @@ paths:
   /v1/routines/{routine_id}:
     get:
       operationId: getRoutine
+      x-mcp:
+        name: mobius_routines_get
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - routines
@@ -4594,6 +4536,10 @@ paths:
   /v1/routines/{routine_id}/run:
     post:
       operationId: runRoutineNow
+      x-mcp:
+        name: mobius_routines_run
+        effect: destructive
+        scope: mcp:destructive
       x-native-app: true
       tags:
       - routines
@@ -4634,6 +4580,10 @@ paths:
   /v1/routines/{routine_id}/pause:
     post:
       operationId: pauseRoutine
+      x-mcp:
+        name: mobius_routines_pause
+        effect: write
+        scope: mcp:write
       x-native-app: true
       tags:
       - routines
@@ -4658,6 +4608,10 @@ paths:
   /v1/routines/{routine_id}/resume:
     post:
       operationId: resumeRoutine
+      x-mcp:
+        name: mobius_routines_resume
+        effect: write
+        scope: mcp:write
       x-native-app: true
       tags:
       - routines
@@ -4688,10 +4642,11 @@ paths:
       summary: Accept responsibility for a project routine
       description: 'The caller takes on a project routine they were named responsible for.
         Its runs then act for them. A routine that waited for someone to accept it resumes,
-        unless its project is closed or its assistant is turned off or is not a team assistant.
-        The response says what the caller took on: the connected accounts the routine uses,
-        and that its output goes to everyone in the project. Accepting twice changes nothing.
-        Only a person in the group that owns the project, named responsible, may accept.'
+        unless its project is closed or its assistant is turned off or is one the caller cannot
+        use. The response says what the caller took on: the connected accounts the routine
+        uses, and that its output goes to everyone in the project. Accepting twice changes
+        nothing. Only a person in the group that owns the project, named responsible, may
+        accept.'
       parameters:
       - $ref: '#/components/parameters/RoutineID'
       responses:
@@ -5323,7 +5278,12 @@ paths:
   /v1/tables:
     get:
       operationId: listTables
+      x-mcp:
+        name: mobius_tables_list
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
+      x-desktop-app: true
       tags:
       - tables
       summary: List tables
@@ -5416,6 +5376,10 @@ paths:
   /v1/tables/{table_id}:
     get:
       operationId: getTable
+      x-mcp:
+        name: mobius_tables_get
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - tables
@@ -5500,6 +5464,10 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteTable
+      x-mcp:
+        name: mobius_tables_delete
+        effect: destructive
+        scope: mcp:destructive
       tags:
       - tables
       summary: Delete table and all its rows
@@ -5547,7 +5515,12 @@ paths:
   /v1/tables/{table_id}/rows:
     post:
       operationId: createTableRow
+      x-mcp:
+        name: mobius_tables_create_row
+        effect: write
+        scope: mcp:write
       x-native-app: true
+      x-desktop-app: true
       tags:
       - tables
       summary: Create row
@@ -5595,6 +5568,10 @@ paths:
   /v1/tables/{table_id}/query:
     post:
       operationId: queryTableRows
+      x-mcp:
+        name: mobius_tables_query_rows
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - tables
@@ -5656,6 +5633,10 @@ paths:
   /v1/tables/{table_id}/search:
     post:
       operationId: searchTableRows
+      x-mcp:
+        name: mobius_tables_search_rows
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - tables
@@ -5716,6 +5697,10 @@ paths:
   /v1/tables/{table_id}/upsert:
     post:
       operationId: upsertTableRow
+      x-mcp:
+        name: mobius_tables_upsert_row
+        effect: write
+        scope: mcp:write
       tags:
       - tables
       summary: Upsert row
@@ -5839,6 +5824,10 @@ paths:
   /v1/tables/{table_id}/rows/{row_id}:
     get:
       operationId: getTableRow
+      x-mcp:
+        name: mobius_tables_get_row
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
       tags:
       - tables
@@ -5877,6 +5866,10 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateTableRow
+      x-mcp:
+        name: mobius_tables_update_row
+        effect: write
+        scope: mcp:write
       x-native-app: true
       tags:
       - tables
@@ -5933,6 +5926,10 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteTableRow
+      x-mcp:
+        name: mobius_tables_delete_row
+        effect: destructive
+        scope: mcp:destructive
       x-native-app: true
       tags:
       - tables
@@ -5960,6 +5957,10 @@ paths:
   /v1/tables/{table_id}/views:
     get:
       operationId: listTableViews
+      x-mcp:
+        name: mobius_tables_list_views
+        effect: readonly
+        scope: mcp:read
       tags:
       - tables
       summary: List saved views
@@ -6203,6 +6204,7 @@ paths:
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Stream channel activity
@@ -6348,6 +6350,10 @@ paths:
   /v1/channels/{channel_id}:
     get:
       operationId: getChannel
+      x-mcp:
+        name: mobius_channels_get
+        effect: readonly
+        scope: mcp:read
       x-public: true
       x-external-agent: true
       x-native-app: true
@@ -6375,9 +6381,14 @@ paths:
   /v1/channels/{channel_id}/members:
     get:
       operationId: listChannelMembers
+      x-mcp:
+        name: mobius_channels_list_members
+        effect: readonly
+        scope: mcp:read
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: List channel members
@@ -6401,6 +6412,10 @@ paths:
   /v1/channels/{channel_id}/find:
     get:
       operationId: findChannelMessages
+      x-mcp:
+        name: mobius_channels_find_messages
+        effect: readonly
+        scope: mcp:read
       x-public: true
       x-external-agent: true
       tags:
@@ -6443,9 +6458,14 @@ paths:
   /v1/channels/{channel_id}/messages:
     get:
       operationId: listChannelMessages
+      x-mcp:
+        name: mobius_channels_list_messages
+        effect: readonly
+        scope: mcp:read
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: List channel messages
@@ -6497,22 +6517,32 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createChannelMessage
+      x-mcp:
+        name: mobius_channels_create_message
+        effect: destructive
+        scope: mcp:destructive
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Create a channel message
-      description: Posts a Markdown message, or a thread reply with `thread_root_id`. Only
-        members post. `mentions` lists the people and assistants the composer mentioned. An
-        external agent's post with `mentions` is a 400. The server reads `@handles` out of
-        the text for connected external agents (`agent_wakes`) and, on an external agent's
-        post, for active human members of the channel (`mentions` and `notified_people`),
-        rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither.
-        An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`)
-        and lifts a Stop on it.
+      description: |-
+        Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads `@handles` out of the text for connected external agents (`agent_wakes`) and, on an external agent's post, for active human members of the channel (`mentions` and `notified_people`), rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither. An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`) and lifts a Stop on it.
+
+        To retry safely after a lost connection, send an `Idempotency-Key`, and send the same key and body again. The message is posted once and nobody is notified twice. A repeat answers 200 with the message as it is now, edited or deleted included; a repeat sent while the first request runs waits for it. The same key with another body, thread, or channel is `409 idempotency_key_reused`. A repeat has no `notified_people` and no `unresolved_mentions`, because Mobius does not store them. A request that was refused does not use up its key. `503 idempotency_unavailable` means that nothing was posted, because the server cannot use keys at the moment: send the same request later.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
+      - name: Idempotency-Key
+        in: header
+        required: false
+        description: A key you make once per message, such as a UUID, and send again with
+          each retry. It belongs to you in this organization and lasts as long as the message.
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
       requestBody:
         required: true
         content:
@@ -6520,6 +6550,12 @@ paths:
             schema:
               $ref: '#/components/schemas/CreateChannelMessageRequest'
       responses:
+        '200':
+          description: The message an earlier request with the same `Idempotency-Key` posted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelMessage'
         '201':
           description: The new message.
           content:
@@ -6538,11 +6574,14 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/channels/{channel_id}/uploads:
     post:
       operationId: createChannelUpload
       x-public: true
       x-external-agent: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Create a channel upload
@@ -6550,8 +6589,8 @@ paths:
         is sent, only the caller can see the file. Send it by passing the returned `id` in
         `upload_ids` of createChannelMessage. An upload nobody sends is deleted after 24 hours.
         Any type, up to 100 MB, within the organization's storage. Members of the channel
-        signed in to the web app and connected external agents with a place in the channel
-        may upload.
+        signed in to a Mobius app and connected external agents with a place in the channel
+        may upload. An API key or CLI token may not.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
       requestBody:
@@ -6590,6 +6629,7 @@ paths:
       operationId: deleteChannelUpload
       x-public: true
       x-external-agent: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Delete a channel upload
@@ -6618,14 +6658,15 @@ paths:
       operationId: getChannelFileContent
       x-public: true
       x-external-agent: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Get a channel file's content
       description: Streams the bytes of a file attached to a live message in this channel.
-        Members of the channel signed in to the web app, readers of public channels signed
-        in to the web app, and connected external agents with a place in the channel may download.
-        A file from another channel, a trashed file, or a file not attached to a live message
-        in this channel answers 404.
+        Members of the channel and readers of a public channel, signed in to a Mobius app,
+        and connected external agents with a place in the channel may download. An API key
+        or CLI token may not. A file from another channel, a trashed file, or a file not attached
+        to a live message in this channel answers 404.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
       - name: file_id
@@ -6656,6 +6697,7 @@ paths:
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Add a channel reaction
@@ -6696,6 +6738,7 @@ paths:
       x-public: true
       x-external-agent: true
       x-native-app: true
+      x-desktop-app: true
       tags:
       - channels
       summary: Update channel read state
@@ -6749,9 +6792,11 @@ paths:
         organization, and a handle that another live external agent holds in a channel keeps
         the agent out of that channel. The answer has one entry per entry of the list, in
         order: the external agent''s ID, or a refusal `code` and its `refused` text, and one
-        answer per channel in `channels`. Use the ID with `exchangeExternalAgentToken`. A
-        project connection may send its list 12 times a minute. Past that, the answer is `429`
-        `rate_limit_exceeded` with `Retry-After`, and nothing changes.'
+        answer per channel in `channels`. Use the ID with `exchangeExternalAgentToken`. An
+        entry may name the agent it is with `external_agent_id`: a new handle then renames
+        that agent rather than making a new one. A project connection may send its list 12
+        times a minute. Past that, the answer is `429` `rate_limit_exceeded` with `Retry-After`,
+        and nothing changes.'
       parameters:
       - $ref: '#/components/parameters/ChannelID'
       requestBody:
@@ -6805,6 +6850,40 @@ paths:
                 $ref: '#/components/schemas/ProjectExternalAgentList'
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+  /v1/external-agents/{external_agent_id}/agents/{project_agent_id}/tokens/revoke:
+    post:
+      operationId: revokeProjectAgentTokens
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Revoke one project agent's agent-scope tokens
+      description: 'Only a project connection''s token calls this, on itself and one of its
+        agents. Every agent-scope token minted for `project_agent_id` before this call stops
+        working: it answers `401` `token_expired`. A token exchanged after the answer works.
+        The answer comes once the revoke is durable, so a client may let another process act
+        as the agent when it reads `204`. The agent stays connected, with its places and its
+        bridge tokens. Calling it again is `204`, and so is an agent of this project that
+        is already disconnected. An ID that is not an agent of this project is `404`.'
+      parameters:
+      - $ref: '#/components/parameters/ExternalAgentID'
+      - name: project_agent_id
+        in: path
+        required: true
+        description: The external agent ID of one of the project's agents.
+        schema:
+          type: string
+      responses:
+        '204':
+          description: Every agent-scope token minted so far is revoked.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6915,6 +6994,38 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/external-agents/{external_agent_id}/streams/{stream_id}:
+    delete:
+      operationId: closeExternalAgentStream
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Close an external agent's stream
+      description: An external agent calls this, with its own access token, on itself, when
+        it closes its channel stream and does not open another. It then shows Offline at once.
+        Without the call, Mobius can take several minutes to see that the stream is gone.
+        `stream_id` comes from that stream's `stream.ready` frame. A call that names a stream
+        other than the agent's current one changes nothing, so a late call never ends a newer
+        stream. Calling it again is `204`.
+      parameters:
+      - $ref: '#/components/parameters/ExternalAgentID'
+      - name: stream_id
+        in: path
+        required: true
+        description: The `stream_id` of the stream's `stream.ready` frame.
+        schema:
+          type: string
+          maxLength: 64
+      responses:
+        '204':
+          $ref: '#/components/responses/NoContent'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/external-agents/connect:
     post:
       operationId: connectExternalAgent
@@ -7076,11 +7187,12 @@ paths:
     post:
       operationId: createArtifact
       x-native-app: true
+      x-desktop-app: true
       tags:
       - artifacts
       summary: Create artifact
       description: |-
-        Accepts an org-authorized multipart file upload. Without a worker lease, the caller needs `mobius.resource.build`; the artifact is private to the authenticated principal and has no run or step lineage. A worker may instead supply `X-Mobius-Lease-Token` with `mobius.job.execute`; Mobius then derives run, step, job, worker session, attempt, and shared visibility from the active claim. Execution attribution is server-derived. A version requires edit access to the exact parent and inherits its custody and visibility. Direct uploads declare previous_artifact_id, while leased publish updates use the job's destination and expected version. The expected parent must name the file's latest version: naming an older one is refused with 409 rather than branching the file's history. A person's upload whose name is already taken by one of their files also becomes that file's next version; the response's `version` and `previous_id` say so.
+        Accepts an org-authorized multipart file upload. Without a worker lease, the caller needs `mobius.resource.build`; the artifact is private to the authenticated principal and has no run or step lineage. A worker may instead supply `X-Mobius-Lease-Token` with `mobius.job.execute`; Mobius then derives run, step, job, worker session, attempt, and shared visibility from the active claim. Execution attribution is server-derived. A version requires edit access to the exact parent and inherits its custody and visibility. Direct uploads declare previous_artifact_id, while leased publish updates use the job's destination and expected version. The expected parent must name the file's latest version: naming an older one is refused with 409 rather than branching the file's history. The 409's `code` says why: `library_stale_base` when someone saved another version first, and `file_moved` when the file is not in the `expected_place` the caller named. When the file moves to a place the caller cannot change files in, the answer depends on when it moves: before the save starts, it is a 404; during the upload, a save that names `expected_place` gets 409 `file_moved`. A person's upload whose name is already taken by one of their files also becomes that file's next version; the response's `version` and `previous_id` say so.
 
         DOCX, XLSX, and PPTX uploads may pass `convert=true` to start asynchronous Markdown extraction for later model delivery.
       parameters:
@@ -7166,11 +7278,11 @@ paths:
       tags:
       - artifacts
       summary: Delete artifact
-      description: Deletes this one version and removes any Mobius-managed content before
+      description: 'Deletes this one version and removes any Mobius-managed content before
         reporting success. Deleted artifacts are removed from public API visibility, and their
-        content no longer counts toward artifact quota. Deleting the latest version of a filed
-        lineage leaves the prior one as what readers get; deleting a whole Library file is
-        the Library's operation, not this one.
+        content no longer counts toward artifact quota. Only a file that is not in the Library,
+        such as a chat attachment, is deleted here. A file filed in the Library answers 409:
+        delete it with the Library''s operation, which moves it to the trash.'
       parameters:
       - $ref: '#/components/parameters/ArtifactIdParam'
       responses:
@@ -7311,7 +7423,12 @@ paths:
   /v1/library/files:
     get:
       operationId: listLibraryFiles
+      x-mcp:
+        name: mobius_library_list_files
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
+      x-desktop-app: true
       tags:
       - library
       summary: List library files
@@ -7387,6 +7504,10 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: createLibraryFile
+      x-mcp:
+        name: mobius_library_create_file
+        effect: write
+        scope: mcp:write
       tags:
       - library
       summary: Create library file
@@ -7420,6 +7541,11 @@ paths:
   /v1/library/files/{file_id}:
     get:
       operationId: getLibraryFile
+      x-mcp:
+        name: mobius_library_get_file
+        effect: readonly
+        scope: mcp:read
+      x-desktop-app: true
       tags:
       - library
       summary: Get library file
@@ -7443,6 +7569,11 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateLibraryFile
+      x-mcp:
+        name: mobius_library_update_file
+        effect: write
+        scope: mcp:write
+      x-desktop-app: true
       tags:
       - library
       summary: Update library file
@@ -7474,6 +7605,13 @@ paths:
           $ref: '#/components/responses/Conflict'
     delete:
       operationId: deleteLibraryFile
+      x-mcp:
+        name: mobius_library_delete_file
+        effect: write
+        scope: mcp:write
+        exclude_params:
+        - permanent
+      x-desktop-app: true
       tags:
       - library
       summary: Delete library file
@@ -7503,6 +7641,11 @@ paths:
   /v1/library/files/{file_id}/restore:
     post:
       operationId: restoreLibraryFile
+      x-mcp:
+        name: mobius_library_restore_file
+        effect: write
+        scope: mcp:write
+      x-desktop-app: true
       tags:
       - library
       summary: Restore library file
@@ -7525,6 +7668,7 @@ paths:
   /v1/library/files/{file_id}/versions:
     get:
       operationId: listLibraryFileVersions
+      x-desktop-app: true
       tags:
       - library
       summary: List library file versions
@@ -7548,6 +7692,11 @@ paths:
   /v1/library/files/{file_id}/move:
     post:
       operationId: moveLibraryFile
+      x-mcp:
+        name: mobius_library_move_file
+        effect: write
+        scope: mcp:write
+      x-desktop-app: true
       tags:
       - library
       summary: Move library file
@@ -7581,6 +7730,11 @@ paths:
   /v1/library/files/{file_id}/content:
     get:
       operationId: getLibraryFileContent
+      x-mcp:
+        name: mobius_library_get_file_content
+        effect: readonly
+        scope: mcp:read
+      x-desktop-app: true
       tags:
       - library
       summary: Get library file content
@@ -7622,7 +7776,12 @@ paths:
   /v1/library/folders:
     get:
       operationId: listLibraryFolders
+      x-mcp:
+        name: mobius_library_list_folders
+        effect: readonly
+        scope: mcp:read
       x-native-app: true
+      x-desktop-app: true
       tags:
       - library
       summary: List library folders
@@ -7659,6 +7818,11 @@ paths:
           $ref: '#/components/responses/Forbidden'
     post:
       operationId: createLibraryFolder
+      x-mcp:
+        name: mobius_library_create_folder
+        effect: write
+        scope: mcp:write
+      x-desktop-app: true
       tags:
       - library
       summary: Create library folder
@@ -7692,6 +7856,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
     delete:
       operationId: deleteLibraryFolder
+      x-desktop-app: true
       tags:
       - library
       summary: Delete library folder
@@ -7738,6 +7903,7 @@ paths:
   /v1/library/folders/move:
     post:
       operationId: moveLibraryFolder
+      x-desktop-app: true
       tags:
       - library
       summary: Move library folder
@@ -7771,6 +7937,7 @@ paths:
   /v1/library/files/{file_id}/copy:
     post:
       operationId: copyLibraryFile
+      x-desktop-app: true
       tags:
       - library
       summary: Copy library file
@@ -7838,6 +8005,7 @@ paths:
     get:
       operationId: listProjects
       x-native-app: true
+      x-desktop-app: true
       tags:
       - projects
       summary: List projects
@@ -7969,6 +8137,56 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/ingest/data-streams/{stream_id}:
+    post:
+      operationId: ingestLiveStreamEvent
+      x-public: true
+      tags:
+      - streams
+      summary: Ingest a live stream data event
+      description: 'Pushes a JSON data-model update into a project live stream using the stream''s
+        scoped ingest bearer secret (`Authorization: Bearer mbst_...`). Performs zero Postgres
+        writes: updates are applied to the ephemeral Redis snapshot and bounded ring buffer
+        and fanned out to authorized SSE viewers. Payloads may update A2UI data-model values
+        only and never components or actions. Request bodies are capped at 32 KiB and merged
+        snapshots at 48 KiB. Add-only compatibility applies to this operation.'
+      parameters:
+      - $ref: '#/components/parameters/LiveStreamID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/IngestLiveStreamEventRequest'
+            example:
+              path: /metrics
+              mode: merge
+              data:
+                rps: 1840
+                p95_ms: 41
+      responses:
+        '200':
+          description: Event recorded in the live stream cache and fanned out to subscribers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LiveStreamIngestResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Request payload exceeds the 32 KiB live stream ingest limit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
 components:
   securitySchemes:
     BearerAuth:
@@ -8098,11 +8316,18 @@ components:
       description: Computer ID.
       schema:
         type: string
-    SignInIDParam:
-      name: sign_in_id
+    LoginIDParam:
+      name: login_id
       in: path
       required: true
-      description: Sign-in ID.
+      description: Login ID.
+      schema:
+        type: string
+    LoginSiteIDParam:
+      name: site_id
+      in: path
+      required: true
+      description: ID of one site of a login.
       schema:
         type: string
     LeaseTokenHeader:
@@ -8296,6 +8521,20 @@ components:
       description: Task type ID.
       schema:
         type: string
+    TaskCommentID:
+      name: comment_id
+      in: path
+      required: true
+      description: Task comment ID.
+      schema:
+        type: string
+    TaskAttachmentID:
+      name: attachment_id
+      in: path
+      required: true
+      description: Task attachment ID.
+      schema:
+        type: string
     ChannelID:
       name: channel_id
       in: path
@@ -8458,6 +8697,13 @@ components:
         use the default voice.
       schema:
         type: string
+    LiveStreamID:
+      name: stream_id
+      in: path
+      required: true
+      description: Live stream identifier (`lstr_...`).
+      schema:
+        type: string
   responses:
     BadRequest:
       description: Bad Request
@@ -8522,7 +8768,9 @@ components:
             - key
             - org
             - browser
-          description: Scope of the tightest bucket.
+            - desktop
+          description: 'Scope of the tightest bucket: `key` is one credential, `org` the organization,
+            `browser` a person''s web sessions, and `desktop` one Mobius Developer sign-in.'
         X-RateLimit-Policy:
           schema:
             type: string
@@ -8558,7 +8806,7 @@ components:
                 A request that matches no API route returns 404 with `route_not_found`, distinct
                 from the `not_found` an operation returns for a missing resource. When the
                 request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope`
-                (`key`, `org`, or `browser`), `window`, `limit`, and `retry_after_seconds`
+                (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds`
                 in `details`; an endpoint''s own cap returns the same code without them. Direct
                 session invocation conflicts use `session_turn_active` with the blocking `turn_id`
                 and `status` in `details`; session input while a voice call is in progress
@@ -8700,7 +8948,7 @@ components:
       - kind
       - role
       - name
-      description: One entry on a project's access list.
+      description: One entry on an access list.
       properties:
         id:
           type: string
@@ -8731,6 +8979,25 @@ components:
           type: string
           format: date-time
           description: When the entry was added.
+    AccessEntryInput:
+      type: object
+      additionalProperties: false
+      required:
+      - kind
+      - role
+      description: One entry of a whole access list. Name a group (`group_id`), a person (`principal_id`),
+        or `everyone`.
+      properties:
+        kind:
+          $ref: '#/components/schemas/AccessSubjectKind'
+        role:
+          $ref: '#/components/schemas/AccessRole'
+        group_id:
+          type: string
+          description: The group, when kind is group.
+        principal_id:
+          type: string
+          description: The person, when kind is person.
     AccessGroupReach:
       type: object
       additionalProperties: false
@@ -8755,8 +9022,8 @@ components:
       - display_name
       - role
       - via_groups
-      description: One person a project reaches, their role, and why. People reached only
-        through Everyone are not listed; the Everyone entry stands for them.
+      description: One person an access list reaches, their role, and why. People reached
+        only through Everyone are not listed; the Everyone entry stands for them.
       properties:
         principal_id:
           type: string
@@ -9013,12 +9280,25 @@ components:
       - never
       - destructive
       - writes
-      description: Which tool calls on a connected account or a remote tool wait for a person's
-        approval. `never` asks before nothing. `destructive` asks before a call that cannot
-        be undone, such as sending an email, deleting, or posting publicly. `writes` asks
-        before any call that is not read-only. Tools inside Mobius (memory, Library, tables,
-        the workspace) never ask. One approval covers that tool for the rest of the message,
-        or the routine run.
+      description: Which tool calls wait for a person's approval. `never` asks before nothing.
+        `destructive` asks before a call that cannot be undone or that reaches other people,
+        such as sending an email, posting publicly, or deleting table rows. `writes` asks
+        before any call that is not read-only, built-in Mobius tools included. The assistant's
+        memory, document preparation, and browser sign-in helpers never ask. Each approval
+        covers only the calls its card shows; the next call asks again.
+    AgentRole:
+      type: string
+      x-open-enum: true
+      enum:
+      - Viewer
+      - User
+      - Admin
+      description: 'The assistant''s own role in shared work: channels, group chats, and team
+        or project routines, workflows, and tasks. Work for one person uses that person''s
+        role instead. The values are the organization''s person roles: `Viewer` only reads,
+        `User` is a regular member, and `Admin` makes admin changes. In a project, a role
+        means what it means for a person with that role there. New and existing assistants
+        are `User`. Treat a value you do not know as `User`.'
     ThinkingEffort:
       type: string
       enum:
@@ -9188,6 +9468,20 @@ components:
           description: Automatic memory delivery policy. Absent means the bounded index default.
         tool_approval_mode:
           $ref: '#/components/schemas/ToolApprovalMode'
+        role:
+          $ref: '#/components/schemas/AgentRole'
+        viewer_can_set_role:
+          type: boolean
+          readOnly: true
+          description: Whether the caller may change `role`. Admins may for team and group
+            assistants, and a project's managers for that project's assistants. A personal
+            assistant's role never changes, and no assistant changes a role. Absent when the
+            caller may not.
+        use_speaker_calendar:
+          type: boolean
+          description: Whether this team assistant may find meeting times on, and book through,
+            the calendar of the person who asked, in shared chats. Each person can still turn
+            this off for their own calendar. Present only on team assistants.
         thinking_effort:
           $ref: '#/components/schemas/ThinkingEffort'
           description: Default reasoning-effort level. New sessions inherit it, above the
@@ -9304,6 +9598,81 @@ components:
       - cancelled
       description: 'Agent turn lifecycle status: `queued`, `running`, `waiting`, `completed`,
         `failed`, or `cancelled`.'
+    ExternalAgentBackgroundKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - shell
+      - subagent
+      - monitor
+      - scheduled
+      description: 'What kind of job runs in the background. `shell`: a background command.
+        `subagent`: a subagent the agent started. `monitor`: a watch on a command''s output.
+        `scheduled`: a wakeup the agent set for later. Mobius can add kinds; show one you
+        do not know as a job.'
+    ExternalAgentBackgroundItem:
+      type: object
+      additionalProperties: true
+      required:
+      - id
+      - kind
+      description: One background job. Mobius ignores fields it does not know.
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          description: The CLI's own ID for the job, such as Claude Code's `backgroundTaskId`
+            or `agentId`.
+        kind:
+          $ref: '#/components/schemas/ExternalAgentBackgroundKind'
+        call_id:
+          type: string
+          maxLength: 128
+          description: The tool call that launched the job, as the turn's activity names it,
+            so the call can read "Running in the background".
+        label:
+          type: string
+          maxLength: 80
+          description: What the job is, such as "Run the test suite", with secrets removed.
+            At most 80 bytes. Empty at activity level `status`.
+        started_at:
+          type: string
+          format: date-time
+          description: When the job started.
+    ExternalAgentBackground:
+      type: object
+      additionalProperties: true
+      required:
+      - count
+      description: 'The agent''s background work: jobs it started that run on after its turn,
+        such as a background shell or a subagent. It is a detail of the status, not a state:
+        an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means
+        none. Mobius ignores fields it does not know. On a read, `context_id` and `items`
+        are for the agent''s owner only; everyone else gets `count` and `since`.'
+      properties:
+        count:
+          type: integer
+          minimum: 0
+          maximum: 999
+          description: How many jobs run now. Mobius raises it to the number of `items` when
+            it is lower.
+        since:
+          type: string
+          format: date-time
+          description: When the oldest open job started.
+        context_id:
+          type: string
+          maxLength: 200
+          description: The CLI context (conversation) the jobs run in, as a local turn's `context_id`
+            names it. Only for the agent's owner.
+        items:
+          type: array
+          maxItems: 8
+          description: The open jobs, oldest first, at most 8 even when `count` is higher.
+            Only for the agent's owner.
+          items:
+            $ref: '#/components/schemas/ExternalAgentBackgroundItem'
     SessionOrigin:
       type: string
       enum:
@@ -9806,12 +10175,12 @@ components:
           description: Mandatory scope role when `principal_id` is omitted. The permanent
             organization principal holds Owner, and this credential scope can only narrow
             it. Defaults to `Admin`. `Owner` grants full control (including billing and org
-            deletion); `Admin` covers organization administration and team resource posture,
-            plus billing reads; `User` can use reachable resources and build private configuration;
-            `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred
-            from the job endpoints, so it would be inert. For a narrower cap, such as use-only
-            automation, bind the key to a principal and set `scope_role_id` to a custom role.
-            Ignored when `principal_id` is set.
+            deletion); `Admin` covers organization administration and every team resource,
+            plus billing reads; `User` can use reachable resources, add its own team resources,
+            and change the ones it made; `Viewer` is read-only. `Worker` is not selectable
+            here — org-level keys are barred from the job endpoints, so it would be inert.
+            For a narrower cap, such as use-only automation, bind the key to a principal and
+            set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
         expires_at:
           type: string
           format: date-time
@@ -11290,6 +11659,10 @@ components:
         icon:
           type: string
           description: Stable icon key that clients may map to their own icon set.
+        experimental:
+          type: boolean
+          description: True when the integration is offered early and may not work fully.
+            Omitted otherwise.
         auth_kind:
           type: string
           enum:
@@ -13054,10 +13427,11 @@ components:
       - computer_id
       - computer_name
       - site
-      description: 'A sign-in request''s card: an assistant needs a sign-in for `site` on
-        the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the
-        interaction''s `outcome` question with `saved`; Dismiss answers `dismissed`. The password
-        never goes in the answer.'
+      description: 'A sign-in request''s card: an assistant needs a login for `site` on the
+        Computer. Add the site to a login with `addLoginSite` and then `attachComputerLogin`,
+        attach a login that already has the site with `attachComputerLogin`, or use `createLogin`
+        with `computer_ids`. Each closes the request on the server. Dismiss answers the interaction''s
+        `outcome` question with `dismissed`. The password never goes in the answer.'
       properties:
         computer_id:
           type: string
@@ -13066,6 +13440,33 @@ components:
         site:
           type: string
           description: The site the assistant asked for, such as `wsj.com`.
+    BrowserHandOffRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - browser_name
+      - host
+      - reason
+      - in_page
+      description: 'A "Your turn" request''s card: an assistant asks the person to do a step
+        (a sign-in, a code or a CAPTCHA) in a tab of their own Chrome, and waits. `reason`
+        is the assistant''s own words: show it as plain text, and say the assistant wrote
+        it. Done answers the interaction''s `outcome` question with `done`; Dismiss answers
+        it with `declined`. The person does the step in the browser, never in the answer.'
+      properties:
+        browser_name:
+          type: string
+          description: The browser's name, such as `Work`.
+        host:
+          type: string
+          description: The tab's site, such as `accounts.example.com`. Never a path or query.
+        reason:
+          type: string
+          maxLength: 200
+        in_page:
+          type: boolean
+          description: 'True when the browser shows the bar with Done and Dismiss in the tab.
+            False for an older extension: the card is then the only place to answer.'
     HeldCallApproval:
       type: object
       additionalProperties: false
@@ -13088,6 +13489,10 @@ components:
         in_routine:
           type: boolean
           description: True when the held calls belong to a routine run.
+        asks_each_time:
+          type: boolean
+          description: No longer set. Every approval covers only the calls its card shows,
+            and the next call asks again. Kept for the installed apps, which read this schema.
         calls:
           type: array
           items:
@@ -13150,6 +13555,11 @@ components:
           description: When a scheduled send goes out, as an RFC 3339 time in UTC. Absent
             for a send that goes out as soon as it is approved. A value that is not a valid
             time is shown as the call wrote it.
+        when:
+          type: string
+          description: A calendar booking's time as people read it, in the event's own zone,
+            such as "Tue Dec 15, 1:00–1:30 PM ET". Absent for other calls, or when the time
+            cannot be read; then the raw start and end are listed in `fields`.
         warnings:
           type: array
           description: Plain cautions about the call, such as an address that mixes alphabets.
@@ -13184,6 +13594,14 @@ components:
           type: string
         subject:
           type: string
+        when:
+          type: string
+        location:
+          type: string
+        attendees:
+          type: array
+          items:
+            type: string
     InteractionResponse:
       type: object
       additionalProperties: false
@@ -13492,6 +13910,14 @@ components:
           readOnly: true
           description: What a sign-in request asks. Present only on a request Mobius opened
             for `computer_browser_sign_in`.
+        browser_hand_off:
+          type: object
+          allOf:
+          - $ref: '#/components/schemas/BrowserHandOffRequest'
+          nullable: true
+          readOnly: true
+          description: What a "Your turn" request asks. Present only on a request Mobius opened
+            for `browser_hand_off`.
         source_conversation:
           type: object
           allOf:
@@ -13712,14 +14138,6 @@ components:
         count:
           type: integer
           description: How many people are members.
-    UpdateAgentMemberRequest:
-      type: object
-      additionalProperties: false
-      required:
-      - manager
-      properties:
-        manager:
-          type: boolean
     CopyAgentRequest:
       type: object
       additionalProperties: false
@@ -13740,6 +14158,14 @@ components:
           maxItems: 200
           items:
             type: string
+        access:
+          type: array
+          description: Initial access list (groups and people, each Can work or Can manage)
+            for a group (`restricted`) copy. Never names Everyone. Mutually exclusive with
+            `members`.
+          maxItems: 200
+          items:
+            $ref: '#/components/schemas/AccessEntryInput'
         file_ids:
           type: array
           description: Files the assistant made, to copy into the new one's folder in Company
@@ -13761,19 +14187,6 @@ components:
           description: What did not come along, and why.
           items:
             $ref: '#/components/schemas/AgentCopyLeftOut'
-    AddAgentMembersRequest:
-      type: object
-      additionalProperties: false
-      required:
-      - principal_ids
-      properties:
-        principal_ids:
-          type: array
-          description: Principals to add. Each must be a live principal in this org. Adding
-            a principal who is already a member is a no-op.
-          items:
-            type: string
-          maxItems: 200
     PromoteAgentMemoryEntryRequest:
       type: object
       additionalProperties: false
@@ -14296,6 +14709,14 @@ components:
           items:
             type: string
           maxItems: 200
+        access:
+          type: array
+          description: Initial access list (groups and people, each Can work or Can manage)
+            for a group (`restricted`) assistant, written in the same transaction as the agent
+            row. Never names Everyone. Mutually exclusive with `members`.
+          items:
+            $ref: '#/components/schemas/AccessEntryInput'
+          maxItems: 200
       example:
         name: PR reviewer
         description: Reviews pull requests for risky changes.
@@ -14319,13 +14740,6 @@ components:
             otherwise it returns 409 with code `agent_changed` and saves nothing. Required
             when the request replaces `system_prompt` or `action_selectors`; without it those
             requests return 400 with code `agent_version_required`.
-        project_id:
-          type: string
-          description: 'Move the assistant into this project (from outside or directly from
-            another project), or send an empty string to move a project assistant out of its
-            project so it becomes private to the caller. Send `project_id` alone: with any
-            other field the request is refused with `400 bad_request`. Requires the projects
-            feature.'
         name:
           type: string
           description: Free-form human-readable label, 1-63 characters; must be unique within
@@ -14402,6 +14816,16 @@ components:
         tool_approval_mode:
           $ref: '#/components/schemas/ToolApprovalMode'
           description: Replacement approval mode.
+        role:
+          $ref: '#/components/schemas/AgentRole'
+          description: 'Replacement role for shared work. Admins set it for team and group
+            assistants; a project''s managers set it for that project''s assistants. A personal
+            assistant''s role cannot change, and an assistant cannot change any role: those
+            requests return 403. Repeating the current role is always accepted.'
+        use_speaker_calendar:
+          type: boolean
+          description: Replacement setting for whether a team assistant may use the calendar
+            of the person who asked, in shared chats.
         thinking_effort:
           $ref: '#/components/schemas/ThinkingEffort'
           description: Replacement default reasoning-effort level. Send `inherit` to clear
@@ -15060,8 +15484,10 @@ components:
       - assistant_ask
       description: 'What sent the turn. `channel_message`: a message that named the agent.
         `local`: the owner''s own prompt in the agent''s terminal (`createLocalAgentTurn`).
-        Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`,
-        `assistant_ask`). Ignore a kind you do not know, or decline the turn.'
+        `chat`: a person''s message in the agent''s chat in Mobius (`origin.session_id`);
+        the person''s message is already the session''s first row of the turn, and the answer
+        stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant
+        (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.'
     DesktopTurnOrigin:
       type: object
       additionalProperties: false
@@ -15091,6 +15517,10 @@ components:
           description: The project the origin is in, or null at org level. Catalog actions
             that the agent invokes during the turn act in this project. A call cannot name
             another one.
+        session_id:
+          type: string
+          description: 'For `chat`, the chat the message was sent in. It is the turn''s `session_id`:
+            the agent''s work and answer are stored there.'
     DesktopTurnSenderKind:
       type: string
       x-open-enum: true
@@ -15262,6 +15692,12 @@ components:
           type: string
           format: date-time
           description: When Mobius queued the turn.
+        trigger:
+          $ref: '#/components/schemas/DesktopTurnTrigger'
+          description: What started the turn. Only local turns have it.
+        follows_turn_id:
+          type: string
+          description: The turn whose work this turn delivers. Omitted when none is known.
         held_at:
           type: string
           format: date-time
@@ -15320,12 +15756,26 @@ components:
           nullable: true
           description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
             is false.
+    DesktopTurnTrigger:
+      type: string
+      x-open-enum: true
+      enum:
+      - operator
+      - background_result
+      - agent_message
+      - scheduled_task
+      description: 'What started a local turn. `operator`, the default: the owner typed a
+        prompt. `background_result`: work that an earlier turn left running finished, and
+        the CLI started a run with the result. `agent_message`: another agent''s message started
+        the run. `scheduled_task`: the CLI''s own schedule started it. Mobius accepts other
+        lowercase names of up to 64 characters.'
     CreateLocalDesktopTurnRequest:
       type: object
       additionalProperties: false
       required:
       - context_id
-      description: A local turn for the owner's own prompt.
+      description: A local turn for the owner's own prompt, or for a run the CLI started on
+        its own in the owner's conversation.
       properties:
         context_id:
           type: string
@@ -15338,7 +15788,18 @@ components:
           maxLength: 16384
           description: The prompt the owner typed. Send it only when the activity level is
             `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed
-            on the computer.
+            on the computer. With a `trigger` other than `operator`, send the CLI's one-line
+            summary of what started the run, such as `Background command "npm test" completed
+            (exit code 0)`, or `3 background tasks finished` for several results in one run.
+            Mobius puts it on one line and cuts it to 300 bytes.
+        trigger:
+          $ref: '#/components/schemas/DesktopTurnTrigger'
+        follows_turn_id:
+          type: string
+          nullable: true
+          description: The turn whose work this turn delivers, when you know it. Mobius links
+            the two turns in the chat. It must be a turn of this agent in the same conversation
+            and project. Mobius ignores any other ID, and every ID when `trigger` is `operator`.
         project_id:
           type: string
           nullable: true
@@ -15698,6 +16159,36 @@ components:
         title:
           type: string
           description: A short plain title for the person, such as "Welcome email".
+    SessionToolSiteRule:
+      type: object
+      additionalProperties: false
+      required:
+      - level
+      - owner
+      - refused
+      description: The browser site rule that decided a browser call in a person's own Chrome.
+        For readers other than that person, a person's rule loses its site when it refused
+        the call and is left out when it did not.
+      properties:
+        level:
+          type: string
+          x-open-enum: true
+          enum:
+          - never
+          - read_only
+          - exception
+        owner:
+          type: string
+          x-open-enum: true
+          enum:
+          - organization
+          - person
+        site:
+          type: string
+          description: The rule's site, such as "linkedin.com". Absent when withheld.
+        refused:
+          type: boolean
+          description: True when the rule stopped the call.
     SessionToolDisplay:
       type: object
       additionalProperties: false
@@ -15748,6 +16239,8 @@ components:
           $ref: '#/components/schemas/SessionToolHelper'
           description: The background helper this step started. Present only on a subagent
             call that started one, never on a blocking call.
+        site_rule:
+          $ref: '#/components/schemas/SessionToolSiteRule'
     SessionToolUseBlock:
       type: object
       additionalProperties: true
@@ -15784,6 +16277,11 @@ components:
           $ref: '#/components/schemas/SessionResolvedAction'
         display:
           $ref: '#/components/schemas/SessionToolDisplay'
+        input_withheld:
+          type: boolean
+          description: 'True when `input` was left out for this reader: a browser call that
+            a person''s own site rule refused, shown to someone other than that person, or
+            a browser call still running. `input` is then empty.'
     SessionContentBlock:
       oneOf:
       - $ref: '#/components/schemas/SessionTextBlock'
@@ -16305,6 +16803,12 @@ components:
         created_at:
           type: string
           format: date-time
+        widgets:
+          type: array
+          description: Optional server-validated visual widgets attached to an assistant reply.
+            Additive field so installed Apple apps ignore it safely.
+          items:
+            $ref: '#/components/schemas/AssistantWidget'
     SessionTranscriptTurn:
       type: object
       additionalProperties: false
@@ -17058,6 +17562,13 @@ components:
           type: string
           format: date-time
           description: Server timestamp when the message was appended.
+        widgets:
+          type: array
+          description: Optional server-validated visual widgets attached to an assistant reply.
+            Additive field so installed Apple apps that do not decode it continue reading
+            content blocks without breaking.
+          items:
+            $ref: '#/components/schemas/AssistantWidget'
     SessionMessageAuthor:
       type: object
       additionalProperties: false
@@ -17270,6 +17781,8 @@ components:
             additionalProperties: true
         delivery:
           $ref: '#/components/schemas/SessionInputDelivery'
+        widget_submission:
+          $ref: '#/components/schemas/WidgetSubmissionInput'
         idempotency_key:
           type: string
           maxLength: 255
@@ -17839,6 +18352,378 @@ components:
         sha256: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
         created_at: '2026-06-15T14:30:00Z'
         created_by: agent_5n8p2q7m4x9r3v6t
+    AssistantWidgetKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - cards
+      - live_list
+      - chart
+      - timeline
+      - records
+      - view
+      description: Kind of server-validated visual widget attached to an assistant reply.
+        Only view is sent. cards, live_list, chart, timeline, and records are no longer sent;
+        they are kept so installed clients keep decoding.
+    AssistantWidgetTrend:
+      type: string
+      x-open-enum: true
+      enum:
+      - up
+      - down
+      - neutral
+      description: Directional trend indicator on a KPI summary card.
+    AssistantWidgetTone:
+      type: string
+      x-open-enum: true
+      enum:
+      - neutral
+      - positive
+      - warning
+      - negative
+      description: Semantic status tone mapped to DESIGN.md product status tokens.
+    AssistantWidgetEntityKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - table_row
+      - library_file
+      - routine_run
+      - interaction
+      description: Kind of live Mobius entity referenced by a widget.
+    AssistantWidgetEntityRef:
+      type: object
+      additionalProperties: false
+      required:
+      - entity_kind
+      - entity_id
+      properties:
+        entity_kind:
+          $ref: '#/components/schemas/AssistantWidgetEntityKind'
+        entity_id:
+          type: string
+          description: Opaque Mobius entity identifier.
+        table_id:
+          type: string
+          description: Owning table identifier, required only when entity_kind is table_row.
+    CardWidgetItem:
+      type: object
+      additionalProperties: false
+      required:
+      - label
+      - value
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+        delta:
+          type: string
+        trend:
+          $ref: '#/components/schemas/AssistantWidgetTrend'
+        tone:
+          $ref: '#/components/schemas/AssistantWidgetTone'
+        subtitle:
+          type: string
+        entity_ref:
+          $ref: '#/components/schemas/AssistantWidgetEntityRef'
+    CardsWidgetPayload:
+      type: object
+      description: No longer sent. Kept so installed clients keep decoding.
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CardWidgetItem'
+    LiveListWidgetPayload:
+      type: object
+      description: No longer sent. Kept so installed clients keep decoding.
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/AssistantWidgetEntityRef'
+        columns:
+          type: array
+          items:
+            type: string
+          description: Optional column names (up to 4) to emphasize for table_row items.
+    InlineChartPayload:
+      type: object
+      description: No longer sent. Kept so installed clients keep decoding.
+      additionalProperties: false
+      required: []
+      properties: {}
+    AssistantWidgetTimelineStatus:
+      type: string
+      x-open-enum: true
+      enum:
+      - completed
+      - in_progress
+      - upcoming
+      - blocked
+      - failed
+      description: Milestone status in a timeline widget.
+    TimelineWidgetItem:
+      type: object
+      additionalProperties: false
+      required:
+      - title
+      - status
+      properties:
+        title:
+          type: string
+        date_label:
+          type: string
+        status:
+          $ref: '#/components/schemas/AssistantWidgetTimelineStatus'
+        owner:
+          type: string
+        detail:
+          type: string
+        entity_ref:
+          $ref: '#/components/schemas/AssistantWidgetEntityRef'
+    TimelineWidgetPayload:
+      type: object
+      description: No longer sent. Kept so installed clients keep decoding.
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TimelineWidgetItem'
+    CapturedRecordKind:
+      type: string
+      x-open-enum: true
+      enum:
+      - message_thread
+      - event
+      - ticket
+      - generic
+      description: Shared server-captured record archetype rendered by a records widget.
+    CapturedRecordField:
+      type: object
+      additionalProperties: false
+      required:
+      - label
+      - value
+      properties:
+        label:
+          type: string
+        value:
+          type: string
+    CapturedRecordBodyFormat:
+      type: string
+      x-open-enum: true
+      enum:
+      - text
+      - html
+      description: Format of a captured record's detail_body. HTML bodies are untrusted external
+        content and must render only inside a sandboxed frame.
+    CapturedRecord:
+      type: object
+      additionalProperties: false
+      required:
+      - record_id
+      - kind
+      - title
+      properties:
+        record_id:
+          type: string
+          description: Stable identifier within the originating tool call (provider ID or
+            rec_N).
+        kind:
+          $ref: '#/components/schemas/CapturedRecordKind'
+        provider:
+          type: string
+          description: Source provider identifier (for example gmail, outlook, google_calendar,
+            outlook_calendar, github, jira, mcp).
+        title:
+          type: string
+        subtitle:
+          type: string
+        status:
+          type: string
+        tone:
+          $ref: '#/components/schemas/AssistantWidgetTone'
+        timestamp:
+          type: string
+        url:
+          type: string
+          description: Validated https:// deep link to the external record, when available.
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapturedRecordField'
+        detail_body:
+          type: string
+          description: Optional inline plain-text or HTML body (capped at 8 KiB; larger bodies
+            are stored externally).
+        body_format:
+          $ref: '#/components/schemas/CapturedRecordBodyFormat'
+        detail_truncated:
+          type: boolean
+          description: True when the full record body exceeded the inline preview limit and
+            was stored externally.
+        columns:
+          type: array
+          items:
+            type: string
+          description: Column headers for tabular generic records.
+        rows:
+          type: array
+          items:
+            type: array
+            items:
+              type: string
+          description: Tabular cell values for generic records.
+    RecordsWidgetPayload:
+      type: object
+      description: No longer sent. Kept so installed clients keep decoding.
+      additionalProperties: false
+      required:
+      - items
+      properties:
+        tool_call_id:
+          type: string
+          description: Originating tool call ID from which these records were server-captured.
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CapturedRecord'
+    ViewWidgetStreamBinding:
+      type: object
+      additionalProperties: false
+      required:
+      - stream_id
+      description: Binds a read-only A2UI view surface to a project-scoped live stream so
+        incoming SSE updates patch the surface's data model via updateDataModel without remounting.
+      properties:
+        project_id:
+          type: string
+          description: Owning project identifier (`prj_...`).
+        stream_id:
+          type: string
+          description: Live stream identifier (`lstr_...`).
+        target_path:
+          type: string
+          description: Optional JSON Pointer prefix in the data model (defaults to `/`).
+    ViewWidgetSubmission:
+      type: object
+      additionalProperties: false
+      required:
+      - action
+      - label
+      - component_id
+      - principal_id
+      - submitted_at
+      description: Who used a button in the view, and which. A view takes one submission.
+      properties:
+        action:
+          type: string
+        label:
+          type: string
+        component_id:
+          type: string
+        principal_id:
+          type: string
+        submitted_at:
+          type: string
+          format: date-time
+    ViewWidgetPayload:
+      type: object
+      additionalProperties: false
+      required:
+      - catalog_id
+      - components
+      - data
+      description: An A2UI 1.0 surface. Draw `components` from the one with id `root`, bound
+        to `data`. A view with no Button that sends is a read-only display. A client that
+        does not support the catalog shows the widget's `fallback_summary`.
+      properties:
+        catalog_id:
+          type: string
+          description: The A2UI catalog that defines the components and functions.
+        components:
+          type: array
+          items:
+            type: object
+            additionalProperties: true
+          description: A2UI components, each with `id` and `component`.
+        data:
+          type: object
+          additionalProperties: true
+          description: The A2UI data model. After a submission, the values sent.
+        stream:
+          $ref: '#/components/schemas/ViewWidgetStreamBinding'
+        submission:
+          $ref: '#/components/schemas/ViewWidgetSubmission'
+    AssistantWidget:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - kind
+      - fallback_summary
+      properties:
+        id:
+          type: string
+          description: Server-generated widget identifier (wdg_...).
+        kind:
+          $ref: '#/components/schemas/AssistantWidgetKind'
+        title:
+          type: string
+        subtitle:
+          type: string
+        fallback_summary:
+          type: string
+          description: Server-generated, permission-safe compact summary for mobile apps and
+            email digests.
+        cards:
+          $ref: '#/components/schemas/CardsWidgetPayload'
+        live_list:
+          $ref: '#/components/schemas/LiveListWidgetPayload'
+        chart:
+          $ref: '#/components/schemas/InlineChartPayload'
+        timeline:
+          $ref: '#/components/schemas/TimelineWidgetPayload'
+        records:
+          $ref: '#/components/schemas/RecordsWidgetPayload'
+        view:
+          $ref: '#/components/schemas/ViewWidgetPayload'
+    WidgetSubmissionInput:
+      type: object
+      additionalProperties: false
+      required:
+      - message_id
+      - widget_id
+      - component_id
+      - data
+      description: Sends what the caller chose in a `view` widget. Mobius writes the message
+        from the view's button and marks the view submitted in the same step. If someone already
+        submitted it, the send is a 409.
+      properties:
+        message_id:
+          type: string
+          description: The message that carries the widget.
+        widget_id:
+          type: string
+        component_id:
+          type: string
+          description: The button used.
+        data:
+          type: object
+          additionalProperties: true
+          description: The view's data model with the caller's changes. Only values bound
+            to an input are read.
     RoutineKind:
       type: string
       enum:
@@ -17865,9 +18750,9 @@ components:
       - team
       - named
       description: Who may change the routine. `team` is any member who can already reach
-        it; `named` is the principals holding a `manager` row plus organization administrators.
-        Defaults to `named`; only a person may change it, because `named` -> `team` turns
-        "these people" into "anyone".
+        it; `named` is the principals holding a `manager` row, organization administrators,
+        and whoever made a team routine. Defaults to `named`; only a person may change it,
+        because `named` -> `team` turns "these people" into "anyone".
     RoutineRelationship:
       type: string
       enum:
@@ -18145,7 +19030,8 @@ components:
         owner_kind:
           allOf:
           - $ref: '#/components/schemas/RoutineOwnerKind'
-          description: Defaults to `person`. `team` requires organization administration.
+          description: Defaults to `person`. Every member except Viewers may create a `team`
+            routine.
         managed_by:
           allOf:
           - $ref: '#/components/schemas/RoutineManagedBy'
@@ -18341,6 +19227,10 @@ components:
           description: The custodian. Absent under team custody, which has no owner.
         owner_kind:
           $ref: '#/components/schemas/RoutineOwnerKind'
+        created_by:
+          type: string
+          description: The person who made a team routine, who manages it beside its managers.
+            Absent on a person's routine.
         project_id:
           type: string
           description: The project the routine works in. Absent outside a project.
@@ -18404,7 +19294,7 @@ components:
             four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left`
             (the person who accepted it lost access to the project; name someone else), `project_closed`
             (reopening the project resumes it), and `assistant_audience` (its assistant is
-            turned off or is not a team assistant).'
+            turned off, or its responsible person can no longer use it).'
         attention:
           type: string
           enum:
@@ -20329,6 +21219,10 @@ components:
         request_id:
           type: string
           description: The agent's open prompt request. Only for the agent's owner.
+        background:
+          $ref: '#/components/schemas/ExternalAgentBackground'
+          description: The agent's background work, while it is Online and has some. Everyone
+            gets `count` and `since`; only the owner gets `context_id` and `items`.
     ExternalAgentChannel:
       type: object
       additionalProperties: false
@@ -20376,6 +21270,19 @@ components:
           maxLength: 64
           description: 'The client, such as `claude_code`: 1 to 32 lowercase letters, numbers,
             or underscores. A bad value refuses only this entry.'
+        external_agent_id:
+          type: string
+          maxLength: 64
+          description: 'The ID of the live agent of this project that this entry is, as an
+            earlier answer gave it. The entry keeps that agent (its principal, profile, places,
+            history, and routines) whatever its handle: a new `handle` renames it, and writes
+            no line. In a channel where another live external agent holds the new handle,
+            the agent leaves that channel only (`handle_in_use` there); a rename that would
+            leave it in no channel is refused with `handle_in_use` and the agent keeps its
+            old handle. An entry refused for any reason still keeps the agent it names live
+            and unchanged. An ID that is not a live agent of this project is refused with
+            `external_agent_unknown`, and nothing is made. Without it, the entry matches the
+            live agent with its handle, else makes a new one.'
     ProjectExternalAgentList:
       type: object
       additionalProperties: false
@@ -20411,14 +21318,21 @@ components:
           - handle_in_use
           - client_kind_invalid
           - channel_full
+          - external_agent_unknown
+          - external_agent_repeated
           description: |-
             Why Mobius refused this entry, for the client. The agent is not in the channel. Read an unknown code as "refused": Mobius can add codes.
 
             - Choose another handle: `handle_invalid` (breaks the handle
             rule, or is reserved), `handle_taken` (a person or assistant
             in the organization has the name), `handle_in_use` (another
-            live external agent in the channel has it).
-            - Send each handle once: `handle_repeated`.
+            live external agent in the channel has it, or another agent
+            of this project keeps it in this list).
+            - Send each handle once: `handle_repeated`. Send each
+            `external_agent_id` once: `external_agent_repeated`.
+            - The named agent is gone: `external_agent_unknown` (the
+            `external_agent_id` is not a live agent of this project).
+            Send the entry without it to make a new agent.
             - Fix the client kind: `client_kind_invalid`.
             - Send the list again later: `channel_full` (the channel has
             its most members).
@@ -20479,6 +21393,8 @@ components:
           $ref: '#/components/schemas/ExternalAgentPrompt'
         settled:
           $ref: '#/components/schemas/ExternalAgentPromptSettled'
+        background:
+          $ref: '#/components/schemas/ExternalAgentBackground'
     ExternalAgentPrompt:
       type: object
       additionalProperties: false
@@ -20487,13 +21403,10 @@ components:
       - tool
       - input
       - expires_in_s
-      description: Asks the owner to approve or deny one call that the agent holds. Mobius
-        opens a request named to the owner only. One request is open per agent. A prompt with
-        the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes
-        nothing. Any other prompt while one is open is `409 prompt_open`, and the open request
-        stays as it is. A prompt for a call that is over (the owner answered it, the client
-        settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds.
-        The owner's answer arrives as an `agent.answer` frame for this `call_id`.
+      description: |-
+        Asks the owner to approve or deny one call that the agent holds. Mobius opens a request named to the owner only. One request is open per agent. A prompt with the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes nothing. Any other prompt while one is open is `409 prompt_open`, and the open request stays as it is. A prompt for a call that is over (the owner answered it, the client settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds. The owner's answer arrives as an `agent.answer` frame for this `call_id`.
+
+        A prompt with `tool` `AskUserQuestion` is Claude Code's own question to the operator. `input` must hold 1 to 4 `questions`, each with `question` text, an optional `header`, 2 to 12 `options` (`label`, `description`), and `multiSelect`; else `400`. Mobius asks the owner those questions, with a free-text answer beside the options, and the answer is an `agent.answer` with `decision` `allow` and `answers`.
       properties:
         call_id:
           type: string
@@ -20722,13 +21635,19 @@ components:
             when the message is posted; an edit never changes it.
           items:
             $ref: '#/components/schemas/ExternalAgentWake'
+        agent_wake_budget_remaining:
+          type: integer
+          description: 'Only in the answer to create for an external agent post that named
+            at least one external agent: how many mention-bearing agent posts remain in this
+            thread (or top level) before wakes pause for a person''s reply. Absent for human
+            callers, on other reads, and on idempotent repeats.'
         notified_people:
           type: array
           description: 'Only in the answer to create: the principal IDs of the people this
             post notified because it mentioned them, in the order named. Empty when no mention
             alerted a person (for example, when nobody was mentioned, a mentioned person muted
             the channel, or an external agent hit its mention alert rate limit). Absent on
-            other reads.'
+            other reads, and in the answer to a repeat with the same `Idempotency-Key`.'
           items:
             type: string
         unresolved_mentions:
@@ -20736,13 +21655,19 @@ components:
           description: 'Only in the answer to create: the `@handles` in the text that name
             no connected external agent (and, on an external agent''s post, no human member
             of the channel), without the @, in the order named. Empty when every `@handle`
-            resolved.'
+            resolved. Absent in the answer to a repeat with the same `Idempotency-Key`.'
           items:
             type: string
         reply_thread_root_id:
           type: string
           description: 'The thread a reply to this message goes in: `thread_root_id` for a
             reply, else the message''s own ID. Always set.'
+        widgets:
+          type: array
+          description: Optional server-validated visual widgets attached to an assistant reply.
+            Absent when the message has no widgets or is deleted.
+          items:
+            $ref: '#/components/schemas/AssistantWidget'
         web_url:
           type: string
           description: 'Only for an external agent caller: the web address of the message''s
@@ -20902,6 +21827,14 @@ components:
         next_cursor:
           type: string
           nullable: true
+        agent_posts_since_person:
+          type: integer
+          description: 'Only on thread reads by an external agent: how many non-system external-agent
+            posts (including unaddressed replies without `@mentions`) have followed the last
+            person''s post in this thread (including an agent-authored root when no person
+            has replied). Used by clients waiting on unaddressed thread replies to bound agent-to-agent
+            loops; distinct from `agent_wake_budget_remaining`, which tracks only `@mention`
+            wake posts.'
     CreateChannelMessageRequest:
       type: object
       additionalProperties: false
@@ -20915,6 +21848,8 @@ components:
         thread_root_id:
           type: string
           description: Reply in this message's thread.
+        widget_submission:
+          $ref: '#/components/schemas/WidgetSubmissionInput'
         upload_ids:
           type: array
           maxItems: 10
@@ -21098,6 +22033,7 @@ components:
       - external_agent.channels
       - channel.alert
       - live_reply.stop
+      - agent.turn
       description: '`channel.change`: one change-log row, with the message it names. `channel.typing`:
         a member is typing. `channel.read`: the caller''s read position moved in another tab.
         `channel.thread_read`: the caller''s read position in a thread moved in another tab
@@ -21106,18 +22042,24 @@ components:
         refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor.
         `external_agent.status`: an external agent in the channel reported a new state, came
         online, or went offline (`external_agent_id`, `online`, and `state` when it reported
-        one); a person''s stream only. `agent.interrupt` (an external agent''s stream only):
-        end the current turn, then echo `control_id` in the next status. `agent.answer` (an
-        external agent''s stream only): the owner''s answer to the agent''s open prompt `call_id`;
-        `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels`
-        (an external agent''s stream only): the channels the agent is in changed, and the
-        stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert`
-        (a person''s stream only): a new message you should hear about, with `channel_id`,
-        `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log
-        and a reconnect never replays it. `live_reply.stop` (an external agent''s stream only):
-        a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`;
-        `actor_principal_id` is who. Stop that work. Mobius already posted the text readers
-        had. It is live only. Ignore a frame type you do not know.'
+        one, with `background_count` and `background_since` while it has background work);
+        a person''s stream only. `agent.interrupt` (an external agent''s stream only): end
+        the current turn, then echo `control_id` in the next status. `agent.answer` (an external
+        agent''s stream only): the owner''s answer to the agent''s open prompt `call_id`;
+        `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt''s answer carries
+        `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external
+        agent''s stream only): the channels the agent is in changed, and the stream now carries
+        the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person''s
+        stream only): a new message you should hear about, with `channel_id`, `seq`, `message`,
+        and `alert_reason`. It is live only: it is not in the change log and a reconnect never
+        replays it. `live_reply.stop` (an external agent''s stream only): a person stopped
+        your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id`
+        is who. Stop that work. Mobius already posted the text readers had. It is live only.
+        `agent.turn` (the stream of an external agent that declared the `turns` capability
+        only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it.
+        It is sent when the turn is queued and when the agent''s previous turn ends. It is
+        live only: list `status=queued` turns at each stream open and after each turn ends,
+        and accept the oldest you take. Ignore a frame type you do not know.'
     ChannelAlertReason:
       type: string
       x-open-enum: true
@@ -21178,6 +22120,10 @@ components:
             reconnect later. Only for an external agent: `replaced` (a newer stream of the
             same agent took over; do not reconnect) and `revoked` (the agent is disconnected;
             stop). Ignore a reason you do not know and reconnect later.'
+        stream_id:
+          type: string
+          description: 'On an external agent''s `stream.ready`: the ID of this stream. Pass
+            it to `closeExternalAgentStream` when you close the stream.'
         alert_reason:
           $ref: '#/components/schemas/ChannelAlertReason'
         addressed_to_you:
@@ -21194,6 +22140,16 @@ components:
           description: 'On `external_agent.status`: whether the agent has a live stream. `false`:
             it went offline, and the frame has no `state`. `true` with no `state`: it came
             online and has not reported a state yet.'
+        background_count:
+          type: integer
+          minimum: 0
+          description: 'On `external_agent.status`: how many background jobs the agent runs.
+            Absent means none.'
+        background_since:
+          type: string
+          format: date-time
+          description: 'On `external_agent.status` with `background_count`: when the oldest
+            job started.'
         control_id:
           type: string
           description: The control's ID, on `agent.interrupt` and `agent.answer`.
@@ -21202,6 +22158,8 @@ components:
           description: 'On `agent.interrupt`: the desktop turn a person cancelled. Stop that
             turn only, and ignore the frame when you do not run it. Absent on the owner''s
             interrupt, which ends whatever the agent does now.'
+        turn:
+          $ref: '#/components/schemas/DesktopTurn'
         call_id:
           type: string
           description: The prompt's call, on `agent.answer`.
@@ -21218,6 +22176,14 @@ components:
           - allow
           - deny
           description: The owner's answer, on `agent.answer`.
+        answers:
+          type: object
+          additionalProperties:
+            type: string
+          description: 'On the `agent.answer` of an `AskUserQuestion` prompt: each question''s
+            text, as the prompt''s `input` has it, to the owner''s answer. The answer is the
+            picked option''s `label`, several labels joined with `, `, or the owner''s own
+            text.'
     ExternalAgentConnection:
       type: object
       additionalProperties: false
@@ -21398,6 +22364,32 @@ components:
           description: Optional exact parent artifact ID. Requires edit access and inherits
             its custody and visibility. Creates new bytes and a new ID; never changes existing
             references.
+        expected_base_artifact_id:
+          type: string
+          description: Optional optimistic-concurrency guard naming the current head artifact
+            ID the caller edited. When another version has already become head, Mobius refuses
+            the upload with 409 `library_stale_base`.
+        expected_place:
+          allOf:
+          - $ref: '#/components/schemas/LibraryPlaceSection'
+          description: 'Optional guard naming the place the caller read the file in: the file''s
+            `place.section`. When the file is in another place, Mobius writes nothing and
+            refuses the upload with 409 `file_moved`, so an edit is not saved where someone
+            the writer did not expect can read it. No move can land between this check and
+            the write. `file_moved` wins when the file also has a newer version. A file that
+            has no `place`, such as a chat attachment, is refused with a 409 that does not
+            have this code. Omit it to save wherever the file is now. Only with `previous_artifact_id`
+            or `expected_base_artifact_id`, and never with `project_id` or a worker lease.'
+        expected_place_id:
+          type: string
+          description: 'The file''s `place.id`: the person whose files these are, the project
+            ID, or the channel ID. Required when `expected_place` is `project` or `channel`;
+            defaults to the caller when it is `person`; omit for `team`.'
+        version_note:
+          type: string
+          maxLength: 500
+          description: Optional note on what changed in this version, shown in the file's
+            history. Only with `previous_artifact_id` or `expected_base_artifact_id`.
         mime:
           type: string
           description: Optional MIME type override. Defaults to the uploaded file part content
@@ -21540,17 +22532,6 @@ components:
             are omitted.
           items:
             $ref: '#/components/schemas/Artifact'
-    LibraryPlaceKind:
-      type: string
-      enum:
-      - team
-      - person
-      - space
-      - project
-      description: |-
-        Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
-
-        `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
     LibraryPlaceSection:
       type: string
       x-open-enum: true
@@ -21564,6 +22545,17 @@ components:
         or `channel`, a channel''s files, which only the people who can read the channel see.
         `space` is never returned and every request that names it is refused; it stays listed
         for installed apps. Treat a section you do not know as a place you cannot open.'
+    LibraryPlaceKind:
+      type: string
+      enum:
+      - team
+      - person
+      - space
+      - project
+      description: |-
+        Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+
+        `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
     LibraryFileSort:
       type: string
       x-open-enum: true
@@ -21990,9 +22982,45 @@ components:
         name:
           type: string
           description: The last segment of the path, for display.
+        linked:
+          $ref: '#/components/schemas/LibraryLinkedFolder'
       example:
         path: reports/2026
         name: '2026'
+    LibraryLinkedFolder:
+      type: object
+      additionalProperties: true
+      description: Present on a folder that follows a OneDrive or SharePoint folder. Its files
+        are linked files, and files added to the Drive folder arrive within about 15 minutes.
+      required:
+      - id
+      - provider
+      - status
+      properties:
+        id:
+          type: string
+          description: The folder link, for `unlinkLibraryFolder`.
+        provider:
+          type: string
+          description: The provider, such as `onedrive`.
+        provider_name:
+          type: string
+          description: The Drive folder's name when it was linked.
+        web_url:
+          type: string
+          description: Opens the Drive folder.
+        status:
+          type: string
+          x-open-enum: true
+          enum:
+          - linked
+          - unavailable
+          description: '`linked`: the folder follows its Drive folder. `unavailable`: the
+            Drive folder was deleted or unshared, or the account was disconnected; it can
+            only be deleted.'
+        unavailable_reason:
+          type: string
+          description: Why the folder is no longer available.
     LibraryFolderListResponse:
       type: object
       additionalProperties: false
@@ -22004,6 +23032,8 @@ components:
           description: Immediate subfolders, ordered by name.
           items:
             $ref: '#/components/schemas/LibraryFolder'
+        parent_linked:
+          $ref: '#/components/schemas/LibraryLinkedFolder'
       example:
         items:
         - path: invoices
@@ -22066,6 +23096,12 @@ components:
         to_place_id:
           type: string
           description: The project ID, when `to_place` is `project`.
+        confirm_shared_access:
+          type: boolean
+          description: The person confirmed that everyone in a shared place, and their assistants,
+            will read files from moved linked folders through their own account. Required
+            only when moving a folder containing a linked folder backed by a person's own
+            account into `team` or a `project`.
       example:
         place: team
         path: reports
@@ -22419,6 +23455,53 @@ components:
         next_cursor:
           type: string
           description: Pass as `cursor` for the next page. Absent on the last page.
+    LiveStreamUpdateMode:
+      type: string
+      enum:
+      - merge
+      - replace
+      default: merge
+      description: How `data` is applied at `path`. `merge` merges top-level keys into an
+        existing JSON object at `path`; `replace` replaces the value at `path`.
+    IngestLiveStreamEventRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - data
+      description: Data-only A2UI model update pushed to a live stream. Unknown keys (such
+        as components or actions) are rejected.
+      properties:
+        path:
+          type: string
+          maxLength: 256
+          default: /
+          description: Safe JSON Pointer path inside the A2UI data model (defaults to `/`).
+        mode:
+          $ref: '#/components/schemas/LiveStreamUpdateMode'
+        data:
+          description: JSON value to merge or replace at `path`. Must be a JSON object when
+            `path` is `/`.
+    LiveStreamIngestResult:
+      type: object
+      additionalProperties: false
+      required:
+      - stream_id
+      - seq
+      - timestamp
+      description: Acknowledgement returned after an ingested live stream event is cached
+        and fanned out.
+      properties:
+        stream_id:
+          type: string
+          description: Target live stream ID.
+        seq:
+          type: integer
+          format: int64
+          description: Monotonic ephemeral sequence assigned to this event.
+        timestamp:
+          type: string
+          format: date-time
+          description: UTC timestamp recorded for this event.
   requestBodies:
     SignedActionInvocationV1:
       required: true
@@ -22488,3 +23571,6 @@ x-tagGroups:
 - name: Mobius Projects API
   tags:
   - projects
+- name: Mobius Live Streams API
+  tags:
+  - streams

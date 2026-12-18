@@ -124,6 +124,7 @@ func registerActionsCommands(app *cli.App) {
 			cli.String("correlation-id", "").Help("Filter to the request or dispatch correlation identity."),
 			cli.String("connection-id", "").Help("Filter to calls dispatched on this connected account."),
 			cli.String("status", "").Help("Filter by terminal status (e.g. \"success\", \"failed\")."),
+			cli.Bool("include-system", "").Help("When true, also list Mobius's own system jobs (actions in the `mobius.internal.` namespace, such as thumbnail rendering and table sync steps). By default they are left out, so the list shows the tools assistants, routines, and people used. An `action_name` filter that names a system job lists it either way."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -210,6 +211,10 @@ func registerActionsCommands(app *cli.App) {
 			if ctx.IsSet("status") {
 				v := ctx.String("status")
 				params.Status = &v
+			}
+			if ctx.IsSet("include-system") {
+				v := ctx.Bool("include-system")
+				params.IncludeSystem = &v
 			}
 			resp, err := client.ListActionInvocationsWithResponse(ctx.Context(), params)
 			if err != nil {

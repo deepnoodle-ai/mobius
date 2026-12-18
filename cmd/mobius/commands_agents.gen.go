@@ -55,44 +55,6 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "acceptAgentTurn", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("add-members").
-		Description("Add agent members").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
-		Flags(
-			cli.Strings("principal-ids", "").Help("[required] Principals to add. Each must be a live principal in this org. Adding a principal who is already a member is a no-op."),
-			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
-			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
-		).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			var body api.AddAgentMembersJSONRequestBody
-			fileKeys, err := readJSONBodyKeys(ctx, &body)
-			if err != nil {
-				return err
-			}
-			if ctx.IsSet("principal-ids") {
-				v := ctx.Strings("principal-ids")
-				body.PrincipalIds = v
-			}
-			if !ctx.IsSet("principal-ids") && !fileKeys["principal_ids"] {
-				return fmt.Errorf("--principal-ids is required (or supply it via --file)")
-			}
-			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
-			}
-			resp, err := client.AddAgentMembersWithResponse(ctx.Context(), p0, body)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "addAgentMembers", resp.StatusCode(), resp.Body)
-		})
-
 	agentsGrp.Command("complete-turn").
 		Description("Complete a desktop turn").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
@@ -114,7 +76,8 @@ func registerAgentsCommands(app *cli.App) {
 			p0 := api.IDParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.CompleteAgentTurnJSONRequestBody
-			if err := readJSONBody(ctx, &body); err != nil {
+			fileKeys, err := readJSONBodyKeys(ctx, &body)
+			if err != nil {
 				return err
 			}
 			if ctx.IsSet("message-id") {
@@ -130,7 +93,7 @@ func registerAgentsCommands(app *cli.App) {
 			if body.MessageId == "" {
 				return fmt.Errorf("--message-id is required (or supply it via --file)")
 			}
-			if body.Revision == 0 {
+			if !ctx.IsSet("revision") && !fileKeys["revision"] {
 				return fmt.Errorf("--revision is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
@@ -147,6 +110,7 @@ func registerAgentsCommands(app *cli.App) {
 		Description("Copy an assistant").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		Flags(
+			cli.String("access", "").Help("Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) copy. Never names Everyone. Mutually exclusive with `members`. Accepts JSON, @file, or @-."),
 			cli.Strings("file-ids", "").Help("Files the assistant made, to copy into the new one's folder in Company files."),
 			cli.Strings("members", "").Help("The people in a group (`restricted`) copy. The caller is added as its manager."),
 			cli.String("name", "").Help("[required] name"),
@@ -165,6 +129,11 @@ func registerAgentsCommands(app *cli.App) {
 			var body api.CopyAgentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
+			}
+			if ctx.IsSet("access") {
+				if err := decodeFlagJSON(ctx, "access", ctx.String("access"), &body.Access); err != nil {
+					return err
+				}
 			}
 			if ctx.IsSet("file-ids") {
 				v := ctx.Strings("file-ids")
@@ -187,7 +156,7 @@ func registerAgentsCommands(app *cli.App) {
 				return fmt.Errorf("--visibility is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
+				return printDryRun(ctx, body, "access")
 			}
 			resp, err := client.CopyAgentWithResponse(ctx.Context(), p0, body)
 			if err != nil {
@@ -199,6 +168,7 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Command("create").
 		Description("Create agent").
 		Flags(
+			cli.String("access", "").Help("Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) assistant, written in the same transaction as the agent row. Never names Everyone. Mutually exclusive with `members`. Accepts JSON, @file, or @-."),
 			cli.String("action-selectors", "").Help("The agent's action selection. Omit to select every Mobius action and every Firecrawl action. Send an empty list for an agent with no selected catalog actions. Accepts JSON, @file, or @-."),
 			cli.String("color", "").Help("Display color for this agent (Mantine palette key, e.g. `indigo`). Optional; empty falls back to a hash-derived color."),
 			cli.String("compaction-policy", "").Help("Controls how a session's transcript is automatically summarized as it grows. On create the supplied fields are merged over the owning agent's default policy and the server defaults; on update they patch the session's current policy. Omitted fields keep their resolved values. Accepts JSON, @file, or @-."),
@@ -216,7 +186,7 @@ func registerAgentsCommands(app *cli.App) {
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("thinking-effort", "").Help("Reasoning-effort level for a turn, lowest (`low`) to highest (`max`). Higher effort spends more tokens on reasoning, improving quality on hard tasks at the cost of latency and credits. Levels above what the resolved model supports are clamped down. Set on an agent it is the default; set on a session it overrides the agent default. `inherit` (or omitting the field) defers to the layer below — the agent default for a session, or the provider's own default when nothing sets a level."),
 			cli.Int("timeout-seconds", "").Help("Per-turn execution timeout in seconds for this agent. Omit or `0` to use the platform default (1800s / 30 minutes); a request's `operation.timeout_seconds` overrides it for that turn."),
-			cli.String("tool-approval-mode", "").Help("Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run."),
+			cli.String("tool-approval-mode", "").Help("Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again."),
 			cli.String("tool-presentation", "").Help("Controls how selected actions are surfaced to the model in Mobius-hosted agent turns. `flat` (the default) exposes one tool per action, while `meta` groups related actions behind compact command routers."),
 			cli.String("visibility", "").Help("Who, inside the org that owns this agent, may reach it at all."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -232,6 +202,11 @@ func registerAgentsCommands(app *cli.App) {
 			var body api.CreateAgentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
+			}
+			if ctx.IsSet("access") {
+				if err := decodeFlagJSON(ctx, "access", ctx.String("access"), &body.Access); err != nil {
+					return err
+				}
 			}
 			if ctx.IsSet("action-selectors") {
 				if err := decodeFlagJSON(ctx, "action-selectors", ctx.String("action-selectors"), &body.ActionSelectors); err != nil {
@@ -322,7 +297,7 @@ func registerAgentsCommands(app *cli.App) {
 				return fmt.Errorf("--name is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "action_selectors", "compaction_policy", "memory_context", "model_route", "tags")
+				return printDryRun(ctx, body, "access", "action_selectors", "compaction_policy", "memory_context", "model_route", "tags")
 			}
 			resp, err := client.CreateAgentWithResponse(ctx.Context(), body)
 			if err != nil {
@@ -336,8 +311,10 @@ func registerAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
 		Flags(
 			cli.String("context-id", "").Help("[required] The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID."),
+			cli.String("follows-turn-id", "").Help("The turn whose work this turn delivers, when you know it. Mobius links the two turns in the chat. It must be a turn of this agent in the same conversation and project. Mobius ignores any other ID, and every ID when `trigger` is `operator`."),
 			cli.String("project-id", "").Help("The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to."),
-			cli.String("prompt-text", "").Help("The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer."),
+			cli.String("prompt-text", "").Help("The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer. With a `trigger` other than `operator`, send the CLI's one-line summary of what started the run, such as `Background command \"npm test\" completed (exit code 0)`, or `3 background tasks finished` for several results in one run. Mobius puts it on one line and cuts it to 300 bytes."),
+			cli.String("trigger", "").Help("What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -356,6 +333,10 @@ func registerAgentsCommands(app *cli.App) {
 			if ctx.IsSet("context-id") {
 				body.ContextId = ctx.String("context-id")
 			}
+			if ctx.IsSet("follows-turn-id") {
+				v := ctx.String("follows-turn-id")
+				body.FollowsTurnId = &v
+			}
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				body.ProjectId = &v
@@ -363,6 +344,10 @@ func registerAgentsCommands(app *cli.App) {
 			if ctx.IsSet("prompt-text") {
 				v := ctx.String("prompt-text")
 				body.PromptText = &v
+			}
+			if ctx.IsSet("trigger") {
+				v := api.DesktopTurnTrigger(ctx.String("trigger"))
+				body.Trigger = &v
 			}
 			if body.ContextId == "" {
 				return fmt.Errorf("--context-id is required (or supply it via --file)")
@@ -721,6 +706,7 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("name", "").Help("Filter to the org-unique agent with this exact name."),
 			cli.String("principal-id", "").Help("Filter to the agent backed by this principal."),
 			cli.String("status", "").Help("Filter by administrative status (active/inactive), independent of presence."),
+			cli.Bool("include-projects", "").Help("Also list the project assistants the caller can see, in any project. They are left out otherwise. Use it to name the assistant behind a record. A project assistant works only in its own project, so leave it out when offering assistants to choose from. Ignored with `project_id`."),
 			cli.String("project-id", "").Help("List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list."),
 			cli.String("grant-connection-id", "").Help("For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
@@ -745,6 +731,10 @@ func registerAgentsCommands(app *cli.App) {
 			if ctx.IsSet("status") {
 				v := api.AgentStatus(ctx.String("status"))
 				params.Status = &v
+			}
+			if ctx.IsSet("include-projects") {
+				v := ctx.Bool("include-projects")
+				params.IncludeProjects = &v
 			}
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
@@ -1087,26 +1077,6 @@ func registerAgentsCommands(app *cli.App) {
 			return printResponse(ctx, "provisionAgentInbox", resp.StatusCode(), resp.Body)
 		})
 
-	agentsGrp.Command("remove-member").
-		Description("Remove an agent member").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
-		AddArg(&cli.Arg{Name: "principal-id", Description: "The principal to remove from the audience.", Required: true}).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			p1 := ctx.Arg(1)
-			resp, err := client.RemoveAgentMemberWithResponse(ctx.Context(), p0, p1)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "removeAgentMember", resp.StatusCode(), resp.Body)
-		})
-
 	agentsGrp.Command("replace-skill-assignments").
 		Description("Replace agent skill assignments").
 		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
@@ -1385,14 +1355,15 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("model", "").Help("Replacement model identifier for agents (any id from `GET /v1/catalog/models`, including slash-bearing OpenRouter catalog ids, or an optionally `provider/`-prefixed id)."),
 			cli.String("model-route", "").Help("Default model route used by built-in messaging and by any turn that does not override the route. Accepts JSON, @file, or @-."),
 			cli.String("name", "").Help("Free-form human-readable label, 1-63 characters; must be unique within the org."),
-			cli.String("project-id", "").Help("Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature."),
+			cli.String("role", "").Help("The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`."),
 			cli.String("status", "").Help("Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent."),
 			cli.String("system-prompt", "").Help("Replacement system prompt for agents."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("thinking-effort", "").Help("Reasoning-effort level for a turn, lowest (`low`) to highest (`max`). Higher effort spends more tokens on reasoning, improving quality on hard tasks at the cost of latency and credits. Levels above what the resolved model supports are clamped down. Set on an agent it is the default; set on a session it overrides the agent default. `inherit` (or omitting the field) defers to the layer below — the agent default for a session, or the provider's own default when nothing sets a level."),
 			cli.Int("timeout-seconds", "").Help("Replacement per-turn execution timeout in seconds for this agent. `0` resets to the platform default (1800s / 30 minutes); a request's `operation.timeout_seconds` overrides it for that turn."),
-			cli.String("tool-approval-mode", "").Help("Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run."),
+			cli.String("tool-approval-mode", "").Help("Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again."),
 			cli.String("tool-presentation", "").Help("Controls how selected actions are surfaced to the model in Mobius-hosted agent turns. `flat` (the default) exposes one tool per action, while `meta` groups related actions behind compact command routers."),
+			cli.Bool("use-speaker-calendar", "").Help("Replacement setting for whether a team assistant may use the calendar of the person who asked, in shared chats."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -1465,9 +1436,9 @@ func registerAgentsCommands(app *cli.App) {
 				v := ctx.String("name")
 				body.Name = &v
 			}
-			if ctx.IsSet("project-id") {
-				v := ctx.String("project-id")
-				body.ProjectId = &v
+			if ctx.IsSet("role") {
+				v := api.AgentRole(ctx.String("role"))
+				body.Role = &v
 			}
 			if ctx.IsSet("status") {
 				v := api.UpdateAgentRequestStatus(ctx.String("status"))
@@ -1499,7 +1470,11 @@ func registerAgentsCommands(app *cli.App) {
 				v := api.AgentToolPresentation(ctx.String("tool-presentation"))
 				body.ToolPresentation = &v
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("action-selectors") && !ctx.IsSet("color") && !ctx.IsSet("compaction-policy") && !ctx.IsSet("description") && !ctx.IsSet("email-replies") && !ctx.IsSet("expected-updated-at") && !ctx.IsSet("external-ref") && !ctx.IsSet("memory-context") && !ctx.IsSet("memory-enabled") && !ctx.IsSet("memory-mode") && !ctx.IsSet("model") && !ctx.IsSet("model-route") && !ctx.IsSet("name") && !ctx.IsSet("project-id") && !ctx.IsSet("status") && !ctx.IsSet("system-prompt") && !ctx.IsSet("tag") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timeout-seconds") && !ctx.IsSet("tool-approval-mode") && !ctx.IsSet("tool-presentation") {
+			if ctx.IsSet("use-speaker-calendar") {
+				v := ctx.Bool("use-speaker-calendar")
+				body.UseSpeakerCalendar = &v
+			}
+			if ctx.String("file") == "" && !ctx.IsSet("action-selectors") && !ctx.IsSet("color") && !ctx.IsSet("compaction-policy") && !ctx.IsSet("description") && !ctx.IsSet("email-replies") && !ctx.IsSet("expected-updated-at") && !ctx.IsSet("external-ref") && !ctx.IsSet("memory-context") && !ctx.IsSet("memory-enabled") && !ctx.IsSet("memory-mode") && !ctx.IsSet("model") && !ctx.IsSet("model-route") && !ctx.IsSet("name") && !ctx.IsSet("role") && !ctx.IsSet("status") && !ctx.IsSet("system-prompt") && !ctx.IsSet("tag") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timeout-seconds") && !ctx.IsSet("tool-approval-mode") && !ctx.IsSet("tool-presentation") && !ctx.IsSet("use-speaker-calendar") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {
@@ -1559,45 +1534,6 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "updateAgentInboxMessage", resp.StatusCode(), resp.Body)
-		})
-
-	agentsGrp.Command("update-member").
-		Description("Update whether a member is a manager").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
-		AddArg(&cli.Arg{Name: "principal-id", Description: "The member to change.", Required: true}).
-		Flags(
-			cli.Bool("manager", "").Help("[required] manager"),
-			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
-			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
-		).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			p1 := ctx.Arg(1)
-			var body api.UpdateAgentMemberJSONRequestBody
-			fileKeys, err := readJSONBodyKeys(ctx, &body)
-			if err != nil {
-				return err
-			}
-			if ctx.IsSet("manager") {
-				body.Manager = ctx.Bool("manager")
-			}
-			if !ctx.IsSet("manager") && !fileKeys["manager"] {
-				return fmt.Errorf("--manager is required (or supply it via --file)")
-			}
-			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
-			}
-			resp, err := client.UpdateAgentMemberWithResponse(ctx.Context(), p0, p1, body)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "updateAgentMember", resp.StatusCode(), resp.Body)
 		})
 
 	agentsGrp.Command("upsert-turn-messages").
