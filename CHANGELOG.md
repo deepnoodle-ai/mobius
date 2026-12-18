@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-18
+
 Breaking: the action-invocations filter is now `computer_id` (was
 `environment_id`), so `ListActionInvocationsOptions` renames that field in all
 three SDKs. `copySkill` (`mobius skills copy`) is gone; use `mobius skills move`.
