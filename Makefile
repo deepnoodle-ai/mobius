@@ -60,6 +60,7 @@ generate-py:
 		--use-schema-description \
 		--strict-nullable \
 		--disable-timestamp
+	uv run --no-project --python $(DATAMODEL_CODEGEN_PY) python scripts/py_open_enums.py $(PY_MODELS)
 
 # CI check: ensure all generated clients match the committed spec.
 generate-check: generate

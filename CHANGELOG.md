@@ -34,6 +34,9 @@ role with `role` on update. `UpdateAgentRequest` drops `project_id`.
 ### Fixed
 
 - A computer command whose `dir` does not exist now says so, instead of `fork/exec /usr/bin/bash: no such file or directory` (#282).
+- `mobius channels create-message` sends a post with no `--body` when it attaches files or answers a view; the server decides.
+- The CLI accepts `0` for a required integer, such as `channels set-live-reply --revision 0`.
+- Python: generated enums accept values they do not know, so a newer server's response still parses (#278).
 
 ## [0.13.0] - 2026-12-10
 
