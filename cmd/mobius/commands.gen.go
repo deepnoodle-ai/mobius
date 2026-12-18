@@ -46,6 +46,7 @@ func registerGeneratedCommands(app *cli.App) {
 	registerRoutinesCommands(app)
 	registerSessionsCommands(app)
 	registerSkillsCommands(app)
+	registerStreamsCommands(app)
 	registerTablesCommands(app)
 }
 

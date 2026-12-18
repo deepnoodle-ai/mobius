@@ -27,7 +27,7 @@ class Error(BaseModel):
     )
     code: str = Field(
         ...,
-        description="Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, or `browser`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.",
+        description="Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.",
     )
     message: str = Field(..., description='Human-readable error message')
     details: dict[str, Any] | None = Field(
@@ -174,7 +174,7 @@ class AccessSubjectKind(StrEnum):
 
 class AccessEntry(BaseModel):
     """
-    One entry on a project's access list.
+    One entry on an access list.
     """
 
     model_config = ConfigDict(
@@ -204,6 +204,22 @@ class AccessEntry(BaseModel):
     )
 
 
+class AccessEntryInput(BaseModel):
+    """
+    One entry of a whole access list. Name a group (`group_id`), a person (`principal_id`), or `everyone`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: AccessSubjectKind
+    role: AccessRole
+    group_id: str | None = Field(None, description='The group, when kind is group.')
+    principal_id: str | None = Field(
+        None, description='The person, when kind is person.'
+    )
+
+
 class AccessGroupReach(BaseModel):
     """
     A group on the access list through which a person reaches it.
@@ -219,7 +235,7 @@ class AccessGroupReach(BaseModel):
 
 class AccessPerson(BaseModel):
     """
-    One person a project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+    One person an access list reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
     """
 
     model_config = ConfigDict(
@@ -463,12 +479,22 @@ class MemoryContextPolicy(BaseModel):
 
 class ToolApprovalMode(StrEnum):
     """
-    Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run.
+    Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again.
     """
 
     never = 'never'
     destructive = 'destructive'
     writes = 'writes'
+
+
+class AgentRole(StrEnum):
+    """
+    The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+    """
+
+    Viewer = 'Viewer'
+    User = 'User'
+    Admin = 'Admin'
 
 
 class ThinkingEffort(StrEnum):
@@ -605,6 +631,15 @@ class Agent(BaseModel):
         description='Automatic memory delivery policy. Absent means the bounded index default.',
     )
     tool_approval_mode: ToolApprovalMode
+    role: AgentRole | None = None
+    viewer_can_set_role: bool | None = Field(
+        None,
+        description="Whether the caller may change `role`. Admins may for team and group assistants, and a project's managers for that project's assistants. A personal assistant's role never changes, and no assistant changes a role. Absent when the caller may not.",
+    )
+    use_speaker_calendar: bool | None = Field(
+        None,
+        description='Whether this team assistant may find meeting times on, and book through, the calendar of the person who asked, in shared chats. Each person can still turn this off for their own calendar. Present only on team assistants.',
+    )
     thinking_effort: ThinkingEffort | None = Field(
         None,
         description='Default reasoning-effort level. New sessions inherit it, above the provider default and below an explicit per-session override. Absent when the agent has no default.',
@@ -693,6 +728,74 @@ class AgentTurnStatus(StrEnum):
     completed = 'completed'
     failed = 'failed'
     cancelled = 'cancelled'
+
+
+class ExternalAgentBackgroundKind(StrEnum):
+    """
+    What kind of job runs in the background. `shell`: a background command. `subagent`: a subagent the agent started. `monitor`: a watch on a command's output. `scheduled`: a wakeup the agent set for later. Mobius can add kinds; show one you do not know as a job.
+    """
+
+    shell = 'shell'
+    subagent = 'subagent'
+    monitor = 'monitor'
+    scheduled = 'scheduled'
+
+
+class ExternalAgentBackgroundItem(BaseModel):
+    """
+    One background job. Mobius ignores fields it does not know.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    id: str = Field(
+        ...,
+        description="The CLI's own ID for the job, such as Claude Code's `backgroundTaskId` or `agentId`.",
+        max_length=64,
+        min_length=1,
+    )
+    kind: ExternalAgentBackgroundKind
+    call_id: str | None = Field(
+        None,
+        description='The tool call that launched the job, as the turn\'s activity names it, so the call can read "Running in the background".',
+        max_length=128,
+    )
+    label: str | None = Field(
+        None,
+        description='What the job is, such as "Run the test suite", with secrets removed. At most 80 bytes. Empty at activity level `status`.',
+        max_length=80,
+    )
+    started_at: AwareDatetime | None = Field(None, description='When the job started.')
+
+
+class ExternalAgentBackground(BaseModel):
+    """
+    The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`.
+    """
+
+    model_config = ConfigDict(
+        extra='allow',
+    )
+    count: int = Field(
+        ...,
+        description='How many jobs run now. Mobius raises it to the number of `items` when it is lower.',
+        ge=0,
+        le=999,
+    )
+    since: AwareDatetime | None = Field(
+        None, description='When the oldest open job started.'
+    )
+    context_id: str | None = Field(
+        None,
+        description="The CLI context (conversation) the jobs run in, as a local turn's `context_id` names it. Only for the agent's owner.",
+        max_length=200,
+    )
+    items: list[ExternalAgentBackgroundItem] | None = Field(
+        None,
+        description="The open jobs, oldest first, at most 8 even when `count` is higher. Only for the agent's owner.",
+        max_length=8,
+    )
 
 
 class SessionOrigin(StrEnum):
@@ -1066,7 +1169,7 @@ class APIKeyListResponse(BaseModel):
 
 class Role(StrEnum):
     """
-    Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and team resource posture, plus billing reads; `User` can use reachable resources and build private configuration; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+    Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
     """
 
     Owner = 'Owner'
@@ -1100,7 +1203,7 @@ class CreateAPIKeyRequest(BaseModel):
     )
     role: Role = Field(
         'Admin',
-        description='Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and team resource posture, plus billing reads; `User` can use reachable resources and build private configuration; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.',
+        description='Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.',
     )
     expires_at: AwareDatetime | None = Field(
         None, description='Optional hard expiry. Omit for a non-expiring key.'
@@ -2193,6 +2296,10 @@ class IntegrationProvider(BaseModel):
     )
     icon: str | None = Field(
         None, description='Stable icon key that clients may map to their own icon set.'
+    )
+    experimental: bool | None = Field(
+        None,
+        description='True when the integration is offered early and may not work fully. Omitted otherwise.',
     )
     auth_kind: AuthKind = Field(
         ...,
@@ -3580,7 +3687,7 @@ class ComputerTakeoverRequest(BaseModel):
 
 class BrowserSignInRequest(BaseModel):
     """
-    A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+    A sign-in request's card: an assistant needs a login for `site` on the Computer. Add the site to a login with `addLoginSite` and then `attachComputerLogin`, attach a login that already has the site with `attachComputerLogin`, or use `createLogin` with `computer_ids`. Each closes the request on the server. Dismiss answers the interaction's `outcome` question with `dismissed`. The password never goes in the answer.
     """
 
     model_config = ConfigDict(
@@ -3590,6 +3697,26 @@ class BrowserSignInRequest(BaseModel):
     computer_name: str
     site: str = Field(
         ..., description='The site the assistant asked for, such as `wsj.com`.'
+    )
+
+
+class BrowserHandOffRequest(BaseModel):
+    """
+    A "Your turn" request's card: an assistant asks the person to do a step (a sign-in, a code or a CAPTCHA) in a tab of their own Chrome, and waits. `reason` is the assistant's own words: show it as plain text, and say the assistant wrote it. Done answers the interaction's `outcome` question with `done`; Dismiss answers it with `declined`. The person does the step in the browser, never in the answer.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    browser_name: str = Field(..., description="The browser's name, such as `Work`.")
+    host: str = Field(
+        ...,
+        description="The tab's site, such as `accounts.example.com`. Never a path or query.",
+    )
+    reason: str = Field(..., max_length=200)
+    in_page: bool = Field(
+        ...,
+        description='True when the browser shows the bar with Done and Dismiss in the tab. False for an older extension: the card is then the only place to answer.',
     )
 
 
@@ -3616,6 +3743,9 @@ class HeldItemView(BaseModel):
     )
     from_: str | None = Field(None, alias='from')
     subject: str | None = None
+    when: str | None = None
+    location: str | None = None
+    attendees: list[str] | None = None
 
 
 class ResponseKind(StrEnum):
@@ -3826,13 +3956,6 @@ class AgentMemberListResponse(BaseModel):
     count: int = Field(..., description='How many people are members.')
 
 
-class UpdateAgentMemberRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    manager: bool
-
-
 class CopyAgentRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -3842,6 +3965,11 @@ class CopyAgentRequest(BaseModel):
     members: list[str] | None = Field(
         None,
         description='The people in a group (`restricted`) copy. The caller is added as its manager.',
+        max_length=200,
+    )
+    access: list[AccessEntryInput] | None = Field(
+        None,
+        description='Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) copy. Never names Everyone. Mutually exclusive with `members`.',
         max_length=200,
     )
     file_ids: list[str] | None = Field(
@@ -3858,17 +3986,6 @@ class AgentCopy(BaseModel):
     agent: Agent
     left_out: list[AgentCopyLeftOut] = Field(
         ..., description='What did not come along, and why.'
-    )
-
-
-class AddAgentMembersRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    principal_ids: list[str] = Field(
-        ...,
-        description='Principals to add. Each must be a live principal in this org. Adding a principal who is already a member is a no-op.',
-        max_length=200,
     )
 
 
@@ -4188,6 +4305,11 @@ class CreateAgentRequest(BaseModel):
         description='The audience for a `restricted` or `private` agent, written in the same transaction as the agent row.\n\nCreating a `private` agent makes the caller its member unless the caller is an org admin and names another principal. Creating a `restricted` agent takes a list; the caller is added unless they are an org admin and omit themselves. Ignored for `organization`, which carries no member rows.',
         max_length=200,
     )
+    access: list[AccessEntryInput] | None = Field(
+        None,
+        description='Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) assistant, written in the same transaction as the agent row. Never names Everyone. Mutually exclusive with `members`.',
+        max_length=200,
+    )
 
 
 class Status4(StrEnum):
@@ -4210,10 +4332,6 @@ class UpdateAgentRequest(BaseModel):
     expected_updated_at: AwareDatetime | None = Field(
         None,
         description="The agent's `updated_at` as the caller last read it. When set, the update saves only if the agent is unchanged since then, compared to the microsecond; otherwise it returns 409 with code `agent_changed` and saves nothing. Required when the request replaces `system_prompt` or `action_selectors`; without it those requests return 400 with code `agent_version_required`.",
-    )
-    project_id: str | None = Field(
-        None,
-        description='Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.',
     )
     name: str | None = Field(
         None,
@@ -4282,6 +4400,14 @@ class UpdateAgentRequest(BaseModel):
     memory_context: UpdateMemoryContextPolicy | None = None
     tool_approval_mode: ToolApprovalMode | None = Field(
         None, description='Replacement approval mode.'
+    )
+    role: AgentRole | None = Field(
+        None,
+        description="Replacement role for shared work. Admins set it for team and group assistants; a project's managers set it for that project's assistants. A personal assistant's role cannot change, and an assistant cannot change any role: those requests return 403. Repeating the current role is always accepted.",
+    )
+    use_speaker_calendar: bool | None = Field(
+        None,
+        description='Replacement setting for whether a team assistant may use the calendar of the person who asked, in shared chats.',
     )
     thinking_effort: ThinkingEffort | None = Field(
         None,
@@ -4835,7 +4961,7 @@ class DesktopTurnEndReason(StrEnum):
 
 class DesktopTurnOriginKind(StrEnum):
     """
-    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
     """
 
     channel_message = 'channel_message'
@@ -4872,6 +4998,10 @@ class DesktopTurnOrigin(BaseModel):
     project_id: str | None = Field(
         None,
         description='The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one.',
+    )
+    session_id: str | None = Field(
+        None,
+        description="For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there.",
     )
 
 
@@ -4959,9 +5089,20 @@ class Execution(StrEnum):
     desktop = 'desktop'
 
 
+class DesktopTurnTrigger(StrEnum):
+    """
+    What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters.
+    """
+
+    operator = 'operator'
+    background_result = 'background_result'
+    agent_message = 'agent_message'
+    scheduled_task = 'scheduled_task'
+
+
 class CreateLocalDesktopTurnRequest(BaseModel):
     """
-    A local turn for the owner's own prompt.
+    A local turn for the owner's own prompt, or for a run the CLI started on its own in the owner's conversation.
     """
 
     model_config = ConfigDict(
@@ -4975,8 +5116,13 @@ class CreateLocalDesktopTurnRequest(BaseModel):
     )
     prompt_text: str | None = Field(
         None,
-        description='The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer.',
+        description='The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer. With a `trigger` other than `operator`, send the CLI\'s one-line summary of what started the run, such as `Background command "npm test" completed (exit code 0)`, or `3 background tasks finished` for several results in one run. Mobius puts it on one line and cuts it to 300 bytes.',
         max_length=16384,
+    )
+    trigger: DesktopTurnTrigger | None = None
+    follows_turn_id: str | None = Field(
+        None,
+        description='The turn whose work this turn delivers, when you know it. Mobius links the two turns in the chat. It must be a turn of this agent in the same conversation and project. Mobius ignores any other ID, and every ID when `trigger` is `operator`.',
     )
     project_id: str | None = Field(
         None,
@@ -5233,6 +5379,34 @@ class SessionToolHelper(BaseModel):
     )
 
 
+class Level(StrEnum):
+    never = 'never'
+    read_only = 'read_only'
+    exception = 'exception'
+
+
+class Owner(StrEnum):
+    organization = 'organization'
+    person = 'person'
+
+
+class SessionToolSiteRule(BaseModel):
+    """
+    The browser site rule that decided a browser call in a person's own Chrome. For readers other than that person, a person's rule loses its site when it refused the call and is left out when it did not.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    level: Level
+    owner: Owner
+    site: str | None = Field(
+        None,
+        description='The rule\'s site, such as "linkedin.com". Absent when withheld.',
+    )
+    refused: bool = Field(..., description='True when the rule stopped the call.')
+
+
 class SessionToolDisplay(BaseModel):
     """
     Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments.
@@ -5286,6 +5460,7 @@ class SessionToolDisplay(BaseModel):
         None,
         description='The background helper this step started. Present only on a subagent call that started one, never on a blocking call.',
     )
+    site_rule: SessionToolSiteRule | None = None
 
 
 class Type21(StrEnum):
@@ -5316,6 +5491,10 @@ class SessionToolUseBlock(BaseModel):
     )
     resolved_action: SessionResolvedAction | None = None
     display: SessionToolDisplay | None = None
+    input_withheld: bool | None = Field(
+        None,
+        description="True when `input` was left out for this reader: a browser call that a person's own site rule refused, shown to someone other than that person, or a browser call still running. `input` is then empty.",
+    )
 
 
 class Type22(StrEnum):
@@ -6458,6 +6637,321 @@ class Artifact(BaseModel):
     )
 
 
+class AssistantWidgetKind(StrEnum):
+    """
+    Kind of server-validated visual widget attached to an assistant reply. Only view is sent. cards, live_list, chart, timeline, and records are no longer sent; they are kept so installed clients keep decoding.
+    """
+
+    cards = 'cards'
+    live_list = 'live_list'
+    chart = 'chart'
+    timeline = 'timeline'
+    records = 'records'
+    view = 'view'
+
+
+class AssistantWidgetTrend(StrEnum):
+    """
+    Directional trend indicator on a KPI summary card.
+    """
+
+    up = 'up'
+    down = 'down'
+    neutral = 'neutral'
+
+
+class AssistantWidgetTone(StrEnum):
+    """
+    Semantic status tone mapped to DESIGN.md product status tokens.
+    """
+
+    neutral = 'neutral'
+    positive = 'positive'
+    warning = 'warning'
+    negative = 'negative'
+
+
+class AssistantWidgetEntityKind(StrEnum):
+    """
+    Kind of live Mobius entity referenced by a widget.
+    """
+
+    table_row = 'table_row'
+    library_file = 'library_file'
+    routine_run = 'routine_run'
+    interaction = 'interaction'
+
+
+class AssistantWidgetEntityRef(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    entity_kind: AssistantWidgetEntityKind
+    entity_id: str = Field(..., description='Opaque Mobius entity identifier.')
+    table_id: str | None = Field(
+        None,
+        description='Owning table identifier, required only when entity_kind is table_row.',
+    )
+
+
+class CardWidgetItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    label: str
+    value: str
+    delta: str | None = None
+    trend: AssistantWidgetTrend | None = None
+    tone: AssistantWidgetTone | None = None
+    subtitle: str | None = None
+    entity_ref: AssistantWidgetEntityRef | None = None
+
+
+class CardsWidgetPayload(BaseModel):
+    """
+    No longer sent. Kept so installed clients keep decoding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[CardWidgetItem]
+
+
+class LiveListWidgetPayload(BaseModel):
+    """
+    No longer sent. Kept so installed clients keep decoding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[AssistantWidgetEntityRef]
+    columns: list[str] | None = Field(
+        None,
+        description='Optional column names (up to 4) to emphasize for table_row items.',
+    )
+
+
+class InlineChartPayload(BaseModel):
+    """
+    No longer sent. Kept so installed clients keep decoding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+
+
+class AssistantWidgetTimelineStatus(StrEnum):
+    """
+    Milestone status in a timeline widget.
+    """
+
+    completed = 'completed'
+    in_progress = 'in_progress'
+    upcoming = 'upcoming'
+    blocked = 'blocked'
+    failed = 'failed'
+
+
+class TimelineWidgetItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    title: str
+    date_label: str | None = None
+    status: AssistantWidgetTimelineStatus
+    owner: str | None = None
+    detail: str | None = None
+    entity_ref: AssistantWidgetEntityRef | None = None
+
+
+class TimelineWidgetPayload(BaseModel):
+    """
+    No longer sent. Kept so installed clients keep decoding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[TimelineWidgetItem]
+
+
+class CapturedRecordKind(StrEnum):
+    """
+    Shared server-captured record archetype rendered by a records widget.
+    """
+
+    message_thread = 'message_thread'
+    event = 'event'
+    ticket = 'ticket'
+    generic = 'generic'
+
+
+class CapturedRecordField(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    label: str
+    value: str
+
+
+class CapturedRecordBodyFormat(StrEnum):
+    """
+    Format of a captured record's detail_body. HTML bodies are untrusted external content and must render only inside a sandboxed frame.
+    """
+
+    text = 'text'
+    html = 'html'
+
+
+class CapturedRecord(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    record_id: str = Field(
+        ...,
+        description='Stable identifier within the originating tool call (provider ID or rec_N).',
+    )
+    kind: CapturedRecordKind
+    provider: str | None = Field(
+        None,
+        description='Source provider identifier (for example gmail, outlook, google_calendar, outlook_calendar, github, jira, mcp).',
+    )
+    title: str
+    subtitle: str | None = None
+    status: str | None = None
+    tone: AssistantWidgetTone | None = None
+    timestamp: str | None = None
+    url: str | None = Field(
+        None,
+        description='Validated https:// deep link to the external record, when available.',
+    )
+    fields: list[CapturedRecordField] | None = None
+    detail_body: str | None = Field(
+        None,
+        description='Optional inline plain-text or HTML body (capped at 8 KiB; larger bodies are stored externally).',
+    )
+    body_format: CapturedRecordBodyFormat | None = None
+    detail_truncated: bool | None = Field(
+        None,
+        description='True when the full record body exceeded the inline preview limit and was stored externally.',
+    )
+    columns: list[str] | None = Field(
+        None, description='Column headers for tabular generic records.'
+    )
+    rows: list[list[str]] | None = Field(
+        None, description='Tabular cell values for generic records.'
+    )
+
+
+class RecordsWidgetPayload(BaseModel):
+    """
+    No longer sent. Kept so installed clients keep decoding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    tool_call_id: str | None = Field(
+        None,
+        description='Originating tool call ID from which these records were server-captured.',
+    )
+    items: list[CapturedRecord]
+
+
+class ViewWidgetStreamBinding(BaseModel):
+    """
+    Binds a read-only A2UI view surface to a project-scoped live stream so incoming SSE updates patch the surface's data model via updateDataModel without remounting.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    project_id: str | None = Field(
+        None, description='Owning project identifier (`prj_...`).'
+    )
+    stream_id: str = Field(..., description='Live stream identifier (`lstr_...`).')
+    target_path: str | None = Field(
+        None,
+        description='Optional JSON Pointer prefix in the data model (defaults to `/`).',
+    )
+
+
+class ViewWidgetSubmission(BaseModel):
+    """
+    Who used a button in the view, and which. A view takes one submission.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    action: str
+    label: str
+    component_id: str
+    principal_id: str
+    submitted_at: AwareDatetime
+
+
+class ViewWidgetPayload(BaseModel):
+    """
+    An A2UI 1.0 surface. Draw `components` from the one with id `root`, bound to `data`. A view with no Button that sends is a read-only display. A client that does not support the catalog shows the widget's `fallback_summary`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    catalog_id: str = Field(
+        ..., description='The A2UI catalog that defines the components and functions.'
+    )
+    components: list[dict[str, Any]] = Field(
+        ..., description='A2UI components, each with `id` and `component`.'
+    )
+    data: dict[str, Any] = Field(
+        ..., description='The A2UI data model. After a submission, the values sent.'
+    )
+    stream: ViewWidgetStreamBinding | None = None
+    submission: ViewWidgetSubmission | None = None
+
+
+class AssistantWidget(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Server-generated widget identifier (wdg_...).')
+    kind: AssistantWidgetKind
+    title: str | None = None
+    subtitle: str | None = None
+    fallback_summary: str = Field(
+        ...,
+        description='Server-generated, permission-safe compact summary for mobile apps and email digests.',
+    )
+    cards: CardsWidgetPayload | None = None
+    live_list: LiveListWidgetPayload | None = None
+    chart: InlineChartPayload | None = None
+    timeline: TimelineWidgetPayload | None = None
+    records: RecordsWidgetPayload | None = None
+    view: ViewWidgetPayload | None = None
+
+
+class WidgetSubmissionInput(BaseModel):
+    """
+    Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    message_id: str = Field(..., description='The message that carries the widget.')
+    widget_id: str
+    component_id: str = Field(..., description='The button used.')
+    data: dict[str, Any] = Field(
+        ...,
+        description="The view's data model with the caller's changes. Only values bound to an input are read.",
+    )
+
+
 class RoutineKind(StrEnum):
     """
     V1 accepts invoke; notify is reserved and returns unsupported_routine_kind.
@@ -6479,7 +6973,7 @@ class RoutineOwnerKind(StrEnum):
 
 class RoutineManagedBy(StrEnum):
     """
-    Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row plus organization administrators. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
+    Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row, organization administrators, and whoever made a team routine. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
     """
 
     team = 'team'
@@ -7724,6 +8218,11 @@ class ProjectExternalAgent(BaseModel):
         description='The client, such as `claude_code`: 1 to 32 lowercase letters, numbers, or underscores. A bad value refuses only this entry.',
         max_length=64,
     )
+    external_agent_id: str | None = Field(
+        None,
+        description='The ID of the live agent of this project that this entry is, as an earlier answer gave it. The entry keeps that agent (its principal, profile, places, history, and routines) whatever its handle: a new `handle` renames it, and writes no line. In a channel where another live external agent holds the new handle, the agent leaves that channel only (`handle_in_use` there); a rename that would leave it in no channel is refused with `handle_in_use` and the agent keeps its old handle. An entry refused for any reason still keeps the agent it names live and unchanged. An ID that is not a live agent of this project is refused with `external_agent_unknown`, and nothing is made. Without it, the entry matches the live agent with its handle, else makes a new one.',
+        max_length=64,
+    )
 
 
 class Code(StrEnum):
@@ -7733,8 +8232,13 @@ class Code(StrEnum):
     - Choose another handle: `handle_invalid` (breaks the handle
     rule, or is reserved), `handle_taken` (a person or assistant
     in the organization has the name), `handle_in_use` (another
-    live external agent in the channel has it).
-    - Send each handle once: `handle_repeated`.
+    live external agent in the channel has it, or another agent
+    of this project keeps it in this list).
+    - Send each handle once: `handle_repeated`. Send each
+    `external_agent_id` once: `external_agent_repeated`.
+    - The named agent is gone: `external_agent_unknown` (the
+    `external_agent_id` is not a live agent of this project).
+    Send the entry without it to make a new agent.
     - Fix the client kind: `client_kind_invalid`.
     - Send the list again later: `channel_full` (the channel has
     its most members).
@@ -7746,6 +8250,8 @@ class Code(StrEnum):
     handle_in_use = 'handle_in_use'
     client_kind_invalid = 'client_kind_invalid'
     channel_full = 'channel_full'
+    external_agent_unknown = 'external_agent_unknown'
+    external_agent_repeated = 'external_agent_repeated'
 
 
 class ProjectExternalAgentChannel(BaseModel):
@@ -7774,6 +8280,8 @@ class ExternalAgentState(StrEnum):
 class ExternalAgentPrompt(BaseModel):
     """
     Asks the owner to approve or deny one call that the agent holds. Mobius opens a request named to the owner only. One request is open per agent. A prompt with the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes nothing. Any other prompt while one is open is `409 prompt_open`, and the open request stays as it is. A prompt for a call that is over (the owner answered it, the client settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds. The owner's answer arrives as an `agent.answer` frame for this `call_id`.
+
+    A prompt with `tool` `AskUserQuestion` is Claude Code's own question to the operator. `input` must hold 1 to 4 `questions`, each with `question` text, an optional `header`, 2 to 12 `options` (`label`, `description`), and `multiSelect`; else `400`. Mobius asks the owner those questions, with a free-text answer beside the options, and the answer is an `agent.answer` with `decision` `allow` and `answers`.
     """
 
     model_config = ConfigDict(
@@ -7947,6 +8455,7 @@ class CreateChannelMessageRequest(BaseModel):
     thread_root_id: str | None = Field(
         None, description="Reply in this message's thread."
     )
+    widget_submission: WidgetSubmissionInput | None = None
     upload_ids: list[str] | None = Field(
         None,
         description="Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.",
@@ -8093,7 +8602,7 @@ class ChannelReadState(BaseModel):
 
 class ChannelStreamFrameType(StrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
@@ -8110,6 +8619,7 @@ class ChannelStreamFrameType(StrEnum):
     external_agent_channels = 'external_agent.channels'
     channel_alert = 'channel.alert'
     live_reply_stop = 'live_reply.stop'
+    agent_turn = 'agent.turn'
 
 
 class ChannelAlertReason(StrEnum):
@@ -8293,57 +8803,6 @@ class Convert(StrEnum):
     false = 'false'
 
 
-class CreateArtifactRequest(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    file: bytes = Field(
-        ...,
-        description='File bytes to upload into artifact storage. Multipart parts may be sent in any order; Mobius reads metadata fields and temporarily spools the file part when needed before streaming bytes to artifact storage.',
-    )
-    name: str = Field(
-        ...,
-        description='Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.',
-        max_length=256,
-    )
-    previous_artifact_id: str | None = Field(
-        None,
-        description='Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.',
-    )
-    mime: str | None = Field(
-        None,
-        description='Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`.',
-    )
-    size_bytes: int | None = Field(
-        None,
-        description='Optional declared file size. When supplied, Mobius verifies the streamed byte count exactly matches this value.',
-        ge=0,
-    )
-    metadata: dict[str, Any] | None = Field(
-        None,
-        description='Optional caller metadata JSON object. Encoded as JSON in the multipart field and limited to 64 KiB.',
-    )
-    owner: ResourceOwner | None = Field(
-        None,
-        description='Optional custodian. Omit to keep the upload with the authenticated person.',
-    )
-    visibility: ResourceVisibility | None = Field(
-        None, description='Optional audience. Omit to keep the upload private.'
-    )
-    space_id: str | None = Field(
-        None,
-        description='Refused when set. It stays listed for installed apps built when Library spaces existed.',
-    )
-    project_id: str | None = Field(
-        None,
-        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.",
-    )
-    convert: Convert | None = Field(
-        None,
-        description='When "true" and the uploaded file is DOCX, XLSX, or PPTX, extract a Markdown rendition asynchronously for model delivery. Ignored for other file types.',
-    )
-
-
 class Method(StrEnum):
     """
     HTTP method to use with `url`; currently `GET`.
@@ -8438,6 +8897,18 @@ class ArtifactVersionList(BaseModel):
     )
 
 
+class LibraryPlaceSection(StrEnum):
+    """
+    Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
+    """
+
+    team = 'team'
+    person = 'person'
+    space = 'space'
+    project = 'project'
+    channel = 'channel'
+
+
 class LibraryPlaceKind(StrEnum):
     """
     Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
@@ -8449,18 +8920,6 @@ class LibraryPlaceKind(StrEnum):
     person = 'person'
     space = 'space'
     project = 'project'
-
-
-class LibraryPlaceSection(StrEnum):
-    """
-    Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
-    """
-
-    team = 'team'
-    person = 'person'
-    space = 'space'
-    project = 'project'
-    channel = 'channel'
 
 
 class LibraryFileSort(StrEnum):
@@ -8700,27 +9159,35 @@ class LibraryFileContent(BaseModel):
     size_bytes: int | None = None
 
 
-class LibraryFolder(BaseModel):
+class Status9(StrEnum):
     """
-    A folder in one place, created or implied by file paths.
+    `linked`: the folder follows its Drive folder. `unavailable`: the Drive folder was deleted or unshared, or the account was disconnected; it can only be deleted.
+    """
+
+    linked = 'linked'
+    unavailable = 'unavailable'
+
+
+class LibraryLinkedFolder(BaseModel):
+    """
+    Present on a folder that follows a OneDrive or SharePoint folder. Its files are linked files, and files added to the Drive folder arrive within about 15 minutes.
     """
 
     model_config = ConfigDict(
-        extra='forbid',
+        extra='allow',
     )
-    path: str = Field(
+    id: str = Field(..., description='The folder link, for `unlinkLibraryFolder`.')
+    provider: str = Field(..., description='The provider, such as `onedrive`.')
+    provider_name: str | None = Field(
+        None, description="The Drive folder's name when it was linked."
+    )
+    web_url: str | None = Field(None, description='Opens the Drive folder.')
+    status: Status9 = Field(
         ...,
-        description="The folder's path within its place, with no leading or trailing slash.",
+        description='`linked`: the folder follows its Drive folder. `unavailable`: the Drive folder was deleted or unshared, or the account was disconnected; it can only be deleted.',
     )
-    name: str = Field(..., description='The last segment of the path, for display.')
-
-
-class LibraryFolderListResponse(BaseModel):
-    model_config = ConfigDict(
-        extra='forbid',
-    )
-    items: list[LibraryFolder] = Field(
-        ..., description='Immediate subfolders, ordered by name.'
+    unavailable_reason: str | None = Field(
+        None, description='Why the folder is no longer available.'
     )
 
 
@@ -8766,6 +9233,10 @@ class MoveLibraryFolderRequest(BaseModel):
     )
     to_place_id: str | None = Field(
         None, description='The project ID, when `to_place` is `project`.'
+    )
+    confirm_shared_access: bool | None = Field(
+        None,
+        description="The person confirmed that everyone in a shared place, and their assistants, will read files from moved linked folders through their own account. Required only when moving a folder containing a linked folder backed by a person's own account into `team` or a `project`.",
     )
 
 
@@ -8946,6 +9417,52 @@ class ProjectSearchResponse(BaseModel):
     items: list[ProjectSearchMatch]
     next_cursor: str | None = Field(
         None, description='Pass as `cursor` for the next page. Absent on the last page.'
+    )
+
+
+class LiveStreamUpdateMode(StrEnum):
+    """
+    How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
+    """
+
+    merge = 'merge'
+    replace = 'replace'
+
+
+class IngestLiveStreamEventRequest(BaseModel):
+    """
+    Data-only A2UI model update pushed to a live stream. Unknown keys (such as components or actions) are rejected.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    path: str = Field(
+        '/',
+        description='Safe JSON Pointer path inside the A2UI data model (defaults to `/`).',
+        max_length=256,
+    )
+    mode: LiveStreamUpdateMode | None = 'merge'
+    data: Any = Field(
+        ...,
+        description='JSON value to merge or replace at `path`. Must be a JSON object when `path` is `/`.',
+    )
+
+
+class LiveStreamIngestResult(BaseModel):
+    """
+    Acknowledgement returned after an ingested live stream event is cached and fanned out.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    stream_id: str = Field(..., description='Target live stream ID.')
+    seq: int = Field(
+        ..., description='Monotonic ephemeral sequence assigned to this event.'
+    )
+    timestamp: AwareDatetime = Field(
+        ..., description='UTC timestamp recorded for this event.'
     )
 
 
@@ -9264,6 +9781,10 @@ class HeldCallView(BaseModel):
         None,
         description='When a scheduled send goes out, as an RFC 3339 time in UTC. Absent for a send that goes out as soon as it is approved. A value that is not a valid time is shown as the call wrote it.',
     )
+    when: str | None = Field(
+        None,
+        description='A calendar booking\'s time as people read it, in the event\'s own zone, such as "Tue Dec 15, 1:00–1:30 PM ET". Absent for other calls, or when the time cannot be read; then the raw start and end are listed in `fields`.',
+    )
     warnings: list[str] | None = Field(
         None,
         description='Plain cautions about the call, such as an address that mixes alphabets.',
@@ -9428,6 +9949,13 @@ class DesktopTurn(BaseModel):
         description='When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.',
     )
     created_at: AwareDatetime = Field(..., description='When Mobius queued the turn.')
+    trigger: DesktopTurnTrigger | None = Field(
+        None, description='What started the turn. Only local turns have it.'
+    )
+    follows_turn_id: str | None = Field(
+        None,
+        description='The turn whose work this turn delivers. Omitted when none is known.',
+    )
     held_at: AwareDatetime | None = Field(
         None,
         description="When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.",
@@ -9691,6 +10219,7 @@ class SessionInputRequest(BaseModel):
         min_length=1,
     )
     delivery: SessionInputDelivery | None = 'new_turn'
+    widget_submission: WidgetSubmissionInput | None = None
     idempotency_key: str | None = Field(
         None,
         description='Dedup key scoped to the session. A repeat call with the same key returns the original acknowledgement and writes nothing new; it never restarts a terminal turn. Direction reused with different content returns `409`. Omitting it or sending a blank value disables retry deduplication.',
@@ -9781,7 +10310,7 @@ class RoutineCreateRequest(BaseModel):
     daily_ceiling_milli: int = Field(..., ge=1)
     owner_kind: RoutineOwnerKind | None = Field(
         None,
-        description='Defaults to `person`. `team` requires organization administration.',
+        description='Defaults to `person`. Every member except Viewers may create a `team` routine.',
     )
     managed_by: RoutineManagedBy | None = Field(
         None, description='Defaults to `named`.'
@@ -9921,6 +10450,10 @@ class Routine(BaseModel):
         description='The custodian. Absent under team custody, which has no owner.',
     )
     owner_kind: RoutineOwnerKind
+    created_by: str | None = Field(
+        None,
+        description="The person who made a team routine, who manages it beside its managers. Absent on a person's routine.",
+    )
     project_id: str | None = Field(
         None, description='The project the routine works in. Absent outside a project.'
     )
@@ -9968,7 +10501,7 @@ class Routine(BaseModel):
     status: RoutineStatus
     pause_reason: str | None = Field(
         None,
-        description='Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off or is not a team assistant).',
+        description='Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off, or its responsible person can no longer use it).',
     )
     attention: Attention | None = Field(
         None,
@@ -10282,6 +10815,10 @@ class ExternalAgent(BaseModel):
     request_id: str | None = Field(
         None, description="The agent's open prompt request. Only for the agent's owner."
     )
+    background: ExternalAgentBackground | None = Field(
+        None,
+        description="The agent's background work, while it is Online and has some. Everyone gets `count` and `since`; only the owner gets `context_id` and `items`.",
+    )
 
 
 class ReplaceChannelExternalAgentsRequest(BaseModel):
@@ -10309,7 +10846,7 @@ class ProjectExternalAgentResult(BaseModel):
     )
     code: Code | None = Field(
         None,
-        description='Why Mobius refused this entry, for the client. The agent is not in the channel. Read an unknown code as "refused": Mobius can add codes.\n\n- Choose another handle: `handle_invalid` (breaks the handle\nrule, or is reserved), `handle_taken` (a person or assistant\nin the organization has the name), `handle_in_use` (another\nlive external agent in the channel has it).\n- Send each handle once: `handle_repeated`.\n- Fix the client kind: `client_kind_invalid`.\n- Send the list again later: `channel_full` (the channel has\nits most members).',
+        description='Why Mobius refused this entry, for the client. The agent is not in the channel. Read an unknown code as "refused": Mobius can add codes.\n\n- Choose another handle: `handle_invalid` (breaks the handle\nrule, or is reserved), `handle_taken` (a person or assistant\nin the organization has the name), `handle_in_use` (another\nlive external agent in the channel has it, or another agent\nof this project keeps it in this list).\n- Send each handle once: `handle_repeated`. Send each\n`external_agent_id` once: `external_agent_repeated`.\n- The named agent is gone: `external_agent_unknown` (the\n`external_agent_id` is not a live agent of this project).\nSend the entry without it to make a new agent.\n- Fix the client kind: `client_kind_invalid`.\n- Send the list again later: `channel_full` (the channel has\nits most members).',
     )
     refused: str | None = Field(
         None,
@@ -10338,6 +10875,7 @@ class ExternalAgentStatusRequest(BaseModel):
     )
     prompt: ExternalAgentPrompt | None = None
     settled: ExternalAgentPromptSettled | None = None
+    background: ExternalAgentBackground | None = None
 
 
 class ChannelMemberListResponse(BaseModel):
@@ -10412,17 +10950,25 @@ class ChannelMessage(BaseModel):
         None,
         description='One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it.',
     )
+    agent_wake_budget_remaining: int | None = Field(
+        None,
+        description="Only in the answer to create for an external agent post that named at least one external agent: how many mention-bearing agent posts remain in this thread (or top level) before wakes pause for a person's reply. Absent for human callers, on other reads, and on idempotent repeats.",
+    )
     notified_people: list[str] | None = Field(
         None,
-        description='Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads.',
+        description='Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads, and in the answer to a repeat with the same `Idempotency-Key`.',
     )
     unresolved_mentions: list[str] | None = Field(
         None,
-        description="Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved.",
+        description="Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. Absent in the answer to a repeat with the same `Idempotency-Key`.",
     )
     reply_thread_root_id: str | None = Field(
         None,
         description="The thread a reply to this message goes in: `thread_root_id` for a reply, else the message's own ID. Always set.",
+    )
+    widgets: list[AssistantWidget] | None = Field(
+        None,
+        description='Optional server-validated visual widgets attached to an assistant reply. Absent when the message has no widgets or is deleted.',
     )
     web_url: str | None = Field(
         None,
@@ -10460,6 +11006,10 @@ class ChannelMessageListResponse(BaseModel):
     items: list[ChannelMessage]
     has_more: bool
     next_cursor: str | None = None
+    agent_posts_since_person: int | None = Field(
+        None,
+        description="Only on thread reads by an external agent: how many non-system external-agent posts (including unaddressed replies without `@mentions`) have followed the last person's post in this thread (including an agent-authored root when no person has replied). Used by clients waiting on unaddressed thread replies to bound agent-to-agent loops; distinct from `agent_wake_budget_remaining`, which tracks only `@mention` wake posts.",
+    )
 
 
 class ChannelStreamFrame(BaseModel):
@@ -10482,6 +11032,10 @@ class ChannelStreamFrame(BaseModel):
         None,
         description='Why the stream ended, on `stream.end`. `rotate`: reconnect now. `unavailable`: reconnect later. Only for an external agent: `replaced` (a newer stream of the same agent took over; do not reconnect) and `revoked` (the agent is disconnected; stop). Ignore a reason you do not know and reconnect later.',
     )
+    stream_id: str | None = Field(
+        None,
+        description="On an external agent's `stream.ready`: the ID of this stream. Pass it to `closeExternalAgentStream` when you close the stream.",
+    )
     alert_reason: ChannelAlertReason | None = None
     addressed_to_you: bool | None = Field(
         None,
@@ -10496,6 +11050,15 @@ class ChannelStreamFrame(BaseModel):
         None,
         description='On `external_agent.status`: whether the agent has a live stream. `false`: it went offline, and the frame has no `state`. `true` with no `state`: it came online and has not reported a state yet.',
     )
+    background_count: int | None = Field(
+        None,
+        description='On `external_agent.status`: how many background jobs the agent runs. Absent means none.',
+        ge=0,
+    )
+    background_since: AwareDatetime | None = Field(
+        None,
+        description='On `external_agent.status` with `background_count`: when the oldest job started.',
+    )
     control_id: str | None = Field(
         None, description="The control's ID, on `agent.interrupt` and `agent.answer`."
     )
@@ -10503,6 +11066,7 @@ class ChannelStreamFrame(BaseModel):
         None,
         description="On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.",
     )
+    turn: DesktopTurn | None = None
     call_id: str | None = Field(
         None, description="The prompt's call, on `agent.answer`."
     )
@@ -10515,6 +11079,78 @@ class ChannelStreamFrame(BaseModel):
     )
     decision: Decision | None = Field(
         None, description="The owner's answer, on `agent.answer`."
+    )
+    answers: dict[str, str] | None = Field(
+        None,
+        description="On the `agent.answer` of an `AskUserQuestion` prompt: each question's text, as the prompt's `input` has it, to the owner's answer. The answer is the picked option's `label`, several labels joined with `, `, or the owner's own text.",
+    )
+
+
+class CreateArtifactRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    file: bytes = Field(
+        ...,
+        description='File bytes to upload into artifact storage. Multipart parts may be sent in any order; Mobius reads metadata fields and temporarily spools the file part when needed before streaming bytes to artifact storage.',
+    )
+    name: str = Field(
+        ...,
+        description='Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.',
+        max_length=256,
+    )
+    previous_artifact_id: str | None = Field(
+        None,
+        description='Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.',
+    )
+    expected_base_artifact_id: str | None = Field(
+        None,
+        description='Optional optimistic-concurrency guard naming the current head artifact ID the caller edited. When another version has already become head, Mobius refuses the upload with 409 `library_stale_base`.',
+    )
+    expected_place: LibraryPlaceSection | None = Field(
+        None,
+        description="Optional guard naming the place the caller read the file in: the file's `place.section`. When the file is in another place, Mobius writes nothing and refuses the upload with 409 `file_moved`, so an edit is not saved where someone the writer did not expect can read it. No move can land between this check and the write. `file_moved` wins when the file also has a newer version. A file that has no `place`, such as a chat attachment, is refused with a 409 that does not have this code. Omit it to save wherever the file is now. Only with `previous_artifact_id` or `expected_base_artifact_id`, and never with `project_id` or a worker lease.",
+    )
+    expected_place_id: str | None = Field(
+        None,
+        description="The file's `place.id`: the person whose files these are, the project ID, or the channel ID. Required when `expected_place` is `project` or `channel`; defaults to the caller when it is `person`; omit for `team`.",
+    )
+    version_note: str | None = Field(
+        None,
+        description="Optional note on what changed in this version, shown in the file's history. Only with `previous_artifact_id` or `expected_base_artifact_id`.",
+        max_length=500,
+    )
+    mime: str | None = Field(
+        None,
+        description='Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`.',
+    )
+    size_bytes: int | None = Field(
+        None,
+        description='Optional declared file size. When supplied, Mobius verifies the streamed byte count exactly matches this value.',
+        ge=0,
+    )
+    metadata: dict[str, Any] | None = Field(
+        None,
+        description='Optional caller metadata JSON object. Encoded as JSON in the multipart field and limited to 64 KiB.',
+    )
+    owner: ResourceOwner | None = Field(
+        None,
+        description='Optional custodian. Omit to keep the upload with the authenticated person.',
+    )
+    visibility: ResourceVisibility | None = Field(
+        None, description='Optional audience. Omit to keep the upload private.'
+    )
+    space_id: str | None = Field(
+        None,
+        description='Refused when set. It stays listed for installed apps built when Library spaces existed.',
+    )
+    project_id: str | None = Field(
+        None,
+        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.",
+    )
+    convert: Convert | None = Field(
+        None,
+        description='When "true" and the uploaded file is DOCX, XLSX, or PPTX, extract a Markdown rendition asynchronously for model delivery. Ignored for other file types.',
     )
 
 
@@ -10538,6 +11174,32 @@ class LibraryMadeFileNarration(BaseModel):
         ...,
         description="The reading's sections in order. They stay when the source is deleted.",
     )
+
+
+class LibraryFolder(BaseModel):
+    """
+    A folder in one place, created or implied by file paths.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    path: str = Field(
+        ...,
+        description="The folder's path within its place, with no leading or trailing slash.",
+    )
+    name: str = Field(..., description='The last segment of the path, for display.')
+    linked: LibraryLinkedFolder | None = None
+
+
+class LibraryFolderListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[LibraryFolder] = Field(
+        ..., description='Immediate subfolders, ordered by name.'
+    )
+    parent_linked: LibraryLinkedFolder | None = None
 
 
 class Project(BaseModel):
@@ -10750,6 +11412,10 @@ class HeldCallApproval(BaseModel):
     in_routine: bool | None = Field(
         None, description='True when the held calls belong to a routine run.'
     )
+    asks_each_time: bool | None = Field(
+        None,
+        description='No longer set. Every approval covers only the calls its card shows, and the next call asks again. Kept for the installed apps, which read this schema.',
+    )
     calls: list[HeldCallView]
 
 
@@ -10876,6 +11542,10 @@ class Interaction(BaseModel):
     sign_in_request: BrowserSignInRequest | None = Field(
         None,
         description='What a sign-in request asks. Present only on a request Mobius opened for `computer_browser_sign_in`.',
+    )
+    browser_hand_off: BrowserHandOffRequest | None = Field(
+        None,
+        description='What a "Your turn" request asks. Present only on a request Mobius opened for `browser_hand_off`.',
     )
     source_conversation: InteractionSourceConversation | None = Field(
         None,
@@ -11445,6 +12115,10 @@ class SessionTranscriptMessage(BaseModel):
         description='Who wrote this message, resolved server side from the authenticated sender. Present only on `user` messages written by a principal in this organization; routine inputs and event deliveries carry execution identity instead and remain unattributed.',
     )
     created_at: AwareDatetime
+    widgets: list[AssistantWidget] | None = Field(
+        None,
+        description='Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps ignore it safely.',
+    )
 
 
 class SessionTranscriptSnapshot(BaseModel):
@@ -11538,6 +12212,10 @@ class SessionMessage(BaseModel):
     )
     created_at: AwareDatetime = Field(
         ..., description='Server timestamp when the message was appended.'
+    )
+    widgets: list[AssistantWidget] | None = Field(
+        None,
+        description='Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps that do not decode it continue reading content blocks without breaking.',
     )
 
 

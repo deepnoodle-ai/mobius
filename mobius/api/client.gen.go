@@ -704,6 +704,27 @@ func (e AgentModelRouteMode) Valid() bool {
 	}
 }
 
+// Defines values for AgentRole.
+const (
+	AgentRoleAdmin  AgentRole = "Admin"
+	AgentRoleUser   AgentRole = "User"
+	AgentRoleViewer AgentRole = "Viewer"
+)
+
+// Valid indicates whether the value is a known member of the AgentRole enum.
+func (e AgentRole) Valid() bool {
+	switch e {
+	case AgentRoleAdmin:
+		return true
+	case AgentRoleUser:
+		return true
+	case AgentRoleViewer:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AgentStatus.
 const (
 	AgentStatusActive   AgentStatus = "active"
@@ -884,6 +905,132 @@ func (e ArtifactSignedUrlMethod) Valid() bool {
 	}
 }
 
+// Defines values for AssistantWidgetEntityKind.
+const (
+	AssistantWidgetEntityKindInteraction AssistantWidgetEntityKind = "interaction"
+	AssistantWidgetEntityKindLibraryFile AssistantWidgetEntityKind = "library_file"
+	AssistantWidgetEntityKindRoutineRun  AssistantWidgetEntityKind = "routine_run"
+	AssistantWidgetEntityKindTableRow    AssistantWidgetEntityKind = "table_row"
+)
+
+// Valid indicates whether the value is a known member of the AssistantWidgetEntityKind enum.
+func (e AssistantWidgetEntityKind) Valid() bool {
+	switch e {
+	case AssistantWidgetEntityKindInteraction:
+		return true
+	case AssistantWidgetEntityKindLibraryFile:
+		return true
+	case AssistantWidgetEntityKindRoutineRun:
+		return true
+	case AssistantWidgetEntityKindTableRow:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantWidgetKind.
+const (
+	AssistantWidgetKindCards    AssistantWidgetKind = "cards"
+	AssistantWidgetKindChart    AssistantWidgetKind = "chart"
+	AssistantWidgetKindLiveList AssistantWidgetKind = "live_list"
+	AssistantWidgetKindRecords  AssistantWidgetKind = "records"
+	AssistantWidgetKindTimeline AssistantWidgetKind = "timeline"
+	AssistantWidgetKindView     AssistantWidgetKind = "view"
+)
+
+// Valid indicates whether the value is a known member of the AssistantWidgetKind enum.
+func (e AssistantWidgetKind) Valid() bool {
+	switch e {
+	case AssistantWidgetKindCards:
+		return true
+	case AssistantWidgetKindChart:
+		return true
+	case AssistantWidgetKindLiveList:
+		return true
+	case AssistantWidgetKindRecords:
+		return true
+	case AssistantWidgetKindTimeline:
+		return true
+	case AssistantWidgetKindView:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantWidgetTimelineStatus.
+const (
+	AssistantWidgetTimelineStatusBlocked    AssistantWidgetTimelineStatus = "blocked"
+	AssistantWidgetTimelineStatusCompleted  AssistantWidgetTimelineStatus = "completed"
+	AssistantWidgetTimelineStatusFailed     AssistantWidgetTimelineStatus = "failed"
+	AssistantWidgetTimelineStatusInProgress AssistantWidgetTimelineStatus = "in_progress"
+	AssistantWidgetTimelineStatusUpcoming   AssistantWidgetTimelineStatus = "upcoming"
+)
+
+// Valid indicates whether the value is a known member of the AssistantWidgetTimelineStatus enum.
+func (e AssistantWidgetTimelineStatus) Valid() bool {
+	switch e {
+	case AssistantWidgetTimelineStatusBlocked:
+		return true
+	case AssistantWidgetTimelineStatusCompleted:
+		return true
+	case AssistantWidgetTimelineStatusFailed:
+		return true
+	case AssistantWidgetTimelineStatusInProgress:
+		return true
+	case AssistantWidgetTimelineStatusUpcoming:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantWidgetTone.
+const (
+	AssistantWidgetToneNegative AssistantWidgetTone = "negative"
+	AssistantWidgetToneNeutral  AssistantWidgetTone = "neutral"
+	AssistantWidgetTonePositive AssistantWidgetTone = "positive"
+	AssistantWidgetToneWarning  AssistantWidgetTone = "warning"
+)
+
+// Valid indicates whether the value is a known member of the AssistantWidgetTone enum.
+func (e AssistantWidgetTone) Valid() bool {
+	switch e {
+	case AssistantWidgetToneNegative:
+		return true
+	case AssistantWidgetToneNeutral:
+		return true
+	case AssistantWidgetTonePositive:
+		return true
+	case AssistantWidgetToneWarning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AssistantWidgetTrend.
+const (
+	AssistantWidgetTrendDown    AssistantWidgetTrend = "down"
+	AssistantWidgetTrendNeutral AssistantWidgetTrend = "neutral"
+	AssistantWidgetTrendUp      AssistantWidgetTrend = "up"
+)
+
+// Valid indicates whether the value is a known member of the AssistantWidgetTrend enum.
+func (e AssistantWidgetTrend) Valid() bool {
+	switch e {
+	case AssistantWidgetTrendDown:
+		return true
+	case AssistantWidgetTrendNeutral:
+		return true
+	case AssistantWidgetTrendUp:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapabilityReadiness.
 const (
 	CapabilityReadinessNeedsSetup CapabilityReadiness = "needs_setup"
@@ -929,6 +1076,48 @@ func (e CapabilityReadinessReason) Valid() bool {
 	case CapabilityReadinessReasonPermissionMissing:
 		return true
 	case CapabilityReadinessReasonProviderUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CapturedRecordBodyFormat.
+const (
+	CapturedRecordBodyFormatHtml CapturedRecordBodyFormat = "html"
+	CapturedRecordBodyFormatText CapturedRecordBodyFormat = "text"
+)
+
+// Valid indicates whether the value is a known member of the CapturedRecordBodyFormat enum.
+func (e CapturedRecordBodyFormat) Valid() bool {
+	switch e {
+	case CapturedRecordBodyFormatHtml:
+		return true
+	case CapturedRecordBodyFormatText:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for CapturedRecordKind.
+const (
+	CapturedRecordKindEvent         CapturedRecordKind = "event"
+	CapturedRecordKindGeneric       CapturedRecordKind = "generic"
+	CapturedRecordKindMessageThread CapturedRecordKind = "message_thread"
+	CapturedRecordKindTicket        CapturedRecordKind = "ticket"
+)
+
+// Valid indicates whether the value is a known member of the CapturedRecordKind enum.
+func (e CapturedRecordKind) Valid() bool {
+	switch e {
+	case CapturedRecordKindEvent:
+		return true
+	case CapturedRecordKindGeneric:
+		return true
+	case CapturedRecordKindMessageThread:
+		return true
+	case CapturedRecordKindTicket:
 		return true
 	default:
 		return false
@@ -1242,6 +1431,7 @@ func (e ChannelStreamFrameDecision) Valid() bool {
 const (
 	ChannelStreamFrameTypeAgentAnswer           ChannelStreamFrameType = "agent.answer"
 	ChannelStreamFrameTypeAgentInterrupt        ChannelStreamFrameType = "agent.interrupt"
+	ChannelStreamFrameTypeAgentTurn             ChannelStreamFrameType = "agent.turn"
 	ChannelStreamFrameTypeChannelAlert          ChannelStreamFrameType = "channel.alert"
 	ChannelStreamFrameTypeChannelChange         ChannelStreamFrameType = "channel.change"
 	ChannelStreamFrameTypeChannelMembership     ChannelStreamFrameType = "channel.membership"
@@ -1262,6 +1452,8 @@ func (e ChannelStreamFrameType) Valid() bool {
 	case ChannelStreamFrameTypeAgentAnswer:
 		return true
 	case ChannelStreamFrameTypeAgentInterrupt:
+		return true
+	case ChannelStreamFrameTypeAgentTurn:
 		return true
 	case ChannelStreamFrameTypeChannelAlert:
 		return true
@@ -1895,6 +2087,30 @@ func (e DesktopTurnStatus) Valid() bool {
 	}
 }
 
+// Defines values for DesktopTurnTrigger.
+const (
+	DesktopTurnTriggerAgentMessage     DesktopTurnTrigger = "agent_message"
+	DesktopTurnTriggerBackgroundResult DesktopTurnTrigger = "background_result"
+	DesktopTurnTriggerOperator         DesktopTurnTrigger = "operator"
+	DesktopTurnTriggerScheduledTask    DesktopTurnTrigger = "scheduled_task"
+)
+
+// Valid indicates whether the value is a known member of the DesktopTurnTrigger enum.
+func (e DesktopTurnTrigger) Valid() bool {
+	switch e {
+	case DesktopTurnTriggerAgentMessage:
+		return true
+	case DesktopTurnTriggerBackgroundResult:
+		return true
+	case DesktopTurnTriggerOperator:
+		return true
+	case DesktopTurnTriggerScheduledTask:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DesktopTurnTrustLevel.
 const (
 	DesktopTurnTrustLevelOther          DesktopTurnTrustLevel = "other"
@@ -2000,6 +2216,30 @@ func (e ExternalAgentAccessTokenScope) Valid() bool {
 	case ExternalAgentAccessTokenScopeAgent:
 		return true
 	case ExternalAgentAccessTokenScopeBridge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ExternalAgentBackgroundKind.
+const (
+	ExternalAgentBackgroundKindMonitor   ExternalAgentBackgroundKind = "monitor"
+	ExternalAgentBackgroundKindScheduled ExternalAgentBackgroundKind = "scheduled"
+	ExternalAgentBackgroundKindShell     ExternalAgentBackgroundKind = "shell"
+	ExternalAgentBackgroundKindSubagent  ExternalAgentBackgroundKind = "subagent"
+)
+
+// Valid indicates whether the value is a known member of the ExternalAgentBackgroundKind enum.
+func (e ExternalAgentBackgroundKind) Valid() bool {
+	switch e {
+	case ExternalAgentBackgroundKindMonitor:
+		return true
+	case ExternalAgentBackgroundKindScheduled:
+		return true
+	case ExternalAgentBackgroundKindShell:
+		return true
+	case ExternalAgentBackgroundKindSubagent:
 		return true
 	default:
 		return false
@@ -2555,6 +2795,24 @@ func (e LibraryFileSort) Valid() bool {
 	}
 }
 
+// Defines values for LibraryLinkedFolderStatus.
+const (
+	LibraryLinkedFolderStatusLinked      LibraryLinkedFolderStatus = "linked"
+	LibraryLinkedFolderStatusUnavailable LibraryLinkedFolderStatus = "unavailable"
+)
+
+// Valid indicates whether the value is a known member of the LibraryLinkedFolderStatus enum.
+func (e LibraryLinkedFolderStatus) Valid() bool {
+	switch e {
+	case LibraryLinkedFolderStatusLinked:
+		return true
+	case LibraryLinkedFolderStatusUnavailable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LibraryMadeFileLinkKind.
 const (
 	LibraryMadeFileLinkKindCopy      LibraryMadeFileLinkKind = "copy"
@@ -2645,6 +2903,24 @@ func (e LibraryPlaceSection) Valid() bool {
 	case LibraryPlaceSectionSpace:
 		return true
 	case LibraryPlaceSectionTeam:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LiveStreamUpdateMode.
+const (
+	LiveStreamUpdateModeMerge   LiveStreamUpdateMode = "merge"
+	LiveStreamUpdateModeReplace LiveStreamUpdateMode = "replace"
+)
+
+// Valid indicates whether the value is a known member of the LiveStreamUpdateMode enum.
+func (e LiveStreamUpdateMode) Valid() bool {
+	switch e {
+	case LiveStreamUpdateModeMerge:
+		return true
+	case LiveStreamUpdateModeReplace:
 		return true
 	default:
 		return false
@@ -3109,12 +3385,14 @@ func (e ProjectColor) Valid() bool {
 
 // Defines values for ProjectExternalAgentResultCode.
 const (
-	ProjectExternalAgentResultCodeChannelFull       ProjectExternalAgentResultCode = "channel_full"
-	ProjectExternalAgentResultCodeClientKindInvalid ProjectExternalAgentResultCode = "client_kind_invalid"
-	ProjectExternalAgentResultCodeHandleInUse       ProjectExternalAgentResultCode = "handle_in_use"
-	ProjectExternalAgentResultCodeHandleInvalid     ProjectExternalAgentResultCode = "handle_invalid"
-	ProjectExternalAgentResultCodeHandleRepeated    ProjectExternalAgentResultCode = "handle_repeated"
-	ProjectExternalAgentResultCodeHandleTaken       ProjectExternalAgentResultCode = "handle_taken"
+	ProjectExternalAgentResultCodeChannelFull           ProjectExternalAgentResultCode = "channel_full"
+	ProjectExternalAgentResultCodeClientKindInvalid     ProjectExternalAgentResultCode = "client_kind_invalid"
+	ProjectExternalAgentResultCodeExternalAgentRepeated ProjectExternalAgentResultCode = "external_agent_repeated"
+	ProjectExternalAgentResultCodeExternalAgentUnknown  ProjectExternalAgentResultCode = "external_agent_unknown"
+	ProjectExternalAgentResultCodeHandleInUse           ProjectExternalAgentResultCode = "handle_in_use"
+	ProjectExternalAgentResultCodeHandleInvalid         ProjectExternalAgentResultCode = "handle_invalid"
+	ProjectExternalAgentResultCodeHandleRepeated        ProjectExternalAgentResultCode = "handle_repeated"
+	ProjectExternalAgentResultCodeHandleTaken           ProjectExternalAgentResultCode = "handle_taken"
 )
 
 // Valid indicates whether the value is a known member of the ProjectExternalAgentResultCode enum.
@@ -3123,6 +3401,10 @@ func (e ProjectExternalAgentResultCode) Valid() bool {
 	case ProjectExternalAgentResultCodeChannelFull:
 		return true
 	case ProjectExternalAgentResultCodeClientKindInvalid:
+		return true
+	case ProjectExternalAgentResultCodeExternalAgentRepeated:
+		return true
+	case ProjectExternalAgentResultCodeExternalAgentUnknown:
 		return true
 	case ProjectExternalAgentResultCodeHandleInUse:
 		return true
@@ -4223,6 +4505,45 @@ func (e SessionToolResultBlockType) Valid() bool {
 	}
 }
 
+// Defines values for SessionToolSiteRuleLevel.
+const (
+	SessionToolSiteRuleLevelException SessionToolSiteRuleLevel = "exception"
+	SessionToolSiteRuleLevelNever     SessionToolSiteRuleLevel = "never"
+	SessionToolSiteRuleLevelReadOnly  SessionToolSiteRuleLevel = "read_only"
+)
+
+// Valid indicates whether the value is a known member of the SessionToolSiteRuleLevel enum.
+func (e SessionToolSiteRuleLevel) Valid() bool {
+	switch e {
+	case SessionToolSiteRuleLevelException:
+		return true
+	case SessionToolSiteRuleLevelNever:
+		return true
+	case SessionToolSiteRuleLevelReadOnly:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SessionToolSiteRuleOwner.
+const (
+	SessionToolSiteRuleOwnerOrganization SessionToolSiteRuleOwner = "organization"
+	SessionToolSiteRuleOwnerPerson       SessionToolSiteRuleOwner = "person"
+)
+
+// Valid indicates whether the value is a known member of the SessionToolSiteRuleOwner enum.
+func (e SessionToolSiteRuleOwner) Valid() bool {
+	switch e {
+	case SessionToolSiteRuleOwnerOrganization:
+		return true
+	case SessionToolSiteRuleOwnerPerson:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SessionToolUseBlockType.
 const (
 	SessionToolUseBlockTypeToolUse SessionToolUseBlockType = "tool_use"
@@ -5240,7 +5561,7 @@ type AcceptDesktopTurnRequest struct {
 	ContextId *string `json:"context_id,omitempty"`
 }
 
-// AccessEntry One entry on a project's access list.
+// AccessEntry One entry on an access list.
 type AccessEntry struct {
 	// AddedAt When the entry was added.
 	AddedAt *time.Time `json:"added_at,omitempty"`
@@ -5273,6 +5594,21 @@ type AccessEntry struct {
 	Role AccessRole `json:"role"`
 }
 
+// AccessEntryInput One entry of a whole access list. Name a group (`group_id`), a person (`principal_id`), or `everyone`.
+type AccessEntryInput struct {
+	// GroupId The group, when kind is group.
+	GroupId *string `json:"group_id,omitempty"`
+
+	// Kind Who an access list entry names.
+	Kind AccessSubjectKind `json:"kind"`
+
+	// PrincipalId The person, when kind is person.
+	PrincipalId *string `json:"principal_id,omitempty"`
+
+	// Role What an access list entry lets its people do. `work` sees everything in the project and works with it, as org role allows. `manage` can work, and also renames it, changes its access list, and closes it. On a group, `manage` means the group's managers manage and its other members work. On Everyone, `manage` means the admins manage.
+	Role AccessRole `json:"role"`
+}
+
 // AccessGroupReach A group on the access list through which a person reaches it.
 type AccessGroupReach struct {
 	// GroupId The group's ID.
@@ -5285,7 +5621,7 @@ type AccessGroupReach struct {
 	Role AccessRole `json:"role"`
 }
 
-// AccessPerson One person a project reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
+// AccessPerson One person an access list reaches, their role, and why. People reached only through Everyone are not listed; the Everyone entry stands for them.
 type AccessPerson struct {
 	// DirectRole The role of the entry naming the person directly. Absent when none does.
 	DirectRole *AccessRole `json:"direct_role,omitempty"`
@@ -5717,12 +6053,6 @@ type ActionSelector struct {
 // ActionSelectorType How one entry in an agent's action selection names the actions it covers. `exact` is a single action name; `group` a dotted prefix; `provider` every action of an integration; `custom` org-defined actions; `wildcard` everything. Omitting the type means `exact`.
 type ActionSelectorType string
 
-// AddAgentMembersRequest defines model for AddAgentMembersRequest.
-type AddAgentMembersRequest struct {
-	// PrincipalIds Principals to add. Each must be a live principal in this org. Adding a principal who is already a member is a no-op.
-	PrincipalIds []string `json:"principal_ids"`
-}
-
 // AddRoutinePrincipalRequest defines model for AddRoutinePrincipalRequest.
 type AddRoutinePrincipalRequest struct {
 	// ConfirmAudienceExpansion Confirm access to existing and future routine results and the selected manager powers. Required when inviting another person to private work.
@@ -5808,6 +6138,9 @@ type Agent struct {
 	// ProjectName The name of the project in `project_id`, when the list that returned this agent resolved it.
 	ProjectName *string `json:"project_name,omitempty"`
 
+	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+	Role *AgentRole `json:"role,omitempty"`
+
 	// Status Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
 	Status AgentStatus `json:"status"`
 
@@ -5823,7 +6156,7 @@ type Agent struct {
 	// TimeoutSeconds Execution timeout, in seconds, for a single turn of this agent. `0` (or omitted) uses the platform default (1800s / 30 minutes). A request's `operation.timeout_seconds` overrides this for that turn.
 	TimeoutSeconds *int64 `json:"timeout_seconds,omitempty"`
 
-	// ToolApprovalMode Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run.
+	// ToolApprovalMode Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again.
 	ToolApprovalMode ToolApprovalMode `json:"tool_approval_mode"`
 
 	// ToolPresentation Controls how selected actions are surfaced to the model in Mobius-hosted agent turns. `flat` (the default) exposes one tool per action, while `meta` groups related actions behind compact command routers.
@@ -5837,8 +6170,14 @@ type Agent struct {
 	// UpdatedBy ID of the principal who last updated this agent.
 	UpdatedBy *string `json:"updated_by,omitempty"`
 
+	// UseSpeakerCalendar Whether this team assistant may find meeting times on, and book through, the calendar of the person who asked, in shared chats. Each person can still turn this off for their own calendar. Present only on team assistants.
+	UseSpeakerCalendar *bool `json:"use_speaker_calendar,omitempty"`
+
 	// ViewerActions The four access levels the current caller holds on this resource, answered by the shared access function. Clients show or enable actions from these fields rather than re-deriving them from ownership, visibility, or role.
 	ViewerActions *ViewerActions `json:"viewer_actions,omitempty"`
+
+	// ViewerCanSetRole Whether the caller may change `role`. Admins may for team and group assistants, and a project's managers for that project's assistants. A personal assistant's role never changes, and no assistant changes a role. Absent when the caller may not.
+	ViewerCanSetRole *bool `json:"viewer_can_set_role,omitempty"`
 
 	// Visibility Who, inside the org that owns this agent, may reach it at all.
 	//
@@ -6416,6 +6755,9 @@ type AgentModelRoute struct {
 // AgentModelRouteMode Model-call route mode: `managed` or `worker`.
 type AgentModelRouteMode string
 
+// AgentRole The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+type AgentRole string
+
 // AgentStatus Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
 type AgentStatus string
 
@@ -6857,6 +7199,65 @@ type ArtifactVersionList struct {
 	Versions []Artifact `json:"versions"`
 }
 
+// AssistantWidget defines model for AssistantWidget.
+type AssistantWidget struct {
+	// Cards No longer sent. Kept so installed clients keep decoding.
+	Cards *CardsWidgetPayload `json:"cards,omitempty"`
+
+	// Chart No longer sent. Kept so installed clients keep decoding.
+	Chart *InlineChartPayload `json:"chart,omitempty"`
+
+	// FallbackSummary Server-generated, permission-safe compact summary for mobile apps and email digests.
+	FallbackSummary string `json:"fallback_summary"`
+
+	// Id Server-generated widget identifier (wdg_...).
+	Id string `json:"id"`
+
+	// Kind Kind of server-validated visual widget attached to an assistant reply. Only view is sent. cards, live_list, chart, timeline, and records are no longer sent; they are kept so installed clients keep decoding.
+	Kind AssistantWidgetKind `json:"kind"`
+
+	// LiveList No longer sent. Kept so installed clients keep decoding.
+	LiveList *LiveListWidgetPayload `json:"live_list,omitempty"`
+
+	// Records No longer sent. Kept so installed clients keep decoding.
+	Records  *RecordsWidgetPayload `json:"records,omitempty"`
+	Subtitle *string               `json:"subtitle,omitempty"`
+
+	// Timeline No longer sent. Kept so installed clients keep decoding.
+	Timeline *TimelineWidgetPayload `json:"timeline,omitempty"`
+	Title    *string                `json:"title,omitempty"`
+
+	// View An A2UI 1.0 surface. Draw `components` from the one with id `root`, bound to `data`. A view with no Button that sends is a read-only display. A client that does not support the catalog shows the widget's `fallback_summary`.
+	View *ViewWidgetPayload `json:"view,omitempty"`
+}
+
+// AssistantWidgetEntityKind Kind of live Mobius entity referenced by a widget.
+type AssistantWidgetEntityKind string
+
+// AssistantWidgetEntityRef defines model for AssistantWidgetEntityRef.
+type AssistantWidgetEntityRef struct {
+	// EntityId Opaque Mobius entity identifier.
+	EntityId string `json:"entity_id"`
+
+	// EntityKind Kind of live Mobius entity referenced by a widget.
+	EntityKind AssistantWidgetEntityKind `json:"entity_kind"`
+
+	// TableId Owning table identifier, required only when entity_kind is table_row.
+	TableId *string `json:"table_id,omitempty"`
+}
+
+// AssistantWidgetKind Kind of server-validated visual widget attached to an assistant reply. Only view is sent. cards, live_list, chart, timeline, and records are no longer sent; they are kept so installed clients keep decoding.
+type AssistantWidgetKind string
+
+// AssistantWidgetTimelineStatus Milestone status in a timeline widget.
+type AssistantWidgetTimelineStatus string
+
+// AssistantWidgetTone Semantic status tone mapped to DESIGN.md product status tokens.
+type AssistantWidgetTone string
+
+// AssistantWidgetTrend Directional trend indicator on a KPI summary card.
+type AssistantWidgetTrend string
+
 // BillingUsageEvent defines model for BillingUsageEvent.
 type BillingUsageEvent struct {
 	// AgentTurnId Agent turn the usage was attributed to. Empty string when the event has no agent-turn attribution.
@@ -6923,7 +7324,20 @@ type BillingUsageEventListResponse struct {
 	TotalRawQuantity int64 `json:"total_raw_quantity"`
 }
 
-// BrowserSignInRequest A sign-in request's card: an assistant needs a sign-in for `site` on the Computer. Save it with `createComputerSignIn` on `computer_id`, then answer the interaction's `outcome` question with `saved`; Dismiss answers `dismissed`. The password never goes in the answer.
+// BrowserHandOffRequest A "Your turn" request's card: an assistant asks the person to do a step (a sign-in, a code or a CAPTCHA) in a tab of their own Chrome, and waits. `reason` is the assistant's own words: show it as plain text, and say the assistant wrote it. Done answers the interaction's `outcome` question with `done`; Dismiss answers it with `declined`. The person does the step in the browser, never in the answer.
+type BrowserHandOffRequest struct {
+	// BrowserName The browser's name, such as `Work`.
+	BrowserName string `json:"browser_name"`
+
+	// Host The tab's site, such as `accounts.example.com`. Never a path or query.
+	Host string `json:"host"`
+
+	// InPage True when the browser shows the bar with Done and Dismiss in the tab. False for an older extension: the card is then the only place to answer.
+	InPage bool   `json:"in_page"`
+	Reason string `json:"reason"`
+}
+
+// BrowserSignInRequest A sign-in request's card: an assistant needs a login for `site` on the Computer. Add the site to a login with `addLoginSite` and then `attachComputerLogin`, attach a login that already has the site with `attachComputerLogin`, or use `createLogin` with `computer_ids`. Each closes the request on the server. Dismiss answers the interaction's `outcome` question with `dismissed`. The password never goes in the answer.
 type BrowserSignInRequest struct {
 	ComputerId   string `json:"computer_id"`
 	ComputerName string `json:"computer_name"`
@@ -6964,6 +7378,76 @@ type CapabilityReadiness string
 
 // CapabilityReadinessReason Why a capability is `needs_setup`. Present only when readiness is `needs_setup`. `not_configured` — no integration or credential is connected yet. `inactive` — the backing integration is manually disabled. `expired` — the backing credential has expired. `provider_unavailable` — the provider runtime is not currently available. `permission_missing` — the caller lacks permission to use it. `not_implemented` — a placeholder for a capability that is not yet available. `credentials_unreadable` — the stored credential cannot be decrypted by the running platform; reconnect the integration.
 type CapabilityReadinessReason string
+
+// CapturedRecord defines model for CapturedRecord.
+type CapturedRecord struct {
+	// BodyFormat Format of a captured record's detail_body. HTML bodies are untrusted external content and must render only inside a sandboxed frame.
+	BodyFormat *CapturedRecordBodyFormat `json:"body_format,omitempty"`
+
+	// Columns Column headers for tabular generic records.
+	Columns *[]string `json:"columns,omitempty"`
+
+	// DetailBody Optional inline plain-text or HTML body (capped at 8 KiB; larger bodies are stored externally).
+	DetailBody *string `json:"detail_body,omitempty"`
+
+	// DetailTruncated True when the full record body exceeded the inline preview limit and was stored externally.
+	DetailTruncated *bool                  `json:"detail_truncated,omitempty"`
+	Fields          *[]CapturedRecordField `json:"fields,omitempty"`
+
+	// Kind Shared server-captured record archetype rendered by a records widget.
+	Kind CapturedRecordKind `json:"kind"`
+
+	// Provider Source provider identifier (for example gmail, outlook, google_calendar, outlook_calendar, github, jira, mcp).
+	Provider *string `json:"provider,omitempty"`
+
+	// RecordId Stable identifier within the originating tool call (provider ID or rec_N).
+	RecordId string `json:"record_id"`
+
+	// Rows Tabular cell values for generic records.
+	Rows      *[][]string `json:"rows,omitempty"`
+	Status    *string     `json:"status,omitempty"`
+	Subtitle  *string     `json:"subtitle,omitempty"`
+	Timestamp *string     `json:"timestamp,omitempty"`
+	Title     string      `json:"title"`
+
+	// Tone Semantic status tone mapped to DESIGN.md product status tokens.
+	Tone *AssistantWidgetTone `json:"tone,omitempty"`
+
+	// Url Validated https:// deep link to the external record, when available.
+	Url *string `json:"url,omitempty"`
+}
+
+// CapturedRecordBodyFormat Format of a captured record's detail_body. HTML bodies are untrusted external content and must render only inside a sandboxed frame.
+type CapturedRecordBodyFormat string
+
+// CapturedRecordField defines model for CapturedRecordField.
+type CapturedRecordField struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// CapturedRecordKind Shared server-captured record archetype rendered by a records widget.
+type CapturedRecordKind string
+
+// CardWidgetItem defines model for CardWidgetItem.
+type CardWidgetItem struct {
+	Delta     *string                   `json:"delta,omitempty"`
+	EntityRef *AssistantWidgetEntityRef `json:"entity_ref,omitempty"`
+	Label     string                    `json:"label"`
+	Subtitle  *string                   `json:"subtitle,omitempty"`
+
+	// Tone Semantic status tone mapped to DESIGN.md product status tokens.
+	Tone *AssistantWidgetTone `json:"tone,omitempty"`
+
+	// Trend Directional trend indicator on a KPI summary card.
+	Trend *AssistantWidgetTrend `json:"trend,omitempty"`
+	Value string                `json:"value"`
+}
+
+// CardsWidgetPayload No longer sent. Kept so installed clients keep decoding.
+type CardsWidgetPayload struct {
+	Items []CardWidgetItem `json:"items"`
+}
 
 // Channel defines model for Channel.
 type Channel struct {
@@ -7196,6 +7680,9 @@ type ChannelMemberListResponse struct {
 
 // ChannelMessage defines model for ChannelMessage.
 type ChannelMessage struct {
+	// AgentWakeBudgetRemaining Only in the answer to create for an external agent post that named at least one external agent: how many mention-bearing agent posts remain in this thread (or top level) before wakes pause for a person's reply. Absent for human callers, on other reads, and on idempotent repeats.
+	AgentWakeBudgetRemaining *int `json:"agent_wake_budget_remaining,omitempty"`
+
 	// AgentWakes One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it.
 	AgentWakes *[]ExternalAgentWake `json:"agent_wakes,omitempty"`
 
@@ -7239,7 +7726,7 @@ type ChannelMessage struct {
 	// Mentions Principal IDs the message mentions.
 	Mentions []string `json:"mentions"`
 
-	// NotifiedPeople Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads.
+	// NotifiedPeople Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads, and in the answer to a repeat with the same `Idempotency-Key`.
 	NotifiedPeople *[]string                `json:"notified_people,omitempty"`
 	Reactions      []ChannelReactionSummary `json:"reactions"`
 
@@ -7270,11 +7757,14 @@ type ChannelMessage struct {
 	// UnreadReplyCount For a top-level message read by a channel member, unread replies from others in this thread.
 	UnreadReplyCount *int `json:"unread_reply_count,omitempty"`
 
-	// UnresolvedMentions Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved.
+	// UnresolvedMentions Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. Absent in the answer to a repeat with the same `Idempotency-Key`.
 	UnresolvedMentions *[]string `json:"unresolved_mentions,omitempty"`
 
 	// WebUrl Only for an external agent caller: the web address of the message's thread (`<org web origin>/app/channels/<channel_id>?thread=<reply_thread_root_id>`), using the organization's branded domain when it has one. Absent when no web origin is configured or available.
 	WebUrl *string `json:"web_url,omitempty"`
+
+	// Widgets Optional server-validated visual widgets attached to an assistant reply. Absent when the message has no widgets or is deleted.
+	Widgets *[]AssistantWidget `json:"widgets,omitempty"`
 
 	// WorkingAgentIds For a thread's first message: the principals of the assistants and other writers working in the thread now.
 	WorkingAgentIds *[]string `json:"working_agent_ids,omitempty"`
@@ -7285,9 +7775,11 @@ type ChannelMessageTrustLevel string
 
 // ChannelMessageListResponse defines model for ChannelMessageListResponse.
 type ChannelMessageListResponse struct {
-	HasMore    bool             `json:"has_more"`
-	Items      []ChannelMessage `json:"items"`
-	NextCursor *string          `json:"next_cursor,omitempty"`
+	// AgentPostsSincePerson Only on thread reads by an external agent: how many non-system external-agent posts (including unaddressed replies without `@mentions`) have followed the last person's post in this thread (including an agent-authored root when no person has replied). Used by clients waiting on unaddressed thread replies to bound agent-to-agent loops; distinct from `agent_wake_budget_remaining`, which tracks only `@mention` wake posts.
+	AgentPostsSincePerson *int             `json:"agent_posts_since_person,omitempty"`
+	HasMore               bool             `json:"has_more"`
+	Items                 []ChannelMessage `json:"items"`
+	NextCursor            *string          `json:"next_cursor,omitempty"`
 
 	// Root The original message when listing a thread.
 	Root *ChannelMessage `json:"root,omitempty"`
@@ -7352,6 +7844,15 @@ type ChannelStreamFrame struct {
 	// AlertReason Why a `channel.alert` frame was sent. `mention`: the message names you. `answer`: an assistant's reply to a request you made. `thread`: a reply in a thread you started or replied in. `all`: a new message in a channel you set to All. Ignore a reason you do not know.
 	AlertReason *ChannelAlertReason `json:"alert_reason,omitempty"`
 
+	// Answers On the `agent.answer` of an `AskUserQuestion` prompt: each question's text, as the prompt's `input` has it, to the owner's answer. The answer is the picked option's `label`, several labels joined with `, `, or the owner's own text.
+	Answers *map[string]string `json:"answers,omitempty"`
+
+	// BackgroundCount On `external_agent.status`: how many background jobs the agent runs. Absent means none.
+	BackgroundCount *int `json:"background_count,omitempty"`
+
+	// BackgroundSince On `external_agent.status` with `background_count`: when the oldest job started.
+	BackgroundSince *time.Time `json:"background_since,omitempty"`
+
 	// CallId The prompt's call, on `agent.answer`.
 	CallId *string `json:"call_id,omitempty"`
 
@@ -7389,20 +7890,26 @@ type ChannelStreamFrame struct {
 	// State What an Online external agent is doing. `waiting`: it waits on its owner, such as for a permission prompt. `idle`: between turns.
 	State *ExternalAgentState `json:"state,omitempty"`
 
+	// StreamId On an external agent's `stream.ready`: the ID of this stream. Pass it to `closeExternalAgentStream` when you close the stream.
+	StreamId *string `json:"stream_id,omitempty"`
+
 	// ThreadRootId The thread of the live reply on `live_reply.stop`, or the thread marked read on `channel.thread_read`.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
+
+	// Turn One piece of work Mobius sends to a desktop agent: an agent turn with `execution: desktop`. The computer accepts, holds, or declines it; sends its messages while it runs; and ends it with `complete` or `fail`. A turn belongs to a session, whose transcript shows its activity. The same object is the data of an `agent.turn` frame.
+	Turn *DesktopTurn `json:"turn,omitempty"`
 
 	// TurnId On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.
 	TurnId *string `json:"turn_id,omitempty"`
 
-	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
+	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
 	Type ChannelStreamFrameType `json:"type"`
 }
 
 // ChannelStreamFrameDecision The owner's answer, on `agent.answer`.
 type ChannelStreamFrameDecision string
 
-// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. Ignore a frame type you do not know.
+// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
 type ChannelStreamFrameType string
 
 // ChannelUpload A file staged for a message. Only its uploader sees it until it is sent.
@@ -7625,6 +8132,9 @@ type ContextIncludeParam string
 
 // CopyAgentRequest defines model for CopyAgentRequest.
 type CopyAgentRequest struct {
+	// Access Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) copy. Never names Everyone. Mutually exclusive with `members`.
+	Access *[]AccessEntryInput `json:"access,omitempty"`
+
 	// FileIds Files the assistant made, to copy into the new one's folder in Company files.
 	FileIds *[]string `json:"file_ids,omitempty"`
 
@@ -7691,7 +8201,7 @@ type CreateAPIKeyRequest struct {
 	// PrincipalId Principal this key authenticates as. Omit to use the permanent organization principal with the requested role as a mandatory scope.
 	PrincipalId *string `json:"principal_id,omitempty"`
 
-	// Role Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and team resource posture, plus billing reads; `User` can use reachable resources and build private configuration; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+	// Role Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
 	Role *CreateAPIKeyRequestRole `json:"role,omitempty"`
 
 	// ScopeRoleId Optional role whose permissions cap this key below its principal's full grants. Only applicable when `principal_id` is set.
@@ -7701,7 +8211,7 @@ type CreateAPIKeyRequest struct {
 	Tags *TagMap `json:"tags,omitempty"`
 }
 
-// CreateAPIKeyRequestRole Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and team resource posture, plus billing reads; `User` can use reachable resources and build private configuration; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+// CreateAPIKeyRequestRole Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
 type CreateAPIKeyRequestRole string
 
 // CreateActionRequest Registers an org-owned custom action agents can call as a tool.
@@ -7745,6 +8255,9 @@ type CreateActionRequest struct {
 
 // CreateAgentRequest defines model for CreateAgentRequest.
 type CreateAgentRequest struct {
+	// Access Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) assistant, written in the same transaction as the agent row. Never names Everyone. Mutually exclusive with `members`.
+	Access *[]AccessEntryInput `json:"access,omitempty"`
+
 	// ActionSelectors The agent's action selection. Omit to select every Mobius action and every Firecrawl action. Send an empty list for an agent with no selected catalog actions.
 	ActionSelectors *[]ActionSelector `json:"action_selectors,omitempty"`
 
@@ -7798,7 +8311,7 @@ type CreateAgentRequest struct {
 	// TimeoutSeconds Per-turn execution timeout in seconds for this agent. Omit or `0` to use the platform default (1800s / 30 minutes); a request's `operation.timeout_seconds` overrides it for that turn.
 	TimeoutSeconds *int64 `json:"timeout_seconds,omitempty"`
 
-	// ToolApprovalMode Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run.
+	// ToolApprovalMode Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again.
 	ToolApprovalMode *ToolApprovalMode `json:"tool_approval_mode,omitempty"`
 
 	// ToolPresentation Controls how selected actions are surfaced to the model in Mobius-hosted agent turns. `flat` (the default) exposes one tool per action, while `meta` groups related actions behind compact command routers.
@@ -7822,6 +8335,15 @@ type CreateAgentRequest struct {
 type CreateArtifactRequest struct {
 	// Convert When "true" and the uploaded file is DOCX, XLSX, or PPTX, extract a Markdown rendition asynchronously for model delivery. Ignored for other file types.
 	Convert *CreateArtifactRequestConvert `json:"convert,omitempty"`
+
+	// ExpectedBaseArtifactId Optional optimistic-concurrency guard naming the current head artifact ID the caller edited. When another version has already become head, Mobius refuses the upload with 409 `library_stale_base`.
+	ExpectedBaseArtifactId *string `json:"expected_base_artifact_id,omitempty"`
+
+	// ExpectedPlace Optional guard naming the place the caller read the file in: the file's `place.section`. When the file is in another place, Mobius writes nothing and refuses the upload with 409 `file_moved`, so an edit is not saved where someone the writer did not expect can read it. No move can land between this check and the write. `file_moved` wins when the file also has a newer version. A file that has no `place`, such as a chat attachment, is refused with a 409 that does not have this code. Omit it to save wherever the file is now. Only with `previous_artifact_id` or `expected_base_artifact_id`, and never with `project_id` or a worker lease.
+	ExpectedPlace *LibraryPlaceSection `json:"expected_place,omitempty"`
+
+	// ExpectedPlaceId The file's `place.id`: the person whose files these are, the project ID, or the channel ID. Required when `expected_place` is `project` or `channel`; defaults to the caller when it is `person`; omit for `team`.
+	ExpectedPlaceId *string `json:"expected_place_id,omitempty"`
 
 	// File File bytes to upload into artifact storage. Multipart parts may be sent in any order; Mobius reads metadata fields and temporarily spools the file part when needed before streaming bytes to artifact storage.
 	File openapi_types.File `json:"file"`
@@ -7850,6 +8372,9 @@ type CreateArtifactRequest struct {
 	// SpaceId Refused when set. It stays listed for installed apps built when Library spaces existed.
 	SpaceId *string `json:"space_id,omitempty"`
 
+	// VersionNote Optional note on what changed in this version, shown in the file's history. Only with `previous_artifact_id` or `expected_base_artifact_id`.
+	VersionNote *string `json:"version_note,omitempty"`
+
 	// Visibility Who the custodian chose to share the resource with.
 	Visibility *ResourceVisibility `json:"visibility,omitempty"`
 }
@@ -7870,6 +8395,9 @@ type CreateChannelMessageRequest struct {
 
 	// UploadIds Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.
 	UploadIds *[]string `json:"upload_ids,omitempty"`
+
+	// WidgetSubmission Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409.
+	WidgetSubmission *WidgetSubmissionInput `json:"widget_submission,omitempty"`
 }
 
 // CreateChannelUploadRequest defines model for CreateChannelUploadRequest.
@@ -7975,16 +8503,22 @@ type CreateLibraryFolderRequest struct {
 	PlaceId *string `json:"place_id,omitempty"`
 }
 
-// CreateLocalDesktopTurnRequest A local turn for the owner's own prompt.
+// CreateLocalDesktopTurnRequest A local turn for the owner's own prompt, or for a run the CLI started on its own in the owner's conversation.
 type CreateLocalDesktopTurnRequest struct {
 	// ContextId The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID.
 	ContextId string `json:"context_id"`
 
+	// FollowsTurnId The turn whose work this turn delivers, when you know it. Mobius links the two turns in the chat. It must be a turn of this agent in the same conversation and project. Mobius ignores any other ID, and every ID when `trigger` is `operator`.
+	FollowsTurnId *string `json:"follows_turn_id,omitempty"`
+
 	// ProjectId The Mobius project to work in, or null for org level. The owner must be able to use the project. Mobius Developer sends the project its own project is connected to.
 	ProjectId *string `json:"project_id,omitempty"`
 
-	// PromptText The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer.
+	// PromptText The prompt the owner typed. Send it only when the activity level is `tools_and_speech` or `full`. Otherwise the session shows that a prompt was typed on the computer. With a `trigger` other than `operator`, send the CLI's one-line summary of what started the run, such as `Background command "npm test" completed (exit code 0)`, or `3 background tasks finished` for several results in one run. Mobius puts it on one line and cuts it to 300 bytes.
 	PromptText *string `json:"prompt_text,omitempty"`
+
+	// Trigger What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters.
+	Trigger *DesktopTurnTrigger `json:"trigger,omitempty"`
 }
 
 // CreatePrincipalRequest defines model for CreatePrincipalRequest.
@@ -8267,6 +8801,9 @@ type DesktopTurn struct {
 	// FinishedAt When the turn finished, or null while it is not finished.
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
 
+	// FollowsTurnId The turn whose work this turn delivers. Omitted when none is known.
+	FollowsTurnId *string `json:"follows_turn_id,omitempty"`
+
 	// HeldAt When the computer held the turn for its owner's approval, or null if it was never held. It stays set after the turn is accepted, so a running or finished turn shows that it was held.
 	HeldAt *time.Time `json:"held_at,omitempty"`
 
@@ -8302,6 +8839,9 @@ type DesktopTurn struct {
 
 	// Status Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
 	Status DesktopTurnStatus `json:"status"`
+
+	// Trigger What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters.
+	Trigger *DesktopTurnTrigger `json:"trigger,omitempty"`
 }
 
 // DesktopTurnExecution Where the turn runs. Always `desktop` on this API.
@@ -8420,7 +8960,7 @@ type DesktopTurnOrigin struct {
 	// ChannelId For `channel_message`, the channel.
 	ChannelId *string `json:"channel_id,omitempty"`
 
-	// Kind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+	// Kind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
 	Kind DesktopTurnOriginKind `json:"kind"`
 
 	// MessageId For `channel_message`, the message that sent the turn.
@@ -8432,11 +8972,14 @@ type DesktopTurnOrigin struct {
 	// Seq For `channel_message`, the message's position in the channel.
 	Seq *int64 `json:"seq,omitempty"`
 
+	// SessionId For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there.
+	SessionId *string `json:"session_id,omitempty"`
+
 	// ThreadRootId For `channel_message`, the thread the answer goes in.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
 }
 
-// DesktopTurnOriginKind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). Later origins: a chat, a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+// DesktopTurnOriginKind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
 type DesktopTurnOriginKind string
 
 // DesktopTurnPrompt What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
@@ -8478,6 +9021,9 @@ type DesktopTurnSenderKind string
 // DesktopTurnStatus Where a desktop turn stands. `queued`: sent, not yet accepted. `held`: the computer asked its owner (or managers) to accept it. `running`: accepted and working. `waiting`: running, with at least one prompt open (a permission prompt or a held catalog call); it returns to `running` when the last one closes. The rest are finished, and finished is final: `completed` (answered), `failed` (see `end_reason`), `declined` (the computer refused it), `expired` (its deadline passed before it was accepted, or the agent was disconnected), and `cancelled` (a person stopped it). Ignore a status you do not know.
 type DesktopTurnStatus string
 
+// DesktopTurnTrigger What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters.
+type DesktopTurnTrigger string
+
 // DesktopTurnTrustLevel How far the agent may trust the sender. `owner`: the person who owns the agent. `same_owner_agent`: another agent of that person. `other`: everyone and everything else. Mobius sets it from the sender, never from the text. Treat a level you do not know as `other`.
 type DesktopTurnTrustLevel string
 
@@ -8490,7 +9036,7 @@ type EmailDelivery struct {
 type ErrorResponse struct {
 	// Error Error detail.
 	Error struct {
-		// Code Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, or `browser`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.
+		// Code Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.
 		Code string `json:"code"`
 
 		// Details Optional structured details specific to a `code`. Endpoints that set this document the per-code shape inline. Absent for codes whose `code` + `message` are sufficient.
@@ -8608,6 +9154,9 @@ type ExternalAgent struct {
 	// Ask The short form of what the agent asks. Only for the agent's owner.
 	Ask *string `json:"ask,omitempty"`
 
+	// Background The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`.
+	Background *ExternalAgentBackground `json:"background,omitempty"`
+
 	// ChannelId In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`.
 	ChannelId string `json:"channel_id"`
 
@@ -8682,6 +9231,44 @@ type ExternalAgentAccessToken struct {
 // ExternalAgentAccessTokenScope The token's scope, as the request asked for it.
 type ExternalAgentAccessTokenScope string
 
+// ExternalAgentBackground The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`.
+type ExternalAgentBackground struct {
+	// ContextId The CLI context (conversation) the jobs run in, as a local turn's `context_id` names it. Only for the agent's owner.
+	ContextId *string `json:"context_id,omitempty"`
+
+	// Count How many jobs run now. Mobius raises it to the number of `items` when it is lower.
+	Count int `json:"count"`
+
+	// Items The open jobs, oldest first, at most 8 even when `count` is higher. Only for the agent's owner.
+	Items *[]ExternalAgentBackgroundItem `json:"items,omitempty"`
+
+	// Since When the oldest open job started.
+	Since                *time.Time             `json:"since,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// ExternalAgentBackgroundItem One background job. Mobius ignores fields it does not know.
+type ExternalAgentBackgroundItem struct {
+	// CallId The tool call that launched the job, as the turn's activity names it, so the call can read "Running in the background".
+	CallId *string `json:"call_id,omitempty"`
+
+	// Id The CLI's own ID for the job, such as Claude Code's `backgroundTaskId` or `agentId`.
+	Id string `json:"id"`
+
+	// Kind What kind of job runs in the background. `shell`: a background command. `subagent`: a subagent the agent started. `monitor`: a watch on a command's output. `scheduled`: a wakeup the agent set for later. Mobius can add kinds; show one you do not know as a job.
+	Kind ExternalAgentBackgroundKind `json:"kind"`
+
+	// Label What the job is, such as "Run the test suite", with secrets removed. At most 80 bytes. Empty at activity level `status`.
+	Label *string `json:"label,omitempty"`
+
+	// StartedAt When the job started.
+	StartedAt            *time.Time             `json:"started_at,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// ExternalAgentBackgroundKind What kind of job runs in the background. `shell`: a background command. `subagent`: a subagent the agent started. `monitor`: a watch on a command's output. `scheduled`: a wakeup the agent set for later. Mobius can add kinds; show one you do not know as a job.
+type ExternalAgentBackgroundKind string
+
 // ExternalAgentChannel defines model for ExternalAgentChannel.
 type ExternalAgentChannel struct {
 	AddedAt     time.Time `json:"added_at"`
@@ -8732,6 +9319,8 @@ type ExternalAgentConnection struct {
 type ExternalAgentConnectionKind string
 
 // ExternalAgentPrompt Asks the owner to approve or deny one call that the agent holds. Mobius opens a request named to the owner only. One request is open per agent. A prompt with the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes nothing. Any other prompt while one is open is `409 prompt_open`, and the open request stays as it is. A prompt for a call that is over (the owner answered it, the client settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds. The owner's answer arrives as an `agent.answer` frame for this `call_id`.
+//
+// A prompt with `tool` `AskUserQuestion` is Claude Code's own question to the operator. `input` must hold 1 to 4 `questions`, each with `question` text, an optional `header`, 2 to 12 `options` (`label`, `description`), and `multiSelect`; else `400`. Mobius asks the owner those questions, with a free-text answer beside the options, and the answer is an `agent.answer` with `decision` `allow` and `answers`.
 type ExternalAgentPrompt struct {
 	// CallId A random ID for the held call. It exists only while the client holds the call.
 	CallId string `json:"call_id"`
@@ -8765,10 +9354,15 @@ type ExternalAgentStatusRequest struct {
 	// Ask The short form of what the agent asks, such as "Run go test". At most 80 bytes. Only the owner sees it.
 	Ask *string `json:"ask,omitempty"`
 
+	// Background The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`.
+	Background *ExternalAgentBackground `json:"background,omitempty"`
+
 	// ControlId The `control_id` of the last control frame the client applied (`agent.interrupt` or `agent.answer`). The echo of an interrupt closes the open request with reason `interrupted`.
 	ControlId *string `json:"control_id,omitempty"`
 
 	// Prompt Asks the owner to approve or deny one call that the agent holds. Mobius opens a request named to the owner only. One request is open per agent. A prompt with the open `call_id`, the same `tool`, and the same `input` bytes is a resend and changes nothing. Any other prompt while one is open is `409 prompt_open`, and the open request stays as it is. A prompt for a call that is over (the owner answered it, the client settled it, it expired, or an interrupt closed it) opens nothing, and the status succeeds. The owner's answer arrives as an `agent.answer` frame for this `call_id`.
+	//
+	// A prompt with `tool` `AskUserQuestion` is Claude Code's own question to the operator. `input` must hold 1 to 4 `questions`, each with `question` text, an optional `header`, 2 to 12 `options` (`label`, `description`), and `multiSelect`; else `400`. Mobius asks the owner those questions, with a free-text answer beside the options, and the answer is an `agent.answer` with `decision` `allow` and `answers`.
 	Prompt *ExternalAgentPrompt `json:"prompt,omitempty"`
 
 	// Settled Closes the open request when the call ended without a remote answer.
@@ -8801,7 +9395,10 @@ type ExternalAgentWakePolicy string
 
 // HeldCallApproval defines model for HeldCallApproval.
 type HeldCallApproval struct {
-	Account       *string        `json:"account,omitempty"`
+	Account *string `json:"account,omitempty"`
+
+	// AsksEachTime No longer set. Every approval covers only the calls its card shows, and the next call asks again. Kept for the installed apps, which read this schema.
+	AsksEachTime  *bool          `json:"asks_each_time,omitempty"`
 	AssistantName *string        `json:"assistant_name,omitempty"`
 	Calls         []HeldCallView `json:"calls"`
 
@@ -8852,6 +9449,9 @@ type HeldCallView struct {
 
 	// Warnings Plain cautions about the call, such as an address that mixes alphabets.
 	Warnings *[]string `json:"warnings,omitempty"`
+
+	// When A calendar booking's time as people read it, in the event's own zone, such as "Tue Dec 15, 1:00–1:30 PM ET". Absent for other calls, or when the time cannot be read; then the raw start and end are listed in `fields`.
+	When *string `json:"when,omitempty"`
 }
 
 // HeldCallViewEffect What the tool does, from its declared marks. A tool whose marks come from a remote server counts as destructive unless it is marked read-only.
@@ -8865,8 +9465,11 @@ type HeldField struct {
 
 // HeldItemView defines model for HeldItemView.
 type HeldItemView struct {
-	From    *string `json:"from,omitempty"`
-	Subject *string `json:"subject,omitempty"`
+	Attendees *[]string `json:"attendees,omitempty"`
+	From      *string   `json:"from,omitempty"`
+	Location  *string   `json:"location,omitempty"`
+	Subject   *string   `json:"subject,omitempty"`
+	When      *string   `json:"when,omitempty"`
 }
 
 // HelperUpsertFrame defines model for HelperUpsertFrame.
@@ -8928,6 +9531,21 @@ type IndexDef struct {
 	// Name Stable index name unique within the table schema.
 	Name string `json:"name"`
 }
+
+// IngestLiveStreamEventRequest Data-only A2UI model update pushed to a live stream. Unknown keys (such as components or actions) are rejected.
+type IngestLiveStreamEventRequest struct {
+	// Data JSON value to merge or replace at `path`. Must be a JSON object when `path` is `/`.
+	Data interface{} `json:"data"`
+
+	// Mode How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
+	Mode *LiveStreamUpdateMode `json:"mode,omitempty"`
+
+	// Path Safe JSON Pointer path inside the A2UI data model (defaults to `/`).
+	Path *string `json:"path,omitempty"`
+}
+
+// InlineChartPayload No longer sent. Kept so installed clients keep decoding.
+type InlineChartPayload = map[string]interface{}
 
 // InsertRowRequest defines model for InsertRowRequest.
 type InsertRowRequest struct {
@@ -8993,6 +9611,9 @@ type IntegrationProvider struct {
 	// DocsUrl Link to upstream provider docs, when known.
 	DocsUrl *string                        `json:"docs_url,omitempty"`
 	Events  []IntegrationProviderEventType `json:"events"`
+
+	// Experimental True when the integration is offered early and may not work fully. Omitted otherwise.
+	Experimental *bool `json:"experimental,omitempty"`
 
 	// Icon Stable icon key that clients may map to their own icon set.
 	Icon *string `json:"icon,omitempty"`
@@ -9115,6 +9736,9 @@ type IntegrationStatus string
 type Interaction struct {
 	// AskerName Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
 	AskerName *string `json:"asker_name,omitempty"`
+
+	// BrowserHandOff What a "Your turn" request asks. Present only on a request Mobius opened for `browser_hand_off`.
+	BrowserHandOff *BrowserHandOffRequest `json:"browser_hand_off,omitempty"`
 
 	// CancelReason Reason recorded when the interaction was cancelled.
 	CancelReason *string `json:"cancel_reason,omitempty"`
@@ -9510,6 +10134,9 @@ type InteractionUpsertFrame struct {
 	// AskerName Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
 	AskerName *string `json:"asker_name,omitempty"`
 
+	// BrowserHandOff What a "Your turn" request asks. Present only on a request Mobius opened for `browser_hand_off`.
+	BrowserHandOff *BrowserHandOffRequest `json:"browser_hand_off,omitempty"`
+
 	// CancelReason Reason recorded when the interaction was cancelled.
 	CancelReason *string `json:"cancel_reason,omitempty"`
 
@@ -9820,6 +10447,9 @@ type LibraryFileVersionListResponse struct {
 
 // LibraryFolder A folder in one place, created or implied by file paths.
 type LibraryFolder struct {
+	// Linked Present on a folder that follows a OneDrive or SharePoint folder. Its files are linked files, and files added to the Drive folder arrive within about 15 minutes.
+	Linked *LibraryLinkedFolder `json:"linked,omitempty"`
+
 	// Name The last segment of the path, for display.
 	Name string `json:"name"`
 
@@ -9852,7 +10482,35 @@ type LibraryFolderChangeResult struct {
 type LibraryFolderListResponse struct {
 	// Items Immediate subfolders, ordered by name.
 	Items []LibraryFolder `json:"items"`
+
+	// ParentLinked Present on a folder that follows a OneDrive or SharePoint folder. Its files are linked files, and files added to the Drive folder arrive within about 15 minutes.
+	ParentLinked *LibraryLinkedFolder `json:"parent_linked,omitempty"`
 }
+
+// LibraryLinkedFolder Present on a folder that follows a OneDrive or SharePoint folder. Its files are linked files, and files added to the Drive folder arrive within about 15 minutes.
+type LibraryLinkedFolder struct {
+	// Id The folder link, for `unlinkLibraryFolder`.
+	Id string `json:"id"`
+
+	// Provider The provider, such as `onedrive`.
+	Provider string `json:"provider"`
+
+	// ProviderName The Drive folder's name when it was linked.
+	ProviderName *string `json:"provider_name,omitempty"`
+
+	// Status `linked`: the folder follows its Drive folder. `unavailable`: the Drive folder was deleted or unshared, or the account was disconnected; it can only be deleted.
+	Status LibraryLinkedFolderStatus `json:"status"`
+
+	// UnavailableReason Why the folder is no longer available.
+	UnavailableReason *string `json:"unavailable_reason,omitempty"`
+
+	// WebUrl Opens the Drive folder.
+	WebUrl               *string                `json:"web_url,omitempty"`
+	AdditionalProperties map[string]interface{} `json:"-"`
+}
+
+// LibraryLinkedFolderStatus `linked`: the folder follows its Drive folder. `unavailable`: the Drive folder was deleted or unshared, or the account was disconnected; it can only be deleted.
+type LibraryLinkedFolderStatus string
 
 // LibraryMadeFileExport How an `export` was made. Present only for that kind.
 type LibraryMadeFileExport struct {
@@ -9989,6 +10647,28 @@ type LibraryPlaceKind string
 // LibraryPlaceSection Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
 type LibraryPlaceSection string
 
+// LiveListWidgetPayload No longer sent. Kept so installed clients keep decoding.
+type LiveListWidgetPayload struct {
+	// Columns Optional column names (up to 4) to emphasize for table_row items.
+	Columns *[]string                  `json:"columns,omitempty"`
+	Items   []AssistantWidgetEntityRef `json:"items"`
+}
+
+// LiveStreamIngestResult Acknowledgement returned after an ingested live stream event is cached and fanned out.
+type LiveStreamIngestResult struct {
+	// Seq Monotonic ephemeral sequence assigned to this event.
+	Seq int64 `json:"seq"`
+
+	// StreamId Target live stream ID.
+	StreamId string `json:"stream_id"`
+
+	// Timestamp UTC timestamp recorded for this event.
+	Timestamp time.Time `json:"timestamp"`
+}
+
+// LiveStreamUpdateMode How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
+type LiveStreamUpdateMode string
+
 // MemoryContextMode Automatic memory delivery mode for agent turns.
 type MemoryContextMode string
 
@@ -10102,6 +10782,9 @@ type MessageUpsertFrame struct {
 	Status    string  `json:"status"`
 	TurnId    *string `json:"turn_id,omitempty"`
 	TurnIndex *int    `json:"turn_index"`
+
+	// Widgets Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps ignore it safely.
+	Widgets *[]AssistantWidget `json:"widgets,omitempty"`
 }
 
 // MessageUpsertFrameEventType defines model for MessageUpsertFrame.EventType.
@@ -10193,6 +10876,9 @@ type MoveLibraryFileRequest struct {
 
 // MoveLibraryFolderRequest defines model for MoveLibraryFolderRequest.
 type MoveLibraryFolderRequest struct {
+	// ConfirmSharedAccess The person confirmed that everyone in a shared place, and their assistants, will read files from moved linked folders through their own account. Required only when moving a folder containing a linked folder backed by a person's own account into `team` or a `project`.
+	ConfirmSharedAccess *bool `json:"confirm_shared_access,omitempty"`
+
 	// NewPath Where it goes. In the same place, change the last segment to rename it, or the part before it to move it under another folder. With `to_place`, it is the folder in the destination that receives the contents; empty puts them at the top of that place.
 	NewPath string `json:"new_path"`
 
@@ -10461,6 +11147,9 @@ type ProjectExternalAgent struct {
 	// ClientKind The client, such as `claude_code`: 1 to 32 lowercase letters, numbers, or underscores. A bad value refuses only this entry.
 	ClientKind string `json:"client_kind"`
 
+	// ExternalAgentId The ID of the live agent of this project that this entry is, as an earlier answer gave it. The entry keeps that agent (its principal, profile, places, history, and routines) whatever its handle: a new `handle` renames it, and writes no line. In a channel where another live external agent holds the new handle, the agent leaves that channel only (`handle_in_use` there); a rename that would leave it in no channel is refused with `handle_in_use` and the agent keeps its old handle. An entry refused for any reason still keeps the agent it names live and unchanged. An ID that is not a live agent of this project is refused with `external_agent_unknown`, and nothing is made. Without it, the entry matches the live agent with its handle, else makes a new one.
+	ExternalAgentId *string `json:"external_agent_id,omitempty"`
+
 	// Handle The agent's handle, without the @.
 	Handle string `json:"handle"`
 }
@@ -10494,8 +11183,13 @@ type ProjectExternalAgentResult struct {
 	// - Choose another handle: `handle_invalid` (breaks the handle
 	// rule, or is reserved), `handle_taken` (a person or assistant
 	// in the organization has the name), `handle_in_use` (another
-	// live external agent in the channel has it).
-	// - Send each handle once: `handle_repeated`.
+	// live external agent in the channel has it, or another agent
+	// of this project keeps it in this list).
+	// - Send each handle once: `handle_repeated`. Send each
+	// `external_agent_id` once: `external_agent_repeated`.
+	// - The named agent is gone: `external_agent_unknown` (the
+	// `external_agent_id` is not a live agent of this project).
+	// Send the entry without it to make a new agent.
 	// - Fix the client kind: `client_kind_invalid`.
 	// - Send the list again later: `channel_full` (the channel has
 	// its most members).
@@ -10516,8 +11210,13 @@ type ProjectExternalAgentResult struct {
 // - Choose another handle: `handle_invalid` (breaks the handle
 // rule, or is reserved), `handle_taken` (a person or assistant
 // in the organization has the name), `handle_in_use` (another
-// live external agent in the channel has it).
-// - Send each handle once: `handle_repeated`.
+// live external agent in the channel has it, or another agent
+// of this project keeps it in this list).
+// - Send each handle once: `handle_repeated`. Send each
+// `external_agent_id` once: `external_agent_repeated`.
+// - The named agent is gone: `external_agent_unknown` (the
+// `external_agent_id` is not a live agent of this project).
+// Send the entry without it to make a new agent.
 // - Fix the client kind: `client_kind_invalid`.
 // - Send the list again later: `channel_full` (the channel has
 // its most members).
@@ -10652,6 +11351,14 @@ type QueryRowsRequest struct {
 
 // QueryRowsRequestSortOrder Sort direction for this field: `asc` or `desc`.
 type QueryRowsRequestSortOrder string
+
+// RecordsWidgetPayload No longer sent. Kept so installed clients keep decoding.
+type RecordsWidgetPayload struct {
+	Items []CapturedRecord `json:"items"`
+
+	// ToolCallId Originating tool call ID from which these records were server-captured.
+	ToolCallId *string `json:"tool_call_id,omitempty"`
+}
 
 // ReplaceChannelExternalAgentsRequest defines model for ReplaceChannelExternalAgentsRequest.
 type ReplaceChannelExternalAgentsRequest struct {
@@ -10854,7 +11561,10 @@ type Routine struct {
 	// ConnectionBindings Exact accounts available to routine actions, keyed by provider. Each call selects one account and revalidates its live grant. Event watches are separate.
 	ConnectionBindings *ConnectionBindings `json:"connection_bindings,omitempty"`
 	CreatedAt          time.Time           `json:"created_at"`
-	DailyCeilingMilli  int64               `json:"daily_ceiling_milli"`
+
+	// CreatedBy The person who made a team routine, who manages it beside its managers. Absent on a person's routine.
+	CreatedBy         *string `json:"created_by,omitempty"`
+	DailyCeilingMilli int64   `json:"daily_ceiling_milli"`
 
 	// Event Present when `trigger` is `event` and `timed` is absent.
 	Event *EventTrigger `json:"event,omitempty"`
@@ -10882,7 +11592,7 @@ type Routine struct {
 	Kind       RoutineKind `json:"kind"`
 	LastFireAt *time.Time  `json:"last_fire_at,omitempty"`
 
-	// ManagedBy Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row plus organization administrators. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
+	// ManagedBy Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row, organization administrators, and whoever made a team routine. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
 	ManagedBy RoutineManagedBy `json:"managed_by"`
 
 	// MaxTurnsPerThread Turn allowance per thread. Only a human can raise it.
@@ -10905,7 +11615,7 @@ type Routine struct {
 	// OwnerKind Whose the routine is. `person` pauses with its owner's offboarding and runs on their connections. `team` belongs to the business: it has no `owner_id`, survives its creator's departure, and must name at least one responsible person. A routine installed from a blueprint has none while it waits for setup, and naming one is part of turning it on. `project` belongs to the project in `project_id`: everyone who reaches the project sees it, and it runs as a responsible person who can work in the project and accepted it. It is set by creating the routine with `project_id`, never asked for.
 	OwnerKind RoutineOwnerKind `json:"owner_kind"`
 
-	// PauseReason Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off or is not a team assistant).
+	// PauseReason Why the routine is paused. For a project routine the project sets four: `waiting_for_acceptance` (a responsible person must accept it), `responsible_left` (the person who accepted it lost access to the project; name someone else), `project_closed` (reopening the project resumes it), and `assistant_audience` (its assistant is turned off, or its responsible person can no longer use it).
 	PauseReason               *string `json:"pause_reason,omitempty"`
 	PerOccurrenceCeilingMilli int64   `json:"per_occurrence_ceiling_milli"`
 
@@ -11045,7 +11755,7 @@ type RoutineCreateRequest struct {
 	ModelOverride *string `json:"model_override,omitempty"`
 	Name          *string `json:"name,omitempty"`
 
-	// OwnerKind Defaults to `person`. `team` requires organization administration.
+	// OwnerKind Defaults to `person`. Every member except Viewers may create a `team` routine.
 	OwnerKind                 *RoutineOwnerKind `json:"owner_kind,omitempty"`
 	PerOccurrenceCeilingMilli int64             `json:"per_occurrence_ceiling_milli"`
 
@@ -11108,7 +11818,7 @@ type RoutineList struct {
 	NextCursor *string   `json:"next_cursor,omitempty"`
 }
 
-// RoutineManagedBy Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row plus organization administrators. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
+// RoutineManagedBy Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row, organization administrators, and whoever made a team routine. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
 type RoutineManagedBy string
 
 // RoutineOccurrence One run of a routine, and the durable record of it. Status, outcome, error, credits, and timing all live here, so a run whose transcript is gone is still a complete row.
@@ -11983,6 +12693,9 @@ type SessionInputRequest struct {
 	//
 	// A turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question's outcome still arrives in the conversation as its own input.
 	Wake *bool `json:"wake,omitempty"`
+
+	// WidgetSubmission Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409.
+	WidgetSubmission *WidgetSubmissionInput `json:"widget_submission,omitempty"`
 }
 
 // SessionListResponse defines model for SessionListResponse.
@@ -12040,6 +12753,9 @@ type SessionMessage struct {
 
 	// TurnId AgentTurn that produced this message. Run, step, and channel identity for the message are read from this turn. Absent for compaction summaries and messages not tied to a turn.
 	TurnId *string `json:"turn_id,omitempty"`
+
+	// Widgets Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps that do not decode it continue reading content blocks without breaking.
+	Widgets *[]AssistantWidget `json:"widgets,omitempty"`
 }
 
 // SessionMessageAuthor The principal that wrote a message, resolved from the authenticated sender at read time so the transcript can render a name and avatar without a lookup per message. Never accepted on write. A message that arrived through a chat app has an `external` author: the person in that app, named as the app reported them.
@@ -12242,6 +12958,9 @@ type SessionToolDisplay struct {
 	// SessionId The private assistant exchange opened by this call, when there is one. Access is checked when opened.
 	SessionId *string `json:"session_id,omitempty"`
 
+	// SiteRule The browser site rule that decided a browser call in a person's own Chrome. For readers other than that person, a person's rule loses its site when it refused the call and is left out when it did not.
+	SiteRule *SessionToolSiteRule `json:"site_rule,omitempty"`
+
 	// Subject The one thing the call acted on, such as a file name. Never message bodies.
 	Subject *string `json:"subject,omitempty"`
 }
@@ -12286,6 +13005,24 @@ type SessionToolResultBlock_Content struct {
 // SessionToolResultBlockType defines model for SessionToolResultBlock.Type.
 type SessionToolResultBlockType string
 
+// SessionToolSiteRule The browser site rule that decided a browser call in a person's own Chrome. For readers other than that person, a person's rule loses its site when it refused the call and is left out when it did not.
+type SessionToolSiteRule struct {
+	Level SessionToolSiteRuleLevel `json:"level"`
+	Owner SessionToolSiteRuleOwner `json:"owner"`
+
+	// Refused True when the rule stopped the call.
+	Refused bool `json:"refused"`
+
+	// Site The rule's site, such as "linkedin.com". Absent when withheld.
+	Site *string `json:"site,omitempty"`
+}
+
+// SessionToolSiteRuleLevel defines model for SessionToolSiteRule.Level.
+type SessionToolSiteRuleLevel string
+
+// SessionToolSiteRuleOwner defines model for SessionToolSiteRule.Owner.
+type SessionToolSiteRuleOwner string
+
 // SessionToolUseBlock A tool call the agent issued.
 type SessionToolUseBlock struct {
 	// Display Plain-language phrasing for a tool call, recorded when the call is made. Clients show these words instead of the tool name or its arguments.
@@ -12296,6 +13033,9 @@ type SessionToolUseBlock struct {
 
 	// Input Tool input arguments.
 	Input map[string]interface{} `json:"input"`
+
+	// InputWithheld True when `input` was left out for this reader: a browser call that a person's own site rule refused, shown to someone other than that person, or a browser call still running. `input` is then empty.
+	InputWithheld *bool `json:"input_withheld,omitempty"`
 
 	// Name Tool name.
 	Name string `json:"name"`
@@ -12367,6 +13107,9 @@ type SessionTranscriptMessage struct {
 	Status    string  `json:"status"`
 	TurnId    *string `json:"turn_id,omitempty"`
 	TurnIndex *int    `json:"turn_index"`
+
+	// Widgets Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps ignore it safely.
+	Widgets *[]AssistantWidget `json:"widgets,omitempty"`
 }
 
 // SessionTranscriptSnapshot defines model for SessionTranscriptSnapshot.
@@ -12920,7 +13663,24 @@ type TimedTrigger struct {
 	SourceBindings []ConnectionBinding `json:"source_bindings"`
 }
 
-// ToolApprovalMode Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run.
+// TimelineWidgetItem defines model for TimelineWidgetItem.
+type TimelineWidgetItem struct {
+	DateLabel *string                   `json:"date_label,omitempty"`
+	Detail    *string                   `json:"detail,omitempty"`
+	EntityRef *AssistantWidgetEntityRef `json:"entity_ref,omitempty"`
+	Owner     *string                   `json:"owner,omitempty"`
+
+	// Status Milestone status in a timeline widget.
+	Status AssistantWidgetTimelineStatus `json:"status"`
+	Title  string                        `json:"title"`
+}
+
+// TimelineWidgetPayload No longer sent. Kept so installed clients keep decoding.
+type TimelineWidgetPayload struct {
+	Items []TimelineWidgetItem `json:"items"`
+}
+
+// ToolApprovalMode Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again.
 type ToolApprovalMode string
 
 // TurnOutputSpec Attaches a structured-output contract to a turn. When present, Mobius exposes a reserved submit tool whose input schema is the schema below, validates the submission server-side, and a turn that never produces a schema-valid object fails with `error_type: output_schema_unsatisfied` instead of completing. Read the validated value from the completed turn's `output`. This is a per-turn contract, not agent identity, so it works with stored agents and may differ between turns of one session.
@@ -13017,11 +13777,6 @@ type UpdateAgentEmailMessageRequest struct {
 	Status *AgentEmailStatus `json:"status,omitempty"`
 }
 
-// UpdateAgentMemberRequest defines model for UpdateAgentMemberRequest.
-type UpdateAgentMemberRequest struct {
-	Manager bool `json:"manager"`
-}
-
 // UpdateAgentRequest Mutable agent fields. The agent's backing identity (`principal_id`, the machine principal created atomically with the agent) is intentionally absent: it is immutable. Reassigning identity is delete-and-recreate.
 type UpdateAgentRequest struct {
 	// ActionSelectors Replacement action selection, as a whole. Omit to leave the agent's current selection untouched; send an empty array to select none.
@@ -13063,8 +13818,8 @@ type UpdateAgentRequest struct {
 	// Name Free-form human-readable label, 1-63 characters; must be unique within the org.
 	Name *string `json:"name,omitempty"`
 
-	// ProjectId Move the assistant into this project (from outside or directly from another project), or send an empty string to move a project assistant out of its project so it becomes private to the caller. Send `project_id` alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
-	ProjectId *string `json:"project_id,omitempty"`
+	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+	Role *AgentRole `json:"role,omitempty"`
 
 	// Status Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent.
 	Status *UpdateAgentRequestStatus `json:"status,omitempty"`
@@ -13081,13 +13836,16 @@ type UpdateAgentRequest struct {
 	// TimeoutSeconds Replacement per-turn execution timeout in seconds for this agent. `0` resets to the platform default (1800s / 30 minutes); a request's `operation.timeout_seconds` overrides it for that turn.
 	TimeoutSeconds *int64 `json:"timeout_seconds,omitempty"`
 
-	// ToolApprovalMode Which tool calls on a connected account or a remote tool wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone, such as sending an email, deleting, or posting publicly. `writes` asks before any call that is not read-only. Tools inside Mobius (memory, Library, tables, the workspace) never ask. One approval covers that tool for the rest of the message, or the routine run.
+	// ToolApprovalMode Which tool calls wait for a person's approval. `never` asks before nothing. `destructive` asks before a call that cannot be undone or that reaches other people, such as sending an email, posting publicly, or deleting table rows. `writes` asks before any call that is not read-only, built-in Mobius tools included. The assistant's memory, document preparation, and browser sign-in helpers never ask. Each approval covers only the calls its card shows; the next call asks again.
 	ToolApprovalMode *ToolApprovalMode `json:"tool_approval_mode,omitempty"`
 
 	// ToolPresentation Controls how selected actions are surfaced to the model in Mobius-hosted agent turns. `flat` (the default) exposes one tool per action, while `meta` groups related actions behind compact command routers.
 	//
 	// The two modes pay the same cost in different places. `meta` keeps the tool definitions small no matter how many actions are selected, but the router advertises command names only, so the model spends extra calls on `help` to discover arguments — every turn. `flat` puts every action's schema in the tool definitions, which are sent once and cached, and removes the discovery calls entirely. Prefer `meta` when the action count is large enough that the schemas would crowd the context window; prefer `flat` otherwise. Existing agents retain their stored mode; the default applies when creating an agent without one.
 	ToolPresentation *AgentToolPresentation `json:"tool_presentation,omitempty"`
+
+	// UseSpeakerCalendar Replacement setting for whether a team assistant may use the calendar of the person who asked, in shared chats.
+	UseSpeakerCalendar *bool `json:"use_speaker_calendar,omitempty"`
 }
 
 // UpdateAgentRequestStatus Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent.
@@ -13228,6 +13986,45 @@ type UpsertRowResult struct {
 	Row TableRow `json:"row"`
 }
 
+// ViewWidgetPayload An A2UI 1.0 surface. Draw `components` from the one with id `root`, bound to `data`. A view with no Button that sends is a read-only display. A client that does not support the catalog shows the widget's `fallback_summary`.
+type ViewWidgetPayload struct {
+	// CatalogId The A2UI catalog that defines the components and functions.
+	CatalogId string `json:"catalog_id"`
+
+	// Components A2UI components, each with `id` and `component`.
+	Components []map[string]interface{} `json:"components"`
+
+	// Data The A2UI data model. After a submission, the values sent.
+	Data map[string]interface{} `json:"data"`
+
+	// Stream Binds a read-only A2UI view surface to a project-scoped live stream so incoming SSE updates patch the surface's data model via updateDataModel without remounting.
+	Stream *ViewWidgetStreamBinding `json:"stream,omitempty"`
+
+	// Submission Who used a button in the view, and which. A view takes one submission.
+	Submission *ViewWidgetSubmission `json:"submission,omitempty"`
+}
+
+// ViewWidgetStreamBinding Binds a read-only A2UI view surface to a project-scoped live stream so incoming SSE updates patch the surface's data model via updateDataModel without remounting.
+type ViewWidgetStreamBinding struct {
+	// ProjectId Owning project identifier (`prj_...`).
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// StreamId Live stream identifier (`lstr_...`).
+	StreamId string `json:"stream_id"`
+
+	// TargetPath Optional JSON Pointer prefix in the data model (defaults to `/`).
+	TargetPath *string `json:"target_path,omitempty"`
+}
+
+// ViewWidgetSubmission Who used a button in the view, and which. A view takes one submission.
+type ViewWidgetSubmission struct {
+	Action      string    `json:"action"`
+	ComponentId string    `json:"component_id"`
+	Label       string    `json:"label"`
+	PrincipalId string    `json:"principal_id"`
+	SubmittedAt time.Time `json:"submitted_at"`
+}
+
 // ViewerActions The four access levels the current caller holds on this resource, answered by the shared access function. Clients show or enable actions from these fields rather than re-deriving them from ownership, visibility, or role.
 type ViewerActions struct {
 	// Manage Whether the caller may change this resource's setup, rename it, or move it.
@@ -13274,6 +14071,19 @@ type VoiceCallStartedFrame struct {
 
 // VoiceCallStartedFrameEventType defines model for VoiceCallStartedFrame.EventType.
 type VoiceCallStartedFrameEventType string
+
+// WidgetSubmissionInput Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409.
+type WidgetSubmissionInput struct {
+	// ComponentId The button used.
+	ComponentId string `json:"component_id"`
+
+	// Data The view's data model with the caller's changes. Only values bound to an input are read.
+	Data map[string]interface{} `json:"data"`
+
+	// MessageId The message that carries the widget.
+	MessageId string `json:"message_id"`
+	WidgetId  string `json:"widget_id"`
+}
 
 // WorkerModelCatalogItem One exact local model route available through online workers.
 type WorkerModelCatalogItem struct {
@@ -13707,6 +14517,9 @@ type LibraryProjectParam = string
 // LimitParam defines model for LimitParam.
 type LimitParam = int
 
+// LiveStreamID defines model for LiveStreamID.
+type LiveStreamID = string
+
 // MemoryKeyParam defines model for MemoryKeyParam.
 type MemoryKeyParam = string
 
@@ -13834,6 +14647,9 @@ type ListActionInvocationsParams struct {
 
 	// Status Filter by terminal status (e.g. "success", "failed").
 	Status *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// IncludeSystem When true, also list Mobius's own system jobs (actions in the `mobius.internal.` namespace, such as thumbnail rendering and table sync steps). By default they are left out, so the list shows the tools assistants, routines, and people used. An `action_name` filter that names a system job lists it either way.
+	IncludeSystem *bool `form:"include_system,omitempty" json:"include_system,omitempty"`
 }
 
 // ListActionInvocationsParamsDefinitionScope defines parameters for ListActionInvocations.
@@ -13849,6 +14665,9 @@ type ListAgentsParams struct {
 
 	// Status Filter by administrative status (active/inactive), independent of presence.
 	Status *AgentStatus `form:"status,omitempty" json:"status,omitempty"`
+
+	// IncludeProjects Also list the project assistants the caller can see, in any project. They are left out otherwise. Use it to name the assistant behind a record. A project assistant works only in its own project, so leave it out when offering assistants to choose from. Ignored with `project_id`.
+	IncludeProjects *bool `form:"include_projects,omitempty" json:"include_projects,omitempty"`
 
 	// ProjectId List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
@@ -14125,6 +14944,12 @@ type ListChannelMessagesParams struct {
 
 	// Limit Most messages to return.
 	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// CreateChannelMessageParams defines parameters for CreateChannelMessage.
+type CreateChannelMessageParams struct {
+	// IdempotencyKey A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message.
+	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
 }
 
 // ListInteractionsParams defines parameters for ListInteractions.
@@ -14571,12 +15396,6 @@ type CopyAgentJSONRequestBody = CopyAgentRequest
 // UpdateAgentInboxMessageJSONRequestBody defines body for UpdateAgentInboxMessage for application/json ContentType.
 type UpdateAgentInboxMessageJSONRequestBody = UpdateAgentEmailMessageRequest
 
-// AddAgentMembersJSONRequestBody defines body for AddAgentMembers for application/json ContentType.
-type AddAgentMembersJSONRequestBody = AddAgentMembersRequest
-
-// UpdateAgentMemberJSONRequestBody defines body for UpdateAgentMember for application/json ContentType.
-type UpdateAgentMemberJSONRequestBody = UpdateAgentMemberRequest
-
 // SaveAgentMemoryEntryJSONRequestBody defines body for SaveAgentMemoryEntry for application/json ContentType.
 type SaveAgentMemoryEntryJSONRequestBody = SaveAgentMemoryEntryRequest
 
@@ -14648,6 +15467,9 @@ type ReplaceProjectExternalAgentsJSONRequestBody = ReplaceChannelExternalAgentsR
 
 // SetExternalAgentStatusJSONRequestBody defines body for SetExternalAgentStatus for application/json ContentType.
 type SetExternalAgentStatusJSONRequestBody = ExternalAgentStatusRequest
+
+// IngestLiveStreamEventJSONRequestBody defines body for IngestLiveStreamEvent for application/json ContentType.
+type IngestLiveStreamEventJSONRequestBody = IngestLiveStreamEventRequest
 
 // CreateInteractionJSONRequestBody defines body for CreateInteraction for application/json ContentType.
 type CreateInteractionJSONRequestBody = CreateInteractionRequest
@@ -15022,6 +15844,378 @@ func (a AgentTurnUsage) MarshalJSON() ([]byte, error) {
 		object["total_tokens"], err = json.Marshal(a.TotalTokens)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'total_tokens': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ExternalAgentBackground. Returns the specified
+// element and whether it was found
+func (a ExternalAgentBackground) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ExternalAgentBackground
+func (a *ExternalAgentBackground) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ExternalAgentBackground to handle AdditionalProperties
+func (a *ExternalAgentBackground) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["context_id"]; found {
+		err = json.Unmarshal(raw, &a.ContextId)
+		if err != nil {
+			return fmt.Errorf("error reading 'context_id': %w", err)
+		}
+		delete(object, "context_id")
+	}
+
+	if raw, found := object["count"]; found {
+		err = json.Unmarshal(raw, &a.Count)
+		if err != nil {
+			return fmt.Errorf("error reading 'count': %w", err)
+		}
+		delete(object, "count")
+	}
+
+	if raw, found := object["items"]; found {
+		err = json.Unmarshal(raw, &a.Items)
+		if err != nil {
+			return fmt.Errorf("error reading 'items': %w", err)
+		}
+		delete(object, "items")
+	}
+
+	if raw, found := object["since"]; found {
+		err = json.Unmarshal(raw, &a.Since)
+		if err != nil {
+			return fmt.Errorf("error reading 'since': %w", err)
+		}
+		delete(object, "since")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ExternalAgentBackground to handle AdditionalProperties
+func (a ExternalAgentBackground) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.ContextId != nil {
+		object["context_id"], err = json.Marshal(a.ContextId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'context_id': %w", err)
+		}
+	}
+
+	object["count"], err = json.Marshal(a.Count)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'count': %w", err)
+	}
+
+	if a.Items != nil {
+		object["items"], err = json.Marshal(a.Items)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'items': %w", err)
+		}
+	}
+
+	if a.Since != nil {
+		object["since"], err = json.Marshal(a.Since)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'since': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for ExternalAgentBackgroundItem. Returns the specified
+// element and whether it was found
+func (a ExternalAgentBackgroundItem) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for ExternalAgentBackgroundItem
+func (a *ExternalAgentBackgroundItem) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for ExternalAgentBackgroundItem to handle AdditionalProperties
+func (a *ExternalAgentBackgroundItem) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["call_id"]; found {
+		err = json.Unmarshal(raw, &a.CallId)
+		if err != nil {
+			return fmt.Errorf("error reading 'call_id': %w", err)
+		}
+		delete(object, "call_id")
+	}
+
+	if raw, found := object["id"]; found {
+		err = json.Unmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if raw, found := object["kind"]; found {
+		err = json.Unmarshal(raw, &a.Kind)
+		if err != nil {
+			return fmt.Errorf("error reading 'kind': %w", err)
+		}
+		delete(object, "kind")
+	}
+
+	if raw, found := object["label"]; found {
+		err = json.Unmarshal(raw, &a.Label)
+		if err != nil {
+			return fmt.Errorf("error reading 'label': %w", err)
+		}
+		delete(object, "label")
+	}
+
+	if raw, found := object["started_at"]; found {
+		err = json.Unmarshal(raw, &a.StartedAt)
+		if err != nil {
+			return fmt.Errorf("error reading 'started_at': %w", err)
+		}
+		delete(object, "started_at")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for ExternalAgentBackgroundItem to handle AdditionalProperties
+func (a ExternalAgentBackgroundItem) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	if a.CallId != nil {
+		object["call_id"], err = json.Marshal(a.CallId)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'call_id': %w", err)
+		}
+	}
+
+	object["id"], err = json.Marshal(a.Id)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'id': %w", err)
+	}
+
+	object["kind"], err = json.Marshal(a.Kind)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'kind': %w", err)
+	}
+
+	if a.Label != nil {
+		object["label"], err = json.Marshal(a.Label)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'label': %w", err)
+		}
+	}
+
+	if a.StartedAt != nil {
+		object["started_at"], err = json.Marshal(a.StartedAt)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'started_at': %w", err)
+		}
+	}
+
+	for fieldName, field := range a.AdditionalProperties {
+		object[fieldName], err = json.Marshal(field)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling '%s': %w", fieldName, err)
+		}
+	}
+	return json.Marshal(object)
+}
+
+// Getter for additional properties for LibraryLinkedFolder. Returns the specified
+// element and whether it was found
+func (a LibraryLinkedFolder) Get(fieldName string) (value interface{}, found bool) {
+	if a.AdditionalProperties != nil {
+		value, found = a.AdditionalProperties[fieldName]
+	}
+	return
+}
+
+// Setter for additional properties for LibraryLinkedFolder
+func (a *LibraryLinkedFolder) Set(fieldName string, value interface{}) {
+	if a.AdditionalProperties == nil {
+		a.AdditionalProperties = make(map[string]interface{})
+	}
+	a.AdditionalProperties[fieldName] = value
+}
+
+// Override default JSON handling for LibraryLinkedFolder to handle AdditionalProperties
+func (a *LibraryLinkedFolder) UnmarshalJSON(b []byte) error {
+	object := make(map[string]json.RawMessage)
+	err := json.Unmarshal(b, &object)
+	if err != nil {
+		return err
+	}
+
+	if raw, found := object["id"]; found {
+		err = json.Unmarshal(raw, &a.Id)
+		if err != nil {
+			return fmt.Errorf("error reading 'id': %w", err)
+		}
+		delete(object, "id")
+	}
+
+	if raw, found := object["provider"]; found {
+		err = json.Unmarshal(raw, &a.Provider)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider': %w", err)
+		}
+		delete(object, "provider")
+	}
+
+	if raw, found := object["provider_name"]; found {
+		err = json.Unmarshal(raw, &a.ProviderName)
+		if err != nil {
+			return fmt.Errorf("error reading 'provider_name': %w", err)
+		}
+		delete(object, "provider_name")
+	}
+
+	if raw, found := object["status"]; found {
+		err = json.Unmarshal(raw, &a.Status)
+		if err != nil {
+			return fmt.Errorf("error reading 'status': %w", err)
+		}
+		delete(object, "status")
+	}
+
+	if raw, found := object["unavailable_reason"]; found {
+		err = json.Unmarshal(raw, &a.UnavailableReason)
+		if err != nil {
+			return fmt.Errorf("error reading 'unavailable_reason': %w", err)
+		}
+		delete(object, "unavailable_reason")
+	}
+
+	if raw, found := object["web_url"]; found {
+		err = json.Unmarshal(raw, &a.WebUrl)
+		if err != nil {
+			return fmt.Errorf("error reading 'web_url': %w", err)
+		}
+		delete(object, "web_url")
+	}
+
+	if len(object) != 0 {
+		a.AdditionalProperties = make(map[string]interface{})
+		for fieldName, fieldBuf := range object {
+			var fieldVal interface{}
+			err := json.Unmarshal(fieldBuf, &fieldVal)
+			if err != nil {
+				return fmt.Errorf("error unmarshaling field %s: %w", fieldName, err)
+			}
+			a.AdditionalProperties[fieldName] = fieldVal
+		}
+	}
+	return nil
+}
+
+// Override default JSON handling for LibraryLinkedFolder to handle AdditionalProperties
+func (a LibraryLinkedFolder) MarshalJSON() ([]byte, error) {
+	var err error
+	object := make(map[string]json.RawMessage)
+
+	object["id"], err = json.Marshal(a.Id)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'id': %w", err)
+	}
+
+	object["provider"], err = json.Marshal(a.Provider)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'provider': %w", err)
+	}
+
+	if a.ProviderName != nil {
+		object["provider_name"], err = json.Marshal(a.ProviderName)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'provider_name': %w", err)
+		}
+	}
+
+	object["status"], err = json.Marshal(a.Status)
+	if err != nil {
+		return nil, fmt.Errorf("error marshaling 'status': %w", err)
+	}
+
+	if a.UnavailableReason != nil {
+		object["unavailable_reason"], err = json.Marshal(a.UnavailableReason)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'unavailable_reason': %w", err)
+		}
+	}
+
+	if a.WebUrl != nil {
+		object["web_url"], err = json.Marshal(a.WebUrl)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'web_url': %w", err)
 		}
 	}
 
@@ -16759,6 +17953,14 @@ func (a *SessionToolUseBlock) UnmarshalJSON(b []byte) error {
 		delete(object, "input")
 	}
 
+	if raw, found := object["input_withheld"]; found {
+		err = json.Unmarshal(raw, &a.InputWithheld)
+		if err != nil {
+			return fmt.Errorf("error reading 'input_withheld': %w", err)
+		}
+		delete(object, "input_withheld")
+	}
+
 	if raw, found := object["name"]; found {
 		err = json.Unmarshal(raw, &a.Name)
 		if err != nil {
@@ -16834,6 +18036,13 @@ func (a SessionToolUseBlock) MarshalJSON() ([]byte, error) {
 		object["input"], err = json.Marshal(a.Input)
 		if err != nil {
 			return nil, fmt.Errorf("error marshaling 'input': %w", err)
+		}
+	}
+
+	if a.InputWithheld != nil {
+		object["input_withheld"], err = json.Marshal(a.InputWithheld)
+		if err != nil {
+			return nil, fmt.Errorf("error marshaling 'input_withheld': %w", err)
 		}
 	}
 
@@ -18430,19 +19639,6 @@ type ClientInterface interface {
 	// ListAgentMembers request
 	ListAgentMembers(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// AddAgentMembersWithBody request with any body
-	AddAgentMembersWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	AddAgentMembers(ctx context.Context, resourceId IDParam, body AddAgentMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// RemoveAgentMember request
-	RemoveAgentMember(ctx context.Context, resourceId IDParam, principalId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateAgentMemberWithBody request with any body
-	UpdateAgentMemberWithBody(ctx context.Context, resourceId IDParam, principalId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpdateAgentMember(ctx context.Context, resourceId IDParam, principalId string, body UpdateAgentMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetAgentMemory request
 	GetAgentMemory(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -18610,9 +19806,9 @@ type ClientInterface interface {
 	ListChannelMessages(ctx context.Context, channelId ChannelID, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateChannelMessageWithBody request with any body
-	CreateChannelMessageWithBody(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateChannelMessageWithBody(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CreateChannelMessage(ctx context.Context, channelId ChannelID, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateChannelMessage(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddChannelReactionWithBody request with any body
 	AddChannelReactionWithBody(ctx context.Context, channelId ChannelID, messageId ChannelMessageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -18659,10 +19855,21 @@ type ClientInterface interface {
 
 	ReplaceProjectExternalAgents(ctx context.Context, externalAgentId ExternalAgentID, body ReplaceProjectExternalAgentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevokeProjectAgentTokens request
+	RevokeProjectAgentTokens(ctx context.Context, externalAgentId ExternalAgentID, projectAgentId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetExternalAgentStatusWithBody request with any body
 	SetExternalAgentStatusWithBody(ctx context.Context, externalAgentId ExternalAgentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	SetExternalAgentStatus(ctx context.Context, externalAgentId ExternalAgentID, body SetExternalAgentStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CloseExternalAgentStream request
+	CloseExternalAgentStream(ctx context.Context, externalAgentId ExternalAgentID, streamId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// IngestLiveStreamEventWithBody request with any body
+	IngestLiveStreamEventWithBody(ctx context.Context, streamId LiveStreamID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	IngestLiveStreamEvent(ctx context.Context, streamId LiveStreamID, body IngestLiveStreamEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInteractions request
 	ListInteractions(ctx context.Context, params *ListInteractionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19454,66 +20661,6 @@ func (c *Client) ListAgentMembers(ctx context.Context, resourceId IDParam, reqEd
 	return c.Client.Do(req)
 }
 
-func (c *Client) AddAgentMembersWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddAgentMembersRequestWithBody(c.Server, resourceId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) AddAgentMembers(ctx context.Context, resourceId IDParam, body AddAgentMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAddAgentMembersRequest(c.Server, resourceId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) RemoveAgentMember(ctx context.Context, resourceId IDParam, principalId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRemoveAgentMemberRequest(c.Server, resourceId, principalId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAgentMemberWithBody(ctx context.Context, resourceId IDParam, principalId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentMemberRequestWithBody(c.Server, resourceId, principalId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateAgentMember(ctx context.Context, resourceId IDParam, principalId string, body UpdateAgentMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentMemberRequest(c.Server, resourceId, principalId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetAgentMemory(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAgentMemoryRequest(c.Server, resourceId)
 	if err != nil {
@@ -20234,8 +21381,8 @@ func (c *Client) ListChannelMessages(ctx context.Context, channelId ChannelID, p
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateChannelMessageWithBody(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateChannelMessageRequestWithBody(c.Server, channelId, contentType, body)
+func (c *Client) CreateChannelMessageWithBody(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateChannelMessageRequestWithBody(c.Server, channelId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20246,8 +21393,8 @@ func (c *Client) CreateChannelMessageWithBody(ctx context.Context, channelId Cha
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateChannelMessage(ctx context.Context, channelId ChannelID, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateChannelMessageRequest(c.Server, channelId, body)
+func (c *Client) CreateChannelMessage(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateChannelMessageRequest(c.Server, channelId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20462,6 +21609,18 @@ func (c *Client) ReplaceProjectExternalAgents(ctx context.Context, externalAgent
 	return c.Client.Do(req)
 }
 
+func (c *Client) RevokeProjectAgentTokens(ctx context.Context, externalAgentId ExternalAgentID, projectAgentId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevokeProjectAgentTokensRequest(c.Server, externalAgentId, projectAgentId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) SetExternalAgentStatusWithBody(ctx context.Context, externalAgentId ExternalAgentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetExternalAgentStatusRequestWithBody(c.Server, externalAgentId, contentType, body)
 	if err != nil {
@@ -20476,6 +21635,42 @@ func (c *Client) SetExternalAgentStatusWithBody(ctx context.Context, externalAge
 
 func (c *Client) SetExternalAgentStatus(ctx context.Context, externalAgentId ExternalAgentID, body SetExternalAgentStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetExternalAgentStatusRequest(c.Server, externalAgentId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CloseExternalAgentStream(ctx context.Context, externalAgentId ExternalAgentID, streamId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCloseExternalAgentStreamRequest(c.Server, externalAgentId, streamId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) IngestLiveStreamEventWithBody(ctx context.Context, streamId LiveStreamID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIngestLiveStreamEventRequestWithBody(c.Server, streamId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) IngestLiveStreamEvent(ctx context.Context, streamId LiveStreamID, body IngestLiveStreamEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewIngestLiveStreamEventRequest(c.Server, streamId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22662,6 +23857,18 @@ func NewListActionInvocationsRequest(server string, params *ListActionInvocation
 
 		}
 
+		if params.IncludeSystem != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_system", *params.IncludeSystem, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -22967,6 +24174,18 @@ func NewListAgentsRequest(server string, params *ListAgentsParams) (*http.Reques
 		if params.Status != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeProjects != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_projects", *params.IncludeProjects, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -23765,148 +24984,6 @@ func NewListAgentMembersRequest(server string, resourceId IDParam) (*http.Reques
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewAddAgentMembersRequest calls the generic AddAgentMembers builder with application/json body
-func NewAddAgentMembersRequest(server string, resourceId IDParam, body AddAgentMembersJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewAddAgentMembersRequestWithBody(server, resourceId, "application/json", bodyReader)
-}
-
-// NewAddAgentMembersRequestWithBody generates requests for AddAgentMembers with any type of body
-func NewAddAgentMembersRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/agents/%s/members", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewRemoveAgentMemberRequest generates requests for RemoveAgentMember
-func NewRemoveAgentMemberRequest(server string, resourceId IDParam, principalId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "principal_id", principalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/agents/%s/members/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewUpdateAgentMemberRequest calls the generic UpdateAgentMember builder with application/json body
-func NewUpdateAgentMemberRequest(server string, resourceId IDParam, principalId string, body UpdateAgentMemberJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateAgentMemberRequestWithBody(server, resourceId, principalId, "application/json", bodyReader)
-}
-
-// NewUpdateAgentMemberRequestWithBody generates requests for UpdateAgentMember with any type of body
-func NewUpdateAgentMemberRequestWithBody(server string, resourceId IDParam, principalId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	var pathParam1 string
-
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "principal_id", principalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/agents/%s/members/%s", pathParam0, pathParam1)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -26530,18 +27607,18 @@ func NewListChannelMessagesRequest(server string, channelId ChannelID, params *L
 }
 
 // NewCreateChannelMessageRequest calls the generic CreateChannelMessage builder with application/json body
-func NewCreateChannelMessageRequest(server string, channelId ChannelID, body CreateChannelMessageJSONRequestBody) (*http.Request, error) {
+func NewCreateChannelMessageRequest(server string, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateChannelMessageRequestWithBody(server, channelId, "application/json", bodyReader)
+	return NewCreateChannelMessageRequestWithBody(server, channelId, params, "application/json", bodyReader)
 }
 
 // NewCreateChannelMessageRequestWithBody generates requests for CreateChannelMessage with any type of body
-func NewCreateChannelMessageRequestWithBody(server string, channelId ChannelID, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreateChannelMessageRequestWithBody(server string, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -26572,6 +27649,21 @@ func NewCreateChannelMessageRequestWithBody(server string, channelId ChannelID, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -27044,6 +28136,47 @@ func NewReplaceProjectExternalAgentsRequestWithBody(server string, externalAgent
 	return req, nil
 }
 
+// NewRevokeProjectAgentTokensRequest generates requests for RevokeProjectAgentTokens
+func NewRevokeProjectAgentTokensRequest(server string, externalAgentId ExternalAgentID, projectAgentId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "external_agent_id", externalAgentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "project_agent_id", projectAgentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/external-agents/%s/agents/%s/tokens/revoke", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetExternalAgentStatusRequest calls the generic SetExternalAgentStatus builder with application/json body
 func NewSetExternalAgentStatusRequest(server string, externalAgentId ExternalAgentID, body SetExternalAgentStatusJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27082,6 +28215,94 @@ func NewSetExternalAgentStatusRequestWithBody(server string, externalAgentId Ext
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCloseExternalAgentStreamRequest generates requests for CloseExternalAgentStream
+func NewCloseExternalAgentStreamRequest(server string, externalAgentId ExternalAgentID, streamId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "external_agent_id", externalAgentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "stream_id", streamId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/external-agents/%s/streams/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewIngestLiveStreamEventRequest calls the generic IngestLiveStreamEvent builder with application/json body
+func NewIngestLiveStreamEventRequest(server string, streamId LiveStreamID, body IngestLiveStreamEventJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewIngestLiveStreamEventRequestWithBody(server, streamId, "application/json", bodyReader)
+}
+
+// NewIngestLiveStreamEventRequestWithBody generates requests for IngestLiveStreamEvent with any type of body
+func NewIngestLiveStreamEventRequestWithBody(server string, streamId LiveStreamID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "stream_id", streamId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/ingest/data-streams/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -33414,19 +34635,6 @@ type ClientWithResponsesInterface interface {
 	// ListAgentMembersWithResponse request
 	ListAgentMembersWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error)
 
-	// AddAgentMembersWithBodyWithResponse request with any body
-	AddAgentMembersWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddAgentMembersResponse, error)
-
-	AddAgentMembersWithResponse(ctx context.Context, resourceId IDParam, body AddAgentMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*AddAgentMembersResponse, error)
-
-	// RemoveAgentMemberWithResponse request
-	RemoveAgentMemberWithResponse(ctx context.Context, resourceId IDParam, principalId string, reqEditors ...RequestEditorFn) (*RemoveAgentMemberResponse, error)
-
-	// UpdateAgentMemberWithBodyWithResponse request with any body
-	UpdateAgentMemberWithBodyWithResponse(ctx context.Context, resourceId IDParam, principalId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentMemberResponse, error)
-
-	UpdateAgentMemberWithResponse(ctx context.Context, resourceId IDParam, principalId string, body UpdateAgentMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentMemberResponse, error)
-
 	// GetAgentMemoryWithResponse request
 	GetAgentMemoryWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error)
 
@@ -33594,9 +34802,9 @@ type ClientWithResponsesInterface interface {
 	ListChannelMessagesWithResponse(ctx context.Context, channelId ChannelID, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListChannelMessagesResponse, error)
 
 	// CreateChannelMessageWithBodyWithResponse request with any body
-	CreateChannelMessageWithBodyWithResponse(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
+	CreateChannelMessageWithBodyWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
 
-	CreateChannelMessageWithResponse(ctx context.Context, channelId ChannelID, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
+	CreateChannelMessageWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
 
 	// AddChannelReactionWithBodyWithResponse request with any body
 	AddChannelReactionWithBodyWithResponse(ctx context.Context, channelId ChannelID, messageId ChannelMessageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddChannelReactionResponse, error)
@@ -33643,10 +34851,21 @@ type ClientWithResponsesInterface interface {
 
 	ReplaceProjectExternalAgentsWithResponse(ctx context.Context, externalAgentId ExternalAgentID, body ReplaceProjectExternalAgentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceProjectExternalAgentsResponse, error)
 
+	// RevokeProjectAgentTokensWithResponse request
+	RevokeProjectAgentTokensWithResponse(ctx context.Context, externalAgentId ExternalAgentID, projectAgentId string, reqEditors ...RequestEditorFn) (*RevokeProjectAgentTokensResponse, error)
+
 	// SetExternalAgentStatusWithBodyWithResponse request with any body
 	SetExternalAgentStatusWithBodyWithResponse(ctx context.Context, externalAgentId ExternalAgentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetExternalAgentStatusResponse, error)
 
 	SetExternalAgentStatusWithResponse(ctx context.Context, externalAgentId ExternalAgentID, body SetExternalAgentStatusJSONRequestBody, reqEditors ...RequestEditorFn) (*SetExternalAgentStatusResponse, error)
+
+	// CloseExternalAgentStreamWithResponse request
+	CloseExternalAgentStreamWithResponse(ctx context.Context, externalAgentId ExternalAgentID, streamId string, reqEditors ...RequestEditorFn) (*CloseExternalAgentStreamResponse, error)
+
+	// IngestLiveStreamEventWithBodyWithResponse request with any body
+	IngestLiveStreamEventWithBodyWithResponse(ctx context.Context, streamId LiveStreamID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IngestLiveStreamEventResponse, error)
+
+	IngestLiveStreamEventWithResponse(ctx context.Context, streamId LiveStreamID, body IngestLiveStreamEventJSONRequestBody, reqEditors ...RequestEditorFn) (*IngestLiveStreamEventResponse, error)
 
 	// ListInteractionsWithResponse request
 	ListInteractionsWithResponse(ctx context.Context, params *ListInteractionsParams, reqEditors ...RequestEditorFn) (*ListInteractionsResponse, error)
@@ -34830,108 +36049,6 @@ func (r ListAgentMembersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAgentMembersResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type AddAgentMembersResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *AgentMemberListResponse
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-}
-
-// Status returns HTTPResponse.Status
-func (r AddAgentMembersResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r AddAgentMembersResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r AddAgentMembersResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type RemoveAgentMemberResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-}
-
-// Status returns HTTPResponse.Status
-func (r RemoveAgentMemberResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r RemoveAgentMemberResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r RemoveAgentMemberResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UpdateAgentMemberResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *AgentMemberListResponse
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r UpdateAgentMemberResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpdateAgentMemberResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UpdateAgentMemberResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36509,6 +37626,7 @@ func (r ListChannelMessagesResponse) ContentType() string {
 type CreateChannelMessageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *ChannelMessage
 	JSON201      *ChannelMessage
 	JSON400      *BadRequest
 	JSON401      *Unauthorized
@@ -36516,6 +37634,7 @@ type CreateChannelMessageResponse struct {
 	JSON404      *NotFound
 	JSON409      *Conflict
 	JSON429      *TooManyRequests
+	JSON503      *ServiceUnavailable
 }
 
 // Status returns HTTPResponse.Status
@@ -36921,6 +38040,39 @@ func (r ReplaceProjectExternalAgentsResponse) ContentType() string {
 	return ""
 }
 
+type RevokeProjectAgentTokensResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r RevokeProjectAgentTokensResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevokeProjectAgentTokensResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevokeProjectAgentTokensResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetExternalAgentStatusResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36951,6 +38103,74 @@ func (r SetExternalAgentStatusResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetExternalAgentStatusResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CloseExternalAgentStreamResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r CloseExternalAgentStreamResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CloseExternalAgentStreamResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CloseExternalAgentStreamResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type IngestLiveStreamEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *LiveStreamIngestResult
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON413      *ErrorResponse
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r IngestLiveStreamEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r IngestLiveStreamEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r IngestLiveStreamEventResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41228,49 +42448,6 @@ func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, 
 	return ParseListAgentMembersResponse(rsp)
 }
 
-// AddAgentMembersWithBodyWithResponse request with arbitrary body returning *AddAgentMembersResponse
-func (c *ClientWithResponses) AddAgentMembersWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddAgentMembersResponse, error) {
-	rsp, err := c.AddAgentMembersWithBody(ctx, resourceId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddAgentMembersResponse(rsp)
-}
-
-func (c *ClientWithResponses) AddAgentMembersWithResponse(ctx context.Context, resourceId IDParam, body AddAgentMembersJSONRequestBody, reqEditors ...RequestEditorFn) (*AddAgentMembersResponse, error) {
-	rsp, err := c.AddAgentMembers(ctx, resourceId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseAddAgentMembersResponse(rsp)
-}
-
-// RemoveAgentMemberWithResponse request returning *RemoveAgentMemberResponse
-func (c *ClientWithResponses) RemoveAgentMemberWithResponse(ctx context.Context, resourceId IDParam, principalId string, reqEditors ...RequestEditorFn) (*RemoveAgentMemberResponse, error) {
-	rsp, err := c.RemoveAgentMember(ctx, resourceId, principalId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseRemoveAgentMemberResponse(rsp)
-}
-
-// UpdateAgentMemberWithBodyWithResponse request with arbitrary body returning *UpdateAgentMemberResponse
-func (c *ClientWithResponses) UpdateAgentMemberWithBodyWithResponse(ctx context.Context, resourceId IDParam, principalId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentMemberResponse, error) {
-	rsp, err := c.UpdateAgentMemberWithBody(ctx, resourceId, principalId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAgentMemberResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpdateAgentMemberWithResponse(ctx context.Context, resourceId IDParam, principalId string, body UpdateAgentMemberJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentMemberResponse, error) {
-	rsp, err := c.UpdateAgentMember(ctx, resourceId, principalId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateAgentMemberResponse(rsp)
-}
-
 // GetAgentMemoryWithResponse request returning *GetAgentMemoryResponse
 func (c *ClientWithResponses) GetAgentMemoryWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error) {
 	rsp, err := c.GetAgentMemory(ctx, resourceId, reqEditors...)
@@ -41798,16 +42975,16 @@ func (c *ClientWithResponses) ListChannelMessagesWithResponse(ctx context.Contex
 }
 
 // CreateChannelMessageWithBodyWithResponse request with arbitrary body returning *CreateChannelMessageResponse
-func (c *ClientWithResponses) CreateChannelMessageWithBodyWithResponse(ctx context.Context, channelId ChannelID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error) {
-	rsp, err := c.CreateChannelMessageWithBody(ctx, channelId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreateChannelMessageWithBodyWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error) {
+	rsp, err := c.CreateChannelMessageWithBody(ctx, channelId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCreateChannelMessageResponse(rsp)
 }
 
-func (c *ClientWithResponses) CreateChannelMessageWithResponse(ctx context.Context, channelId ChannelID, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error) {
-	rsp, err := c.CreateChannelMessage(ctx, channelId, body, reqEditors...)
+func (c *ClientWithResponses) CreateChannelMessageWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error) {
+	rsp, err := c.CreateChannelMessage(ctx, channelId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -41961,6 +43138,15 @@ func (c *ClientWithResponses) ReplaceProjectExternalAgentsWithResponse(ctx conte
 	return ParseReplaceProjectExternalAgentsResponse(rsp)
 }
 
+// RevokeProjectAgentTokensWithResponse request returning *RevokeProjectAgentTokensResponse
+func (c *ClientWithResponses) RevokeProjectAgentTokensWithResponse(ctx context.Context, externalAgentId ExternalAgentID, projectAgentId string, reqEditors ...RequestEditorFn) (*RevokeProjectAgentTokensResponse, error) {
+	rsp, err := c.RevokeProjectAgentTokens(ctx, externalAgentId, projectAgentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevokeProjectAgentTokensResponse(rsp)
+}
+
 // SetExternalAgentStatusWithBodyWithResponse request with arbitrary body returning *SetExternalAgentStatusResponse
 func (c *ClientWithResponses) SetExternalAgentStatusWithBodyWithResponse(ctx context.Context, externalAgentId ExternalAgentID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetExternalAgentStatusResponse, error) {
 	rsp, err := c.SetExternalAgentStatusWithBody(ctx, externalAgentId, contentType, body, reqEditors...)
@@ -41976,6 +43162,32 @@ func (c *ClientWithResponses) SetExternalAgentStatusWithResponse(ctx context.Con
 		return nil, err
 	}
 	return ParseSetExternalAgentStatusResponse(rsp)
+}
+
+// CloseExternalAgentStreamWithResponse request returning *CloseExternalAgentStreamResponse
+func (c *ClientWithResponses) CloseExternalAgentStreamWithResponse(ctx context.Context, externalAgentId ExternalAgentID, streamId string, reqEditors ...RequestEditorFn) (*CloseExternalAgentStreamResponse, error) {
+	rsp, err := c.CloseExternalAgentStream(ctx, externalAgentId, streamId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCloseExternalAgentStreamResponse(rsp)
+}
+
+// IngestLiveStreamEventWithBodyWithResponse request with arbitrary body returning *IngestLiveStreamEventResponse
+func (c *ClientWithResponses) IngestLiveStreamEventWithBodyWithResponse(ctx context.Context, streamId LiveStreamID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*IngestLiveStreamEventResponse, error) {
+	rsp, err := c.IngestLiveStreamEventWithBody(ctx, streamId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIngestLiveStreamEventResponse(rsp)
+}
+
+func (c *ClientWithResponses) IngestLiveStreamEventWithResponse(ctx context.Context, streamId LiveStreamID, body IngestLiveStreamEventJSONRequestBody, reqEditors ...RequestEditorFn) (*IngestLiveStreamEventResponse, error) {
+	rsp, err := c.IngestLiveStreamEvent(ctx, streamId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseIngestLiveStreamEventResponse(rsp)
 }
 
 // ListInteractionsWithResponse request returning *ListInteractionsResponse
@@ -44559,168 +45771,6 @@ func ParseListAgentMembersResponse(rsp *http.Response) (*ListAgentMembersRespons
 	return response, nil
 }
 
-// ParseAddAgentMembersResponse parses an HTTP response from a AddAgentMembersWithResponse call
-func ParseAddAgentMembersResponse(rsp *http.Response) (*AddAgentMembersResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &AddAgentMembersResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AgentMemberListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseRemoveAgentMemberResponse parses an HTTP response from a RemoveAgentMemberWithResponse call
-func ParseRemoveAgentMemberResponse(rsp *http.Response) (*RemoveAgentMemberResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &RemoveAgentMemberResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpdateAgentMemberResponse parses an HTTP response from a UpdateAgentMemberWithResponse call
-func ParseUpdateAgentMemberResponse(rsp *http.Response) (*UpdateAgentMemberResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpdateAgentMemberResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest AgentMemberListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseGetAgentMemoryResponse parses an HTTP response from a GetAgentMemoryWithResponse call
 func ParseGetAgentMemoryResponse(rsp *http.Response) (*GetAgentMemoryResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47247,6 +48297,13 @@ func ParseCreateChannelMessageResponse(rsp *http.Response) (*CreateChannelMessag
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChannelMessage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest ChannelMessage
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -47295,6 +48352,13 @@ func ParseCreateChannelMessageResponse(rsp *http.Response) (*CreateChannelMessag
 			return nil, err
 		}
 		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
 
 	}
 
@@ -47930,6 +48994,53 @@ func ParseReplaceProjectExternalAgentsResponse(rsp *http.Response) (*ReplaceProj
 	return response, nil
 }
 
+// ParseRevokeProjectAgentTokensResponse parses an HTTP response from a RevokeProjectAgentTokensWithResponse call
+func ParseRevokeProjectAgentTokensResponse(rsp *http.Response) (*RevokeProjectAgentTokensResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevokeProjectAgentTokensResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetExternalAgentStatusResponse parses an HTTP response from a SetExternalAgentStatusWithResponse call
 func ParseSetExternalAgentStatusResponse(rsp *http.Response) (*SetExternalAgentStatusResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47992,6 +49103,114 @@ func ParseSetExternalAgentStatusResponse(rsp *http.Response) (*SetExternalAgentS
 			return nil, err
 		}
 		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCloseExternalAgentStreamResponse parses an HTTP response from a CloseExternalAgentStreamWithResponse call
+func ParseCloseExternalAgentStreamResponse(rsp *http.Response) (*CloseExternalAgentStreamResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CloseExternalAgentStreamResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseIngestLiveStreamEventResponse parses an HTTP response from a IngestLiveStreamEventWithResponse call
+func ParseIngestLiveStreamEventResponse(rsp *http.Response) (*IngestLiveStreamEventResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &IngestLiveStreamEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LiveStreamIngestResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
 
 	}
 

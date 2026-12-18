@@ -183,7 +183,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.Int("max-turns-per-thread", "").Help("Turn allowance per thread. Only a human can raise it."),
 			cli.String("model-override", "").Help("Model every run uses instead of the assistant's. Omit to use the assistant's model. Whether the organization may run it is checked when each run starts. Rejected for a worker-routed assistant."),
 			cli.String("name", "").Help("name"),
-			cli.String("owner-kind", "").Help("Defaults to `person`. `team` requires organization administration."),
+			cli.String("owner-kind", "").Help("Defaults to `person`. Every member except Viewers may create a `team` routine."),
 			cli.Int("per-occurrence-ceiling-milli", "").Help("[required] per-occurrence-ceiling-milli"),
 			cli.String("project-id", "").Help("Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404."),
 			cli.Strings("responsible-principal-ids", "").Help("The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person."),

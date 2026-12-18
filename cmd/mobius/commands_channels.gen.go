@@ -57,14 +57,36 @@ func registerChannelsCommands(app *cli.App) {
 			return printResponse(ctx, "addChannelReaction", resp.StatusCode(), resp.Body)
 		})
 
+	channelsGrp.Command("close-external-agent-stream").
+		Description("Close an external agent's stream").
+		AddArg(&cli.Arg{Name: "external-agent-id", Description: "External agent ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "stream-id", Description: "The `stream_id` of the stream's `stream.ready` frame.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.ExternalAgentID(ctx.Arg(0))
+			p1 := ctx.Arg(1)
+			resp, err := client.CloseExternalAgentStreamWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "closeExternalAgentStream", resp.StatusCode(), resp.Body)
+		})
+
 	channelsGrp.Command("create-message").
 		Description("Create a channel message").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
+			cli.String("idempotency-key", "").Help("A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message."),
 			cli.String("body", "").Help("[required] Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
 			cli.Strings("mentions", "").Help("People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text."),
 			cli.String("thread-root-id", "").Help("Reply in this message's thread."),
 			cli.Strings("upload-ids", "").Help("Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409."),
+			cli.String("widget-submission", "").Help("Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -76,6 +98,11 @@ func registerChannelsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.ChannelID(ctx.Arg(0))
+			params := &api.CreateChannelMessageParams{}
+			if ctx.IsSet("idempotency-key") {
+				v := ctx.String("idempotency-key")
+				params.IdempotencyKey = &v
+			}
 			var body api.CreateChannelMessageJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -95,13 +122,18 @@ func registerChannelsCommands(app *cli.App) {
 				v := ctx.Strings("upload-ids")
 				body.UploadIds = &v
 			}
+			if ctx.IsSet("widget-submission") {
+				if err := decodeFlagJSON(ctx, "widget-submission", ctx.String("widget-submission"), &body.WidgetSubmission); err != nil {
+					return err
+				}
+			}
 			if body.Body == "" {
 				return fmt.Errorf("--body is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
+				return printDryRun(ctx, body, "widget_submission")
 			}
-			resp, err := client.CreateChannelMessageWithResponse(ctx.Context(), p0, body)
+			resp, err := client.CreateChannelMessageWithResponse(ctx.Context(), p0, params, body)
 			if err != nil {
 				return err
 			}
@@ -312,6 +344,26 @@ func registerChannelsCommands(app *cli.App) {
 				return err
 			}
 			return printResponse(ctx, "replaceChannelExternalAgents", resp.StatusCode(), resp.Body)
+		})
+
+	channelsGrp.Command("revoke-agent-tokens").
+		Description("Revoke one project agent's agent-scope tokens").
+		AddArg(&cli.Arg{Name: "external-agent-id", Description: "External agent ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "project-agent-id", Description: "The external agent ID of one of the project's agents.", Required: true}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.ExternalAgentID(ctx.Arg(0))
+			p1 := ctx.Arg(1)
+			resp, err := client.RevokeProjectAgentTokensWithResponse(ctx.Context(), p0, p1)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "revokeProjectAgentTokens", resp.StatusCode(), resp.Body)
 		})
 
 	channelsGrp.Command("set-live-reply").

@@ -270,6 +270,26 @@ func TestParseSpecReadsEmptySecurityAsNoAuth(t *testing.T) {
 // A required string whose empty value is real (EmptyOK) is checked for key
 // presence, so `--new-path ""` reaches the server. Other required strings
 // keep the zero-value check.
+// A required bool has no "missing" zero value, so the command checks that the
+// flag or the --file body set it instead of sending false.
+func TestRequiredBoolChecksPresence(t *testing.T) {
+	var b bytes.Buffer
+	err := renderCommand(&b, "agents", PlannedCommand{
+		OperationID: "setFlag",
+		Command:     "set-flag",
+		Description: "Set flag",
+		Method:      &Method{Name: "SetFlag", Params: []Param{{Name: "body", Type: "SetFlagJSONRequestBody"}}},
+		Body: &BodyArg{GoName: "body", TypeName: "SetFlagJSONRequestBody", Required: true, Fields: []BodyField{
+			{GoField: "Manager", FlagName: "manager", JSONName: "manager", ElemType: "bool", Kind: "bool", Required: true},
+		}},
+	})
+	assert.NoError(t, err)
+	got := b.String()
+	assert.Contains(t, got, `fileKeys, err := readJSONBodyKeys(ctx, &body)`)
+	assert.Contains(t, got, `if !ctx.IsSet("manager") && !fileKeys["manager"] {`)
+	assert.Contains(t, got, `--manager is required (or supply it via --file)`)
+}
+
 func TestRequiredStringEmptyOKChecksPresence(t *testing.T) {
 	var b bytes.Buffer
 	err := renderCommand(&b, "library", PlannedCommand{

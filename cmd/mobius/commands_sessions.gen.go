@@ -696,6 +696,7 @@ func registerSessionsCommands(app *cli.App) {
 			cli.String("metadata", "").Help("Free-form caller metadata attached to the input. Accepts JSON, @file, or @-."),
 			cli.String("operation", "").Help("Operational policy for this newly admitted turn only. It is not saved on the session. Its timeout takes precedence over the agent default and must be at least one second. Accepts JSON, @file, or @-."),
 			cli.Bool("wake", "").Help("Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ \"interrupted\": true, \"reason\": \"user_direction\" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued."),
+			cli.String("widget-submission", "").Help("Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -743,11 +744,16 @@ func registerSessionsCommands(app *cli.App) {
 				v := ctx.Bool("wake")
 				body.Wake = &v
 			}
+			if ctx.IsSet("widget-submission") {
+				if err := decodeFlagJSON(ctx, "widget-submission", ctx.String("widget-submission"), &body.WidgetSubmission); err != nil {
+					return err
+				}
+			}
 			if ctx.String("file") == "" && !ctx.IsSet("content") {
 				return fmt.Errorf("--content is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "content", "context", "metadata", "operation", "output")
+				return printDryRun(ctx, body, "content", "context", "metadata", "operation", "output", "widget_submission")
 			}
 			resp, err := client.SendSessionInputWithResponse(ctx.Context(), p0, body)
 			if err != nil {

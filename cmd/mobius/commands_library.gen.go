@@ -488,6 +488,7 @@ func registerLibraryCommands(app *cli.App) {
 	libraryGrp.Command("move-folder").
 		Description("Move library folder").
 		Flags(
+			cli.Bool("confirm-shared-access", "").Help("The person confirmed that everyone in a shared place, and their assistants, will read files from moved linked folders through their own account. Required only when moving a folder containing a linked folder backed by a person's own account into `team` or a `project`."),
 			cli.String("new-path", "").Help("[required] Where it goes. In the same place, change the last segment to rename it, or the part before it to move it under another folder. With `to_place`, it is the folder in the destination that receives the contents; empty puts them at the top of that place."),
 			cli.String("path", "").Help("[required] The folder to move, as a relative path."),
 			cli.String("place", "").Help("[required] Whose folder. `person` is always the caller's own files."),
@@ -508,6 +509,10 @@ func registerLibraryCommands(app *cli.App) {
 			fileKeys, err := readJSONBodyKeys(ctx, &body)
 			if err != nil {
 				return err
+			}
+			if ctx.IsSet("confirm-shared-access") {
+				v := ctx.Bool("confirm-shared-access")
+				body.ConfirmSharedAccess = &v
 			}
 			if ctx.IsSet("new-path") {
 				body.NewPath = ctx.String("new-path")
