@@ -222,6 +222,36 @@ func TestEnvironmentBashActionKeepsSmallOutputIntact(t *testing.T) {
 	}
 }
 
+// Every action that starts a command in dir names a missing dir, or a dir
+// that is a file, instead of reporting a missing program ("fork/exec
+// /usr/bin/bash: no such file or directory").
+func TestEnvironmentCommandActionsNameABadDir(t *testing.T) {
+	root := realPath(t, t.TempDir())
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", root)
+	writeFile(t, root, "notes.txt", "x")
+	actions := map[string]mobius.Action{
+		"bash":       NewEnvironmentBashAction(),
+		"git.status": NewEnvironmentGitStatusAction(),
+		"git.diff":   NewEnvironmentGitDiffAction(),
+		"git.fetch":  NewEnvironmentGitFetchAction(),
+	}
+	dirs := map[string]string{
+		"app":       `dir "app" does not exist`,
+		"notes.txt": `dir "notes.txt" is not a folder`,
+	}
+	for name, action := range actions {
+		for dir, want := range dirs {
+			_, err := action.Execute(testActionContext{Context: context.Background()}, map[string]any{
+				"command": "true",
+				"dir":     dir,
+			})
+			if err == nil || err.Error() != want {
+				t.Errorf("%s in %q: err = %v, want %s", name, dir, err, want)
+			}
+		}
+	}
+}
+
 // git diff: a single oversized file falls back to head+tail on the bytes but
 // still surfaces the diff header and the --stat recovery hint.
 func TestEnvironmentGitDiffActionTruncatesSingleLargeFile(t *testing.T) {

@@ -187,7 +187,7 @@ func NewEnvironmentBashAction() mobius.Action {
 		}
 		runCtx, cancel := context.WithTimeout(ctx, timeout)
 		defer cancel()
-		dir, err := workspacePath(in.Dir)
+		dir, err := commandDir(in.Dir)
 		if err != nil {
 			return nil, err
 		}
@@ -919,7 +919,7 @@ func shellQuoteSingle(s string) string {
 
 func NewEnvironmentGitFetchAction() mobius.Action {
 	return mobius.NewTypedAction("environment.git.fetch", func(ctx mobius.Context, in GitFetchInput) (any, error) {
-		dir, err := workspacePath(in.Dir)
+		dir, err := commandDir(in.Dir)
 		if err != nil {
 			return nil, err
 		}
@@ -943,7 +943,7 @@ func NewEnvironmentGitFetchAction() mobius.Action {
 
 func NewEnvironmentGitStatusAction() mobius.Action {
 	return mobius.NewTypedAction("environment.git.status", func(ctx mobius.Context, in GitStatusInput) (any, error) {
-		dir, err := workspacePath(in.Dir)
+		dir, err := commandDir(in.Dir)
 		if err != nil {
 			return nil, err
 		}
@@ -958,7 +958,7 @@ func NewEnvironmentGitStatusAction() mobius.Action {
 
 func NewEnvironmentGitDiffAction() mobius.Action {
 	return mobius.NewTypedAction("environment.git.diff", func(ctx mobius.Context, in GitDiffInput) (any, error) {
-		dir, err := workspacePath(in.Dir)
+		dir, err := commandDir(in.Dir)
 		if err != nil {
 			return nil, err
 		}
@@ -1206,6 +1206,33 @@ func workspacePath(path string) (string, error) {
 		}
 	}
 	return target, nil
+}
+
+// commandDir is workspacePath for a folder a command starts in. The folder
+// must exist: otherwise exec reports the failed chdir as a missing program
+// ("fork/exec /usr/bin/bash: no such file or directory"), which reads as a
+// broken computer instead of a wrong dir.
+func commandDir(path string) (string, error) {
+	dir, err := workspacePath(path)
+	if err != nil {
+		return "", err
+	}
+	// An empty dir is the workspace root: name the folder itself.
+	name := path
+	if strings.TrimSpace(name) == "" {
+		name = dir
+	}
+	info, err := os.Stat(dir)
+	if os.IsNotExist(err) {
+		return "", fmt.Errorf("dir %q does not exist", name)
+	}
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("dir %q is not a folder", name)
+	}
+	return dir, nil
 }
 
 // resolveDeepestExisting resolves symlinks in the longest existing prefix of
