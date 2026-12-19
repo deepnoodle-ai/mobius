@@ -3,6 +3,7 @@ package mobius
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -35,7 +36,29 @@ const (
 	// bounce the whole worker through its Sprite Service supervisor.
 	spriteRequiredRetryDelay    = 1 * time.Second
 	spriteRequiredRetryAttempts = 3
+	// spriteKeepAwakeURL is the Sprites 2 replacement for the Tasks API. A
+	// Sprite has one keep-awake lease and each POST replaces it, so the worker
+	// only ever extends it and never releases it; an idle lease lapses.
+	spriteKeepAwakeURL = "http://sprite/v1/self/keep-awake"
+	// spriteKeepAwakeDuration matches spriteTaskExpire: it outlives a missed
+	// refresh or two, and a crashed or idle worker's lease lapses on its own.
+	spriteKeepAwakeDuration = 5 * time.Minute
 )
+
+// spriteAPI is the Sprites management API generation the socket speaks.
+type spriteAPI int
+
+const (
+	spriteAPIUnknown   spriteAPI = iota // not yet detected
+	spriteAPITasks                      // Sprites 1: PUT/DELETE /v1/tasks/<name>
+	spriteAPIKeepAwake                  // Sprites 2: GET/POST /v1/self/keep-awake
+)
+
+// spriteKeepAwakeState is the body of GET and POST /v1/self/keep-awake.
+type spriteKeepAwakeState struct {
+	KeepAwakeUntilMS int64 `json:"keep_awake_until_ms"`
+	MaxKeepAwakeMS   int64 `json:"max_keep_awake_ms"`
+}
 
 var _ hold = (*spriteHold)(nil)
 
@@ -56,6 +79,10 @@ var _ hold = (*spriteHold)(nil)
 // releases the instant the last job finishes (on-demand), a positive window
 // bridges an agent's inter-tool-call think-gaps (recent-work), and the worker
 // pins a baseline acquire for its whole lifetime in forever mode.
+//
+// Sprites 2 removed the Tasks API. There the hold is the Sprite's one
+// keep-awake lease (POST /v1/self/keep-awake), which the worker only extends
+// and never releases, so going idle lets the lease lapse rather than ending it.
 type spriteHold struct {
 	client       *http.Client
 	taskName     string
@@ -69,6 +96,7 @@ type spriteHold struct {
 	mu       sync.Mutex
 	count    int
 	degraded bool          // last refresh failed; tracked to log transitions once
+	api      spriteAPI     // detected management API generation; set once
 	refresh  bool          // poke(): re-establish immediately (environment may have resumed from a pause)
 	wake     chan struct{} // coalesced signal that count changed
 }
@@ -353,7 +381,7 @@ func (h *spriteHold) putTaskRetrying(ctx context.Context, opts holdRunOptions) b
 // means the Sprite can pause mid-work, so it is surfaced at Warn — but never to
 // job execution. The job keeps running; the hold is retried on the next tick.
 func (h *spriteHold) putTask(ctx context.Context) bool {
-	ok := h.doPutTask(ctx)
+	ok := h.doHold(ctx)
 	h.mu.Lock()
 	switch {
 	case !ok && !h.degraded:
@@ -365,6 +393,115 @@ func (h *spriteHold) putTask(ctx context.Context) bool {
 	}
 	h.mu.Unlock()
 	return ok
+}
+
+func (h *spriteHold) apiGen() spriteAPI {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.api
+}
+
+func (h *spriteHold) setAPIGen(api spriteAPI) {
+	h.mu.Lock()
+	h.api = api
+	h.mu.Unlock()
+	h.logger.Info("sprite keep-warm: detected management API", "keep_awake", api == spriteAPIKeepAwake)
+}
+
+// doHold establishes or refreshes the hold through whichever management API
+// this Sprite speaks. The generation is detected once, by probing GET
+// /v1/self/keep-awake: a keep-awake state means Sprites 2, a 404 means Sprites
+// 1 and its Tasks API. The probe goes first, rather than trying the task PUT,
+// because on Sprites 2 a filter in front of the socket may refuse the PUT with
+// something other than 404. Any other probe outcome leaves the generation
+// undetected and falls back to the task PUT for this attempt.
+func (h *spriteHold) doHold(ctx context.Context) bool {
+	switch h.apiGen() {
+	case spriteAPITasks:
+		return h.doPutTask(ctx)
+	case spriteAPIKeepAwake:
+		return h.doKeepAwake(ctx)
+	}
+	state, status, err := h.getKeepAwake(ctx)
+	switch {
+	case err == nil:
+		h.setAPIGen(spriteAPIKeepAwake)
+		return h.extendKeepAwake(ctx, state)
+	case status == http.StatusNotFound:
+		h.setAPIGen(spriteAPITasks)
+	}
+	return h.doPutTask(ctx)
+}
+
+// doKeepAwake reads the Sprite's one keep-awake lease and extends it.
+func (h *spriteHold) doKeepAwake(ctx context.Context) bool {
+	state, _, err := h.getKeepAwake(ctx)
+	if err != nil {
+		h.logger.Debug("sprite keep-warm: keep-awake GET failed", "error", err)
+		return false
+	}
+	return h.extendKeepAwake(ctx, state)
+}
+
+// extendKeepAwake POSTs a new lease only when it ends later than the current
+// one. Each POST replaces the Sprite's single lease, so a shorter POST would
+// cut short a longer lease that someone else took.
+func (h *spriteHold) extendKeepAwake(ctx context.Context, cur spriteKeepAwakeState) bool {
+	d := spriteKeepAwakeDuration
+	if limit := time.Duration(cur.MaxKeepAwakeMS) * time.Millisecond; limit > 0 && d > limit {
+		d = limit
+	}
+	want := time.Now().Add(d)
+	if cur.KeepAwakeUntilMS >= want.UnixMilli() {
+		return true // a longer lease already covers us
+	}
+	body := fmt.Sprintf(`{"duration_ms":%d}`, d.Milliseconds())
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost,
+		spriteKeepAwakeURL, bytes.NewReader([]byte(body)))
+	if err != nil {
+		h.logger.Debug("sprite keep-warm: build keep-awake POST failed", "error", err)
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := h.client.Do(req)
+	if err != nil {
+		h.logger.Debug("sprite keep-warm: keep-awake POST failed", "error", err)
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, resp.Body)
+	if resp.StatusCode >= 300 {
+		h.logger.Debug("sprite keep-warm: keep-awake POST unexpected status", "status", resp.StatusCode)
+		return false
+	}
+	return true
+}
+
+// getKeepAwake reads the Sprite's keep-awake lease. It returns an error unless
+// the response is a 200 with a keep-awake state, and the HTTP status when one
+// was received.
+func (h *spriteHold) getKeepAwake(ctx context.Context) (spriteKeepAwakeState, int, error) {
+	var state spriteKeepAwakeState
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, spriteKeepAwakeURL, nil)
+	if err != nil {
+		return state, 0, err
+	}
+	resp, err := h.client.Do(req)
+	if err != nil {
+		return state, 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		_, _ = io.Copy(io.Discard, resp.Body)
+		return state, resp.StatusCode, fmt.Errorf("keep-awake GET status %d", resp.StatusCode)
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 64<<10)).Decode(&state); err != nil {
+		return state, resp.StatusCode, fmt.Errorf("decode keep-awake state: %w", err)
+	}
+	if state.MaxKeepAwakeMS <= 0 {
+		return state, resp.StatusCode, fmt.Errorf("keep-awake GET returned no max_keep_awake_ms")
+	}
+	return state, resp.StatusCode, nil
 }
 
 func (h *spriteHold) taskURL() string {
@@ -396,8 +533,12 @@ func (h *spriteHold) doPutTask(ctx context.Context) bool {
 
 // deleteTask releases the hold. It uses a fresh context so teardown still runs
 // when the worker's context has already been cancelled. A 404 (already gone) is
-// fine; all outcomes are best-effort.
+// fine; all outcomes are best-effort. On Sprites 2 it does nothing: the
+// keep-awake lease is shared by the whole Sprite, so the worker lets it lapse.
 func (h *spriteHold) deleteTask() {
+	if h.apiGen() == spriteAPIKeepAwake {
+		return
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), spriteRequestTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodDelete,

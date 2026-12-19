@@ -10,6 +10,12 @@ the minor version.
 
 ## [Unreleased]
 
+### Fixed
+
+- The worker keeps a Sprites 2 Computer awake during jobs. Sprites 2 dropped the
+  Tasks API, so the worker now extends the Sprite's keep-awake lease there (never
+  shortening a longer one) and keeps using tasks on Sprites 1.
+
 ## [0.14.0] - 2026-12-18
 
 Breaking: the action-invocations filter is now `computer_id` (was

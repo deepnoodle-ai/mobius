@@ -69,7 +69,7 @@ func (r *taskRecorder) setStatus(status int) {
 }
 
 // serveTaskSocket starts an HTTP server on a Unix socket and returns its path.
-func serveTaskSocket(t *testing.T, rec *taskRecorder) string {
+func serveTaskSocket(t *testing.T, rec http.Handler) string {
 	t.Helper()
 	// Keep the path short — Unix socket paths are capped (~104 bytes on macOS).
 	dir, err := os.MkdirTemp("/tmp", "sphold")
