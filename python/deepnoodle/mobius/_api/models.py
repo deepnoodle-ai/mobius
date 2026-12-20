@@ -1955,50 +1955,18 @@ class Source1(OpenStrEnum):
     platform = 'platform'
 
 
-class ModelOption(BaseModel):
+class VoiceOption(BaseModel):
     """
-    One selectable LLM model in the org model catalog.
+    One selectable voice option for a voice model.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: str = Field(
-        ...,
-        description="Model id assigned to an agent's `model` field. Some catalog ids, such as OpenRouter slugs, include `/`.",
-    )
-    enabled: bool = Field(
-        ...,
-        description='False when the organization has turned this model or its provider off, or its billing plan does not include the model. Assistants cannot run on a model that is not enabled.',
-    )
-    plan_excluded: bool | None = Field(
-        None,
-        description="True when the organization's billing plan does not include this model, whatever the organization's own model settings say. A plan-excluded model is never enabled.",
-    )
-    provider: str = Field(
-        ..., description='Canonical provider id this model belongs to.'
-    )
-    label: str = Field(..., description='Human-readable model label for UI.')
-    description: str | None = Field(
-        None, description='Short guidance about when to use this model.'
-    )
-    context_window_tokens: int = Field(
-        ...,
-        description='Maximum input context used to resolve model-relative compaction presets.',
-        ge=1,
-    )
-    long_context_threshold_tokens: int | None = Field(
-        None,
-        description='Input token count at which this model enters its long-context price tier. Omitted when the model has no tier.',
-        ge=1,
-    )
-    compaction_ceiling_tokens: int | None = Field(
-        None,
-        description="Maximum compaction threshold in tokens under this model's long-context price tier. Omitted when the model has no tier.",
-        ge=1,
-    )
-    recommended: bool | None = Field(
-        None, description='Whether this is the suggested default for its provider.'
+    id: str = Field(..., description='Provider voice identifier.')
+    label: str = Field(..., description='Human-readable voice label for UI pickers.')
+    language: str | None = Field(
+        None, description='Primary language or locale hint for this voice.'
     )
 
 
@@ -2980,6 +2948,10 @@ class BillingUsageEvent(BaseModel):
     org_llm_key_label: str | None = Field(
         None,
         description='Label of the credit key in `org_llm_key_id`, as it is now (or as last recorded if the key was deleted). Absent with `org_llm_key_id`.',
+    )
+    estimated_provider_micro_usd: int | None = Field(
+        None,
+        description='Estimated provider spend in micro-USD (1 USD = 1,000,000) for a model call run on a connected key (BYOK). Absent for Mobius-billed calls, managed organizations, or when no price estimate was available.',
     )
     metadata: dict[str, Any]
     occurred_at: AwareDatetime
@@ -4963,12 +4935,13 @@ class DesktopTurnEndReason(OpenStrEnum):
 
 class DesktopTurnOriginKind(OpenStrEnum):
     """
-    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
     """
 
     channel_message = 'channel_message'
     local = 'local'
     chat = 'chat'
+    follow_up = 'follow_up'
     routine_occurrence = 'routine_occurrence'
     workflow_step = 'workflow_step'
     agent_invoke = 'agent_invoke'
@@ -5003,7 +4976,7 @@ class DesktopTurnOrigin(BaseModel):
     )
     session_id: str | None = Field(
         None,
-        description="For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there.",
+        description="For `chat`, the chat the message was sent in; for `follow_up`, the conversation it continues. It is the turn's `session_id`: the agent's work and answer are stored there.",
     )
 
 
@@ -5238,6 +5211,27 @@ class DesktopTurnMessagesResult(BaseModel):
     )
 
 
+class SkillBundle(BaseModel):
+    """
+    Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    files: dict[str, str] | None = Field(
+        None,
+        description='UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only.',
+    )
+    license: str | None = None
+    compatibility: str | None = Field(None, max_length=500)
+    metadata: dict[str, str] | None = None
+    allowed_tools: str | None = Field(
+        None,
+        description='Preserved allowed-tools declaration. Never grants or selects actions.',
+    )
+
+
 class Source3(OpenStrEnum):
     """
     Where the skill comes from. Every stored skill is `custom`, managed by the organization.
@@ -5266,6 +5260,7 @@ class Skill(BaseModel):
     instructions: str = Field(
         ..., description='Markdown instructions loaded when the skill is active.'
     )
+    bundle: SkillBundle | None = None
     owner: ResourceOwner
     visibility: ResourceVisibility
     container: ResourceContainer | None
@@ -5666,6 +5661,19 @@ class AgentTurnErrorScope(OpenStrEnum):
     """
 
     agent_turn = 'agent_turn'
+
+
+class RequiredSkillRevision(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    skill_id: str
+    name: str
+    updated_at: AwareDatetime
+    digest: str = Field(
+        ...,
+        description='SHA-256 fingerprint of the skill content loaded for this turn.',
+    )
 
 
 class AgentTurnKind(OpenStrEnum):
@@ -7112,6 +7120,10 @@ class RoutineTrigger(OpenStrEnum):
     event = 'event'
 
 
+class RequiredSkillId(RootModel[str]):
+    root: str = Field(..., min_length=1)
+
+
 class Audience(OpenStrEnum):
     private = 'private'
     named = 'named'
@@ -7303,13 +7315,14 @@ class SkillRequest(BaseModel):
     description: str | None = Field(
         None,
         description="Markdown description of the skill's purpose.",
-        max_length=1000,
+        max_length=1024,
     )
     instructions: str = Field(
         ...,
         description='Markdown instructions loaded when the skill is active.',
         min_length=1,
     )
+    bundle: SkillBundle | None = None
     project_id: str | None = Field(
         None,
         description='Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.',
@@ -7353,6 +7366,10 @@ class ImportSkillRequest(BaseModel):
     content: str = Field(
         ..., description='Full skill document, optionally with YAML frontmatter.'
     )
+    files: dict[str, str] | None = Field(
+        None,
+        description='Text files relative to SKILL.md, subject to the same limits as SkillBundle.files.',
+    )
     name: str | None = Field(None, description='Optional name override.')
 
 
@@ -7361,6 +7378,10 @@ class SkillListResponse(BaseModel):
         extra='forbid',
     )
     items: list[Skill] = Field(..., description='The list of results for this page.')
+    next_cursor: str | None = Field(
+        None,
+        description='Pass as cursor to read the next page. Absent on the last page.',
+    )
 
 
 class PrincipalKind(OpenStrEnum):
@@ -9308,6 +9329,1030 @@ class CopyLibraryFolderRequest(BaseModel):
     )
 
 
+class FindingSeverity(OpenStrEnum):
+    """
+    How much an issue matters, `high`, `medium`, `low`, or `info`.
+    """
+
+    high = 'high'
+    medium = 'medium'
+    low = 'low'
+    info = 'info'
+
+
+class FindingStatus(OpenStrEnum):
+    """
+    The one status a finding has, whichever file it is read on. `resolved` is closed as done and `dismissed` is closed as not an issue.
+    """
+
+    open = 'open'
+    resolved = 'resolved'
+    dismissed = 'dismissed'
+
+
+class FindingOrigin(OpenStrEnum):
+    """
+    Where a finding came from: `manual` by a person or an assistant, `promoted_comment` from a comment thread, `drafting_check` from a rule check, or `ai_review` from a review run.
+    """
+
+    manual = 'manual'
+    promoted_comment = 'promoted_comment'
+    drafting_check = 'drafting_check'
+    ai_review = 'ai_review'
+
+
+class FindingReferenceRole(OpenStrEnum):
+    """
+    What a reference is for. `evidence` and `correct_example` stay where they were cited. `affected` is an occurrence Mobius keeps up with as the file changes.
+    """
+
+    evidence = 'evidence'
+    affected = 'affected'
+    correct_example = 'correct_example'
+
+
+class FindingResourceKind(OpenStrEnum):
+    """
+    What a finding points into. `library_file` is a Library file; more kinds may be added.
+    """
+
+    library_file = 'library_file'
+
+
+class FindingResource(BaseModel):
+    """
+    One thing a finding points into: its kind and its ID within the organization. For a Library file the ID is the file's.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: FindingResourceKind
+    id: str = Field(
+        ..., description="The resource's ID within the organization.", max_length=255
+    )
+
+
+class FindingMatchState(OpenStrEnum):
+    """
+    How sure Mobius is of an affected occurrence's current place. `current` was checked on the file's current version. `pending` was last checked on an older version and not yet on the current one; it is worked out when the finding is read, never stored. When a new version lands Mobius checks its places in the background, so `pending` is usually brief. It stays if that check did not run, so a reviewer can also confirm it, point to the new place, or mark it fixed. `needs_verification` has no unique reliable match on the newest version (the words are gone, repeated or changed, a cell changed, or the place is an image, a clip or the whole file), so a person decides; it keeps the last place a person or Mobius confirmed. `fixed` was confirmed corrected (and stays fixed on a newer version; a failed match never marks anything fixed), and `unavailable` lost its source text. Evidence and correct examples are never marked pending.
+    """
+
+    current = 'current'
+    pending = 'pending'
+    needs_verification = 'needs_verification'
+    fixed = 'fixed'
+    unavailable = 'unavailable'
+
+
+class FindingReference(BaseModel):
+    """
+    One place a finding points to: a resource, the revision the place was written on, and where inside it. What was cited never changes. An affected occurrence also tracks where it is now.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Stable ID of the reference.')
+    ordinal: int = Field(..., description='Its place in the finding, from 0.', ge=0)
+    role: FindingReferenceRole
+    resource: FindingResource
+    revision_id: str = Field(
+        ...,
+        description='The revision the locator was written on. For a Library file it is the version (artifact) ID.',
+    )
+    excerpt: str | None = Field(
+        None,
+        description="The cited words, copied when the reference was made. Written by the file's author: show it as text. Empty once the provider withdrew the source.",
+    )
+    original_unavailable: bool = Field(
+        ...,
+        description='True when copied source text was deleted. Show "Original unavailable".',
+    )
+    current_revision_id: str | None = Field(
+        None,
+        description='For an affected occurrence, the revision its current place is on.',
+    )
+    match_state: FindingMatchState
+    verified_revision_id: str | None = Field(
+        None,
+        description='The revision in which the correction was confirmed, when it was.',
+    )
+    verified_by: str | None = Field(
+        None, description='Who confirmed the correction, when it was confirmed.'
+    )
+    verified_at: AwareDatetime | None = Field(
+        None, description='When the correction was confirmed. Null until it is.'
+    )
+    revision: int = Field(
+        ...,
+        description='Rises with every change to this reference. Send it as `expected_reference_revision`.',
+        ge=1,
+    )
+    created_at: AwareDatetime = Field(..., description='When the reference was added.')
+
+
+class FindingEventKind(OpenStrEnum):
+    """
+    What an entry in a finding's history records: `created`, `promoted`, `edited`, `assigned`, `resolved`, `dismissed`, `reopened`, `reference_added`, `reference_retired`, `placement_changed`, or `verified_fixed`.
+    """
+
+    created = 'created'
+    promoted = 'promoted'
+    edited = 'edited'
+    assigned = 'assigned'
+    resolved = 'resolved'
+    dismissed = 'dismissed'
+    reopened = 'reopened'
+    reference_added = 'reference_added'
+    reference_retired = 'reference_retired'
+    placement_changed = 'placement_changed'
+    verified_fixed = 'verified_fixed'
+
+
+class FindingEventDetail(BaseModel):
+    """
+    What a history entry records beyond who and when. It names fields, not their values, and holds no words copied from a source.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reason: str | None = Field(None, description='The reason given for a decision.')
+    from_: str | None = Field(
+        None,
+        alias='from',
+        description='What it was, such as a status, an assignee or a match state.',
+    )
+    to: str | None = Field(None, description='What it became.')
+    fields: list[str] | None = Field(None, description='The fields an edit changed.')
+    resource: FindingResource | None = None
+    revision_id: str | None = Field(
+        None, description='The revision a placement or a fix is on.'
+    )
+    thread_id: str | None = Field(
+        None, description='The comment thread a finding was promoted from.'
+    )
+
+
+class FindingEvent(BaseModel):
+    """
+    One entry in a finding's history. History is append-only.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Stable ID of the entry.')
+    kind: FindingEventKind
+    actor_id: str = Field(..., description='The person or assistant that acted.')
+    on_behalf_of_id: str | None = Field(
+        None, description='The person an assistant acted for. Null when a person acted.'
+    )
+    revision: int = Field(
+        ..., description="The finding's revision after the entry.", ge=1
+    )
+    reference_id: str | None = Field(
+        None, description='The reference the entry is about, when it is about one.'
+    )
+    detail: FindingEventDetail | None = None
+    created_at: AwareDatetime = Field(..., description='When it happened.')
+
+
+class Finding(BaseModel):
+    """
+    An issue flagged once. It has one discussion and one status, whichever file it is read on. `title`, `explanation`, `advice`, and `decision_reason` are plain text people or assistants wrote: show them as text, never as Markdown or HTML.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Stable ID of the finding.')
+    title: str = Field(..., description='A short name for the issue.', max_length=240)
+    explanation: str = Field(
+        ..., description='What is wrong and why it matters.', max_length=10000
+    )
+    advice: str = Field(
+        ...,
+        description='Guidance for work Mobius cannot do as an edit, such as redaction.',
+        max_length=4000,
+    )
+    severity: FindingSeverity
+    status: FindingStatus
+    origin: FindingOrigin
+    assignee_id: str | None = Field(
+        None,
+        description='Who is responsible. Null when nobody is. It gives no access and sends nothing.',
+    )
+    author_id: str = Field(..., description='The person or assistant that flagged it.')
+    on_behalf_of_id: str | None = Field(
+        None,
+        description='The person an assistant flagged it for. Null when a person flagged it.',
+    )
+    run_id: str | None = Field(
+        None, description='The review run that proposed it. Null when none did.'
+    )
+    decision_reason: str = Field(
+        ...,
+        description='The reason given for the latest resolve or dismiss. Empty when open.',
+    )
+    decided_at: AwareDatetime | None = Field(
+        None, description='When it was last resolved or dismissed. Null while open.'
+    )
+    decided_by: str | None = Field(
+        None, description='Who last resolved or dismissed it. Null while open.'
+    )
+    decided_on_behalf_of_id: str | None = Field(
+        None,
+        description='The person an assistant decided for. Null when a person decided or while open.',
+    )
+    revision: int = Field(
+        ...,
+        description='Rises with every change a person can race. Send it as `expected_revision`.',
+        ge=1,
+    )
+    outstanding: int = Field(
+        ..., description='How many affected occurrences are not yet fixed.', ge=0
+    )
+    references: list[FindingReference] = Field(
+        ...,
+        description='The active references, in order. Removed ones are never returned.',
+    )
+    events: list[FindingEvent] | None = Field(
+        None, description='The history, oldest first. Only `getFinding` returns it.'
+    )
+    created_at: AwareDatetime = Field(..., description='When it was flagged.')
+    updated_at: AwareDatetime = Field(..., description='When it last changed.')
+
+
+class Details(BaseModel):
+    """
+    Present on a stale revision.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current: Finding | None = Field(
+        None, description='The latest finding, on `finding_changed`.'
+    )
+    current_reference: FindingReference | None = Field(
+        None, description='The latest reference, on `finding_reference_changed`.'
+    )
+
+
+class Error1(BaseModel):
+    """
+    The conflict.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: str = Field(
+        ...,
+        description='`finding_changed`, `finding_reference_changed`, `request_key_reused`, `finding_already_open`, `finding_already_decided`, `reference_retired`, `assignee_cannot_read`, or another stable code.',
+    )
+    message: str = Field(..., description='A sentence for a person.')
+    details: Details | None = Field(None, description='Present on a stale revision.')
+
+
+class FindingConflictError(BaseModel):
+    """
+    The error envelope of a 409 on a finding. A stale revision carries the latest state so the caller can look again and decide.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    error: Error1 = Field(..., description='The conflict.')
+
+
+class ReviewRunKind(OpenStrEnum):
+    """
+    How a run reads: `rule` is the free drafting checks, `ai` is a paid model review.
+    """
+
+    rule = 'rule'
+    ai = 'ai'
+
+
+class ReviewRunStatus(OpenStrEnum):
+    """
+    Where a run stands. It leaves `running` once and never changes again. `partial` filed what it had finished when it stopped at its spending limit or just before its deadline; `failed` and `canceled` filed nothing.
+    """
+
+    running = 'running'
+    complete = 'complete'
+    partial = 'partial'
+    failed = 'failed'
+    canceled = 'canceled'
+
+
+class ReviewInstructionSource(OpenStrEnum):
+    """
+    Where a run's instructions came from: a one-off `prompt`, a saved `skill` as it was at the start, or the `rule` drafting checks.
+    """
+
+    prompt = 'prompt'
+    skill = 'skill'
+    rule = 'rule'
+
+
+class ReviewBillingMode(OpenStrEnum):
+    """
+    Who pays: nobody for `free` checks, the organization's credit pool for `org_pool`, or the model provider directly for `provider_billed` when the organization uses its own key.
+    """
+
+    free = 'free'
+    org_pool = 'org_pool'
+    provider_billed = 'provider_billed'
+
+
+class ReviewInputCoverage(OpenStrEnum):
+    """
+    How much of one input a run read. `reviewed` is everything chosen, `partial` is some of it (see `skipped`), `skipped` is none because it cannot be read as text, `failed` is none because reading failed, and `unreviewed` means nothing was read yet or at all.
+    """
+
+    unreviewed = 'unreviewed'
+    reviewed = 'reviewed'
+    partial = 'partial'
+    skipped = 'skipped'
+    failed = 'failed'
+
+
+class ReviewResultDisposition(OpenStrEnum):
+    """
+    What a run did with one finding it returned. `created` is a new finding. `reused` matched a finding that is still open, so nothing new was made. `previously_decided` matched a finding someone resolved or dismissed, whose decision stands. `needs_review` matched a finding that changed since the model was shown it, so a person decides.
+    """
+
+    created = 'created'
+    reused = 'reused'
+    previously_decided = 'previously_decided'
+    needs_review = 'needs_review'
+
+
+class ReviewSkippedRange(BaseModel):
+    """
+    A part of an input a run did not read, and why. It never holds words from the source.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    label: str = Field(..., description='Where, such as "Page 3" or "15 later parts".')
+    reason: str = Field(
+        ...,
+        description='Why it was not read: `no_text`, `scanned` (text made by reading an image is never quoted), `unsupported`, `unreadable`, `not_reached` (the run stopped first), `failed`, or `outside_choice`.',
+    )
+
+
+class ReviewRunInput(BaseModel):
+    """
+    One exact version a run examines, and how much of it was read.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    ordinal: int = Field(..., description='Its place in the run, from 0.', ge=0)
+    resource: FindingResource
+    revision_id: str = Field(
+        ..., description='The exact version (artifact) the run read.'
+    )
+    coverage: ReviewInputCoverage
+    units_total: int = Field(
+        ...,
+        description='How many parts the version has to read (pages, sheets, slides, paragraph groups).',
+        ge=0,
+    )
+    units_reviewed: int = Field(..., description='How many of them were read.', ge=0)
+    skipped: list[ReviewSkippedRange] | None = Field(
+        None, description='What was not read, and why.'
+    )
+
+
+class ReviewRunResult(BaseModel):
+    """
+    What a run did with one finding.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    finding_id: str
+    disposition: ReviewResultDisposition
+    issue_key: str | None = Field(
+        None, description="The stable key of a rule's issue, for a drafting check."
+    )
+    evidence_changed: bool = Field(
+        ...,
+        description='True when a match to a decided finding quotes words its earlier references did not, so a person can look again.',
+    )
+
+
+class ReviewRun(BaseModel):
+    """
+    One check of chosen versions.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    kind: ReviewRunKind
+    status: ReviewRunStatus
+    initiator_id: str = Field(
+        ..., description='The person or assistant that started it.'
+    )
+    on_behalf_of_id: str | None = Field(
+        None,
+        description="The person an assistant started it for. The run uses that person's access.",
+    )
+    billed_principal_id: str | None = Field(
+        None, description='The person whose allowance a paid run counts against.'
+    )
+    instruction_source: ReviewInstructionSource
+    instructions: str | None = Field(
+        None,
+        description='The instructions as frozen. Shown only to the person who started the run, since a prompt is private to its author.',
+    )
+    skill_id: str | None = Field(
+        None, description='The saved skill, when one was used.'
+    )
+    skill_name: str | None = Field(
+        None, description="The skill's name when the run started."
+    )
+    skill_revision: str | None = Field(
+        None, description='The version of the skill the run froze.'
+    )
+    rule_version: int | None = Field(
+        None, description='The version of the drafting rules, for a rule run.'
+    )
+    model_provider: str | None = None
+    model_id: str | None = None
+    billing_mode: ReviewBillingMode
+    credit_limit_milli: int = Field(
+        ...,
+        description='The most the run may spend, frozen at the start. 1,000 milli-credits are one credit.',
+        ge=0,
+    )
+    parent_limit_milli: int | None = Field(
+        None,
+        description='What the assistant turn that started it had left to spend, when one did.',
+        ge=0,
+    )
+    credits_used_milli: int = Field(
+        ..., description='What the run has spent so far. It never goes down.', ge=0
+    )
+    limiting_budget: str | None = Field(
+        None,
+        description='When spending stopped the run, which budget was lowest: `run`, `parent`, `personal` or `org`.',
+    )
+    deadline_at: AwareDatetime = Field(
+        ...,
+        description='When the run fails if it has not finished, frozen at the start.',
+    )
+    finding_count: int = Field(
+        ...,
+        description='Findings the run made. Zero is a clean result only when `status` is `complete`.',
+        ge=0,
+    )
+    reused_count: int = Field(
+        ..., description='Findings it matched that were still open.', ge=0
+    )
+    decided_count: int = Field(
+        ..., description='Findings it matched that someone had already decided.', ge=0
+    )
+    dropped_count: int = Field(
+        ...,
+        description='Findings the model returned that quoted words not in the version, so none were filed.',
+        ge=0,
+    )
+    rejected_count: int = Field(
+        ...,
+        description='Matches the model named that were not offered to it, or that it could not make.',
+        ge=0,
+    )
+    error_code: str | None = Field(
+        None,
+        description='Why a run did not complete, such as `deadline_exceeded`, `limit_reached`, `access_withdrawn`, `audience_changed`, `model_failed`, `input_removed`, `nothing_read`, `enqueue_failed`, or `plan_changed`.',
+    )
+    error_message: str | None = None
+    started_at: AwareDatetime
+    completed_at: AwareDatetime | None = None
+    canceled_by: str | None = Field(None, description='Who canceled it.')
+    inputs: list[ReviewRunInput] = Field(
+        ...,
+        description='What it examined, by ordinal. A file that was purged is no longer listed.',
+    )
+    results: list[ReviewRunResult] | None = Field(
+        None, description='What it did with each finding. Sent by `getReviewRun` only.'
+    )
+
+
+class Details1(BaseModel):
+    """
+    Present on `review_run_ended`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current: ReviewRun | None = Field(None, description='The run as it stands now.')
+
+
+class Error2(BaseModel):
+    """
+    The conflict.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: str = Field(..., description='`review_run_ended`, or another stable code.')
+    message: str = Field(..., description='A sentence for a person.')
+    details: Details1 | None = Field(None, description='Present on `review_run_ended`.')
+
+
+class ReviewRunConflictError(BaseModel):
+    """
+    The error envelope of a 409 on a review run.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    error: Error2 = Field(..., description='The conflict.')
+
+
+class DocumentWorkspaceOwner(OpenStrEnum):
+    """
+    Who holds a workspace. `personal` is one person's own, and only they read it. `team` is everyone's. `project` is a project's: the people who reach the project read it.
+    """
+
+    personal = 'personal'
+    team = 'team'
+    project = 'project'
+
+
+class DocumentWorkspaceMode(OpenStrEnum):
+    """
+    Which version of a file an entry shows. `pinned` shows one exact version until someone moves the entry to a newer one. `latest` shows whatever version the file has now.
+    """
+
+    pinned = 'pinned'
+    latest = 'latest'
+
+
+class DocumentWorkspace(BaseModel):
+    """
+    A saved workspace, without its entries.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Workspace ID.')
+    name: str = Field(..., description="The workspace's name, at most 120 characters.")
+    owner: DocumentWorkspaceOwner
+    project_id: str | None = Field(
+        None,
+        description='The project that holds the workspace. Present only when `owner` is `project`.',
+    )
+    revision: int = Field(
+        ...,
+        description='Starts at 1 and moves each time the shared list changes: files added, removed, moved, or switched between pinned and latest. Renaming does not move it. Every change to the list names the revision it was made against.',
+        ge=1,
+    )
+    can_edit: bool = Field(
+        ...,
+        description='Whether the caller may rename the workspace and change its list.',
+    )
+    can_delete: bool = Field(
+        ...,
+        description='Whether the caller may delete the workspace. The same rule decides who may move it.',
+    )
+    created_at: AwareDatetime = Field(..., description='When the workspace was saved.')
+    updated_at: AwareDatetime = Field(
+        ..., description='When the workspace or its list last changed.'
+    )
+
+
+class DocumentWorkspaceVersion(BaseModel):
+    """
+    One version of a file.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    artifact_id: str = Field(
+        ..., description="The version's ID. Pass it to the file and version routes."
+    )
+    version: int = Field(
+        ..., description="The file's versions counted from one, oldest first.", ge=1
+    )
+    mime_type: str = Field(..., description="The version's content type.")
+    size_bytes: int = Field(..., description="The version's size.")
+    created_at: AwareDatetime = Field(..., description='When the version was saved.')
+
+
+class Status10(OpenStrEnum):
+    """
+    `linked` follows the original. `too_large` stays at its last version because the original grew past a limit. `unavailable` means the original was deleted, unshared, or its account disconnected, and the file cannot be read.
+    """
+
+    linked = 'linked'
+    too_large = 'too_large'
+    unavailable = 'unavailable'
+
+
+class DocumentWorkspaceLinked(BaseModel):
+    """
+    Where a file linked from Google Drive or OneDrive came from and whether the link still holds. A file the provider withdrew stays in the workspace with its status, so the list does not change under the people reading it.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    provider: str = Field(
+        ..., description='The provider, such as `google_drive` or `onedrive`.'
+    )
+    provider_name: str = Field(..., description="The provider's display name.")
+    web_url: str | None = Field(None, description='Where to open the original.')
+    provider_mime_type: str | None = Field(
+        None, description="The original's format at the provider."
+    )
+    export_mime_type: str | None = Field(
+        None,
+        description='The format Mobius keeps its copy in, when the original was exported.',
+    )
+    status: Status10 = Field(
+        ...,
+        description='`linked` follows the original. `too_large` stays at its last version because the original grew past a limit. `unavailable` means the original was deleted, unshared, or its account disconnected, and the file cannot be read.',
+    )
+    unavailable_reason: str | None = Field(
+        None, description="Why the link is unavailable, in the provider's terms."
+    )
+    checked_at: AwareDatetime | None = Field(
+        None, description='When Mobius last checked the original.'
+    )
+    content_updated_at: AwareDatetime = Field(
+        ..., description='When Mobius last saved a new copy from the original.'
+    )
+
+
+class DocumentWorkspaceEntry(BaseModel):
+    """
+    One place in a workspace's list: a file and the version it shows. Two entries may name different versions of one file. When `available` is false the caller cannot open the file and only `id` and `position` are set: that the list has an entry here is all they learn, and nothing counts how many are hidden.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(
+        ...,
+        description='Entry ID. Views and changes name entries by this, never by file.',
+    )
+    position: int = Field(
+        ..., description='Orders the list. Positions ascend but may have gaps.'
+    )
+    available: bool = Field(..., description='Whether the caller can open the file.')
+    file_id: str | None = Field(
+        None, description='The Library file. Present when `available`.'
+    )
+    name: str | None = Field(
+        None, description="The file's name. Present when `available`."
+    )
+    path: str | None = Field(
+        None,
+        description='Where the file sits, as the Library shows it. Present when `available`.',
+    )
+    mode: DocumentWorkspaceMode | None = None
+    shown: DocumentWorkspaceVersion | None = None
+    current: DocumentWorkspaceVersion | None = None
+    behind: bool | None = Field(
+        None,
+        description='True when a pinned entry shows a version other than the current one, so the entry can be moved to the latest. Absent means false.',
+    )
+    version_gone: bool | None = Field(
+        None,
+        description='True when the pinned version was deleted, so `shown` is absent. Absent means false.',
+    )
+    linked: DocumentWorkspaceLinked | None = None
+
+
+class DocumentWorkspaceDetail(BaseModel):
+    """
+    A workspace with some of its entries. Reading it returns the first page. A change to the list returns the entries that change touched. A call that found nothing to change returns no entries and leaves `revision` as it was.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    workspace: DocumentWorkspace
+    entries: list[DocumentWorkspaceEntry] = Field(
+        ..., description='The entries, in order.'
+    )
+    has_more: bool = Field(
+        ..., description='Whether `next_cursor` continues the entries.'
+    )
+    next_cursor: str | None = Field(
+        None,
+        description='Continue with `listDocumentWorkspaceEntries`. Absent at the end of the list.',
+    )
+    audience_gaps: list[str] | None = Field(
+        None,
+        description="Entries some of the workspace's readers may not be able to open, found when files were added or the workspace moved to the team or a project. A warning for whoever changed it, never a refusal. Present only on the change that found them.",
+    )
+
+
+class DocumentWorkspaceRefusalReason(OpenStrEnum):
+    """
+    Why one file was left out of a request. `not_readable`: the caller cannot open the file (it may not exist, be in the trash, or be someone else's), and no name is given. `no_version`: the file has no live version. `unknown_version`: the named version is not one of the file's. `version_gone`: a pinned version was deleted. `duplicate`: the request names the same file and version twice. `already_in_workspace`: the workspace already has that file at that version. `unknown_entry`: the workspace has no such entry.
+    """
+
+    not_readable = 'not_readable'
+    no_version = 'no_version'
+    unknown_version = 'unknown_version'
+    version_gone = 'version_gone'
+    duplicate = 'duplicate'
+    already_in_workspace = 'already_in_workspace'
+    unknown_entry = 'unknown_entry'
+
+
+class DocumentWorkspaceRefusal(BaseModel):
+    """
+    One file or entry a request could not take.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    index: int = Field(..., description='Its place in the request.', ge=0)
+    file_id: str | None = Field(None, description='The file as the caller named it.')
+    entry_id: str | None = Field(
+        None, description='The entry, when the request named entries.'
+    )
+    name: str | None = Field(
+        None,
+        description="The file's name. Present only when the caller can open the file.",
+    )
+    reason: DocumentWorkspaceRefusalReason
+
+
+class DocumentWorkspaceConflictDetails(BaseModel):
+    """
+    What a 409 carries, by `error.code`. Only the field for that code is set.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    latest: DocumentWorkspaceDetail | None = None
+    refusals: list[DocumentWorkspaceRefusal] | None = Field(
+        None,
+        description='With `selection_refused`, every file the request could not take, with the reason.',
+    )
+    unreadable_entry_ids: list[str] | None = Field(
+        None,
+        description='With `audience_confirmation_required`, the entries the new audience may not be able to open.',
+    )
+
+
+class Code1(OpenStrEnum):
+    """
+    `workspace_changed`, `selection_refused`, `audience_confirmation_required` or `request_key_reused`. Another conflict code may appear; treat an unknown one by its status.
+    """
+
+    workspace_changed = 'workspace_changed'
+    selection_refused = 'selection_refused'
+    audience_confirmation_required = 'audience_confirmation_required'
+    request_key_reused = 'request_key_reused'
+
+
+class DocumentWorkspaceConflictBody(BaseModel):
+    """
+    The error of a 409 from a workspace route.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: Code1 = Field(
+        ...,
+        description='`workspace_changed`, `selection_refused`, `audience_confirmation_required` or `request_key_reused`. Another conflict code may appear; treat an unknown one by its status.',
+    )
+    message: str = Field(..., description='Human-readable message.')
+    details: DocumentWorkspaceConflictDetails | None = None
+
+
+class DocumentWorkspaceConflict(BaseModel):
+    """
+    The error envelope of a 409 from a workspace route.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    error: DocumentWorkspaceConflictBody
+
+
+class ChangeResourceKind(OpenStrEnum):
+    """
+    What an edit points into. `library_file` is a Library file; more kinds may be added.
+    """
+
+    library_file = 'library_file'
+
+
+class ChangeResource(BaseModel):
+    """
+    One thing an edit points into: its kind and its ID within the organization. For a Library file the ID is the file's.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    kind: ChangeResourceKind
+    id: str = Field(
+        ..., description="The resource's ID within the organization.", max_length=255
+    )
+
+
+class ChangeSetState(OpenStrEnum):
+    """
+    Where a set is. `open` can still be decided and written. `applied` has something written and nothing left to decide or write. `discarded` was put aside by its author.
+    """
+
+    open = 'open'
+    applied = 'applied'
+    discarded = 'discarded'
+
+
+class ChangeSetVisibility(OpenStrEnum):
+    """
+    Who can see a set. `private` is its author alone; `published` is everyone who can read every file it touches.
+    """
+
+    private = 'private'
+    published = 'published'
+
+
+class ChangeDecision(OpenStrEnum):
+    """
+    The one decision an edit has. `proposed` means nobody has decided its current wording.
+    """
+
+    proposed = 'proposed'
+    accepted = 'accepted'
+    rejected = 'rejected'
+
+
+class ChangeApplyState(OpenStrEnum):
+    """
+    What applying did to an edit. `applying` is held by a request that is writing it, `applied` is in a saved file as a tracked change, and `not_applied` could not be written for the reason it carries. Absent until a request tries.
+    """
+
+    applying = 'applying'
+    applied = 'applied'
+    not_applied = 'not_applied'
+
+
+class ChangeDestination(OpenStrEnum):
+    """
+    Where accepted edits are written. `mobius_version` saves the file's next version; `mobius_copy` saves a new file beside it and leaves the original alone; `provider_sibling` adds a new redlined file to the original's folder at the provider; `provider_update` replaces the original at the provider; `provider_suggestion` writes each edit into a linked Google Doc as a suggestion that changes nothing until someone accepts it there. Previewing and applying in Mobius take only `mobius_version` and `mobius_copy` (a file linked to its original takes only a copy); sending to a provider takes only the others.
+    """
+
+    mobius_version = 'mobius_version'
+    mobius_copy = 'mobius_copy'
+    provider_sibling = 'provider_sibling'
+    provider_update = 'provider_update'
+    provider_suggestion = 'provider_suggestion'
+
+
+class ChangeItemReason(OpenStrEnum):
+    """
+    Why an edit was not written, in a word a client can act on. `not_accepted` nobody accepted it; `stale_revision` it changed since the preview; `already_applied` and `in_progress` another request has it; `file_changed` the file has a newer version than the one previewed; `file_unavailable` the version is gone; `write_denied` the caller may not change the file; `read_only` the file is linked to its original, so save a copy; `failed` the document service could not finish, so try again; `source_removed` the words were removed from Mobius; `unsupported_file` only Word files take tracked changes; `file_protected` the Word file is protected, encrypted, labelled, signed or has macros; `not_found` and `ambiguous` the words are not in the file exactly once; `overlapping` another edit changes the same words; `unsafe_target` the words sit in a field or another person's tracked change; `already_revised` the words already have a tracked change; `comment_not_representable` the Word comment cannot be placed; `no_change` the replacement is what is already there. For a send: `not_linked` the file is not linked to an original; `provider_unsupported` the original is not on a provider that takes a send; `provider_changed` the original changed since the preview and was not written; `name_taken` the name the new file would take is now used by another file; `file_locked` someone has the original open, so try again after they close it or save beside it; `account_unavailable` the account cannot be used for this send; `provider_busy` the provider asked for a pause; `check_in_provider` the provider did not confirm the write, so look in the provider, and repeat the same request to settle it. None repeats words from a document.
+    """
+
+    not_accepted = 'not_accepted'
+    stale_revision = 'stale_revision'
+    already_applied = 'already_applied'
+    in_progress = 'in_progress'
+    file_changed = 'file_changed'
+    file_unavailable = 'file_unavailable'
+    write_denied = 'write_denied'
+    read_only = 'read_only'
+    failed = 'failed'
+    source_removed = 'source_removed'
+    unsupported_file = 'unsupported_file'
+    file_protected = 'file_protected'
+    not_found = 'not_found'
+    ambiguous = 'ambiguous'
+    overlapping = 'overlapping'
+    unsafe_target = 'unsafe_target'
+    already_revised = 'already_revised'
+    comment_not_representable = 'comment_not_representable'
+    no_change = 'no_change'
+    not_linked = 'not_linked'
+    provider_unsupported = 'provider_unsupported'
+    provider_changed = 'provider_changed'
+    name_taken = 'name_taken'
+    file_locked = 'file_locked'
+    account_unavailable = 'account_unavailable'
+    provider_busy = 'provider_busy'
+    check_in_provider = 'check_in_provider'
+
+
+class ChangeComment(BaseModel):
+    """
+    A Word comment written into the file with one edit, and nowhere else.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    body: str = Field(..., description="The comment's words.", max_length=10000)
+    author: str | None = Field(
+        None,
+        description='The name Word shows on the comment. Empty means whoever applies the edit.',
+        max_length=200,
+    )
+
+
+class ChangeNativeSuggestionState(OpenStrEnum):
+    """
+    What Google says of a sent suggestion, from its own thread: `pending` is open, `accepted` or `rejected` is the decision someone made in Google Docs, and `gone` means Google no longer lists it. Nothing is inferred from unchanged text, and nothing in Mobius is resolved by a decision.
+    """
+
+    pending = 'pending'
+    accepted = 'accepted'
+    rejected = 'rejected'
+    gone = 'gone'
+
+
+class ChangeNativeFixState(OpenStrEnum):
+    """
+    What the file's committed text says, read after each refresh of the linked file: `fixed` when the replacement is there once, in its place; `outstanding` when the words it would replace are still there; `needs_verification` when both or neither are, or the text could not be read steadily. It never depends on a thread's status.
+    """
+
+    fixed = 'fixed'
+    outstanding = 'outstanding'
+    needs_verification = 'needs_verification'
+
+
+class ChangeNativeSent(BaseModel):
+    """
+    What Mobius keeps of an edit sent to Google Docs as a suggestion. It holds identities and states only.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    suggestion_ids: list[str] = Field(
+        ...,
+        description="Every suggestion the edit made in Google. A replacement is one suggestion in the editor, but all its parts' IDs are kept.",
+    )
+    revision: str | None = Field(
+        None, description="The Google Doc's revision the suggestion was written on."
+    )
+    state: ChangeNativeSuggestionState
+    fix: ChangeNativeFixState
+    observed_at: AwareDatetime | None = Field(
+        None, description='When Mobius last read Google to learn `state` and `fix`.'
+    )
+
+
+class EditType(OpenStrEnum):
+    """
+    What kind of edit it is. `replace_text` replaces the located words; an empty replacement deletes them.
+    """
+
+    replace_text = 'replace_text'
+
+
+class ChangeSetHead(BaseModel):
+    """
+    A change set's own fields, without its edits. It is what a stale change answers with.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Stable ID of the set.')
+    title: str = Field(..., description='A short name for the set.', max_length=240)
+    visibility: ChangeSetVisibility
+    state: ChangeSetState
+    author_id: str = Field(..., description='The person or assistant that started it.')
+    revision: int = Field(..., description="The set's latest revision.", ge=1)
+    updated_at: AwareDatetime = Field(
+        ..., description='When the set itself last changed.'
+    )
+
+
 class ProjectTypeRef(BaseModel):
     """
     A project's type, as every read of the project carries it.
@@ -9606,28 +10651,68 @@ class TimedItemType(BaseModel):
     anchors: list[TimedItemAnchor]
 
 
-class ModelProviderGroup(BaseModel):
+class ModelOption(BaseModel):
     """
-    Available model choices for one provider.
+    One selectable LLM model in the org model catalog.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    provider: str = Field(
+    id: str = Field(
         ...,
-        description='Canonical provider id (`anthropic`, `openai`, `openrouter`, `gemini`, `xai`).',
+        description="Model id assigned to an agent's `model` field. Some catalog ids, such as OpenRouter slugs, include `/`.",
     )
     enabled: bool = Field(
-        ..., description='False when the organization has turned this provider off.'
-    )
-    display_name: str = Field(..., description='Human-readable provider label.')
-    source: Source1 = Field(
         ...,
-        description='Where credentials come from — an org integration (`byok`) or a platform-managed key (`platform`).',
+        description='False when the organization has turned this model or its provider off, or its billing plan does not include the model. Assistants cannot run on a model that is not enabled.',
     )
-    models: list[ModelOption] = Field(
-        ..., description='Models offered by this provider in display order.'
+    plan_excluded: bool | None = Field(
+        None,
+        description="True when the organization's billing plan does not include this model, whatever the organization's own model settings say. A plan-excluded model is never enabled.",
+    )
+    provider: str = Field(
+        ..., description='Canonical provider id this model belongs to.'
+    )
+    label: str = Field(..., description='Human-readable model label for UI.')
+    description: str | None = Field(
+        None, description='Short guidance about when to use this model.'
+    )
+    context_window_tokens: int = Field(
+        ...,
+        description='Maximum input context used to resolve model-relative compaction presets.',
+        ge=1,
+    )
+    long_context_threshold_tokens: int | None = Field(
+        None,
+        description='Input token count at which this model enters its long-context price tier. Omitted when the model has no tier.',
+        ge=1,
+    )
+    compaction_ceiling_tokens: int | None = Field(
+        None,
+        description="Maximum compaction threshold in tokens under this model's long-context price tier. Omitted when the model has no tier.",
+        ge=1,
+    )
+    recommended: bool | None = Field(
+        None, description='Whether this is the suggested default for its provider.'
+    )
+    supports_video: bool | None = Field(
+        None,
+        description='True when a voice model supports live camera or screen video via WebRTC.',
+    )
+    supports_speech_eagerness: bool | None = Field(
+        None,
+        description='True when a voice model supports startup `speech_eagerness` (`low`, `medium`, `high`).',
+    )
+    supports_standby: bool | None = Field(
+        None,
+        description='True when a voice model supports idle Standby pause on silence.',
+    )
+    default_voice: str | None = Field(
+        None, description='Provider default voice ID for a voice model.'
+    )
+    voices: list[VoiceOption] | None = Field(
+        None, description='Selectable voice options for a voice model.'
     )
 
 
@@ -10041,6 +11126,10 @@ class AgentTurn(BaseModel):
         extra='forbid',
     )
     id: str = Field(..., description='Stable turn identifier.')
+    required_skill_revisions: list[RequiredSkillRevision] | None = Field(
+        None,
+        description='Skills loaded for this turn. Available on the individual turn to direct readers only.',
+    )
     agent_id: str = Field(..., description='Agent that ran this turn.')
     session_id: str = Field(
         ..., description="Session this turn's transcript was appended to."
@@ -10288,6 +11377,11 @@ class RoutineCreateRequest(BaseModel):
     )
     agent_id: str
     name: str | None = None
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str
     kind: RoutineKind | None = None
     schedule: RoutineSchedule | None = None
@@ -10364,6 +11458,11 @@ class RoutineUpdateRequest(BaseModel):
     )
     connection_bindings: ConnectionBindings | None = None
     name: str | None = None
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str | None = None
     model_override: str | None = Field(
         None,
@@ -10476,6 +11575,11 @@ class Routine(BaseModel):
         description='Principals holding a follower row. Responsible people and managers are notified too, and are named separately.',
     )
     name: str
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str | None = Field(
         None, description='Present only after ordinary content access is authorized.'
     )
@@ -10603,6 +11707,10 @@ class RoutineOccurrence(BaseModel):
     error_message: str | None = None
     turn_id: str | None = None
     credits_spent_milli: int
+    estimated_provider_micro_usd: int | None = Field(
+        None,
+        description='Estimated provider spend in micro-USD across connected-key (BYOK) model calls in this occurrence. Absent when zero or for managed organizations.',
+    )
     model: str | None = Field(
         None,
         description="The model this run's conversation ran on, whether chosen by the routine, the assistant, or the organization default. Absent for a run that never reached a model.",
@@ -11204,6 +12312,38 @@ class LibraryFolderListResponse(BaseModel):
     parent_linked: LibraryLinkedFolder | None = None
 
 
+class ChangeProviderResult(BaseModel):
+    """
+    What a send wrote at the provider. It holds names and identities only.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    provider: str = Field(..., description='The provider, such as `onedrive`.')
+    connection_id: str = Field(..., description='The account the send went through.')
+    drive_id: str | None = Field(None, description='The OneDrive or SharePoint drive.')
+    item_id: str = Field(
+        ..., description='The file written or created at the provider.'
+    )
+    name: str = Field(..., description="The file's name at the provider.")
+    web_url: str | None = Field(
+        None, description='A link that opens the file at the provider.'
+    )
+    base_version: str | None = Field(
+        None,
+        description="For an update, the provider's version the redline was made on.",
+    )
+    version: str | None = Field(
+        None,
+        description="The provider's version after the write. For a suggestion, the Google Doc's revision it was written on.",
+    )
+    native: ChangeNativeSent | None = Field(
+        None,
+        description="For a suggestion in Google Docs, where it stands in Google and what the file's words say. Absent for other sends.",
+    )
+
+
 class Project(BaseModel):
     """
     A project as the caller may see it. An admin who does not reach it (from the admin list) gets its name, reference, access list, people, and file count only. `viewer_actions.manage` stays true on a closed project, where only list changes and reopening work. `viewer_actions.stop` is closing it.
@@ -11222,6 +12362,11 @@ class Project(BaseModel):
     type: ProjectTypeRef | None = Field(
         None,
         description='The project\'s type, such as "matter", retired or not. Absent on a plain project.',
+    )
+    task_key_prefix: str | None = Field(
+        None,
+        description='The shared task key prefix used for tasks in this project (such as CRM or ENG). Absent when the project uses the default TASK prefix.',
+        max_length=10,
     )
     description: str | None = Field(
         None,
@@ -11353,25 +12498,28 @@ class EventCatalogSource(BaseModel):
     )
 
 
-class ModelCatalogResponse(BaseModel):
+class ModelProviderGroup(BaseModel):
     """
-    Models a platform agent can be assigned in this org, grouped by available provider.
+    Available model choices for one provider.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    default_model: str = Field(
+    provider: str = Field(
         ...,
-        description="Model id an agent that specifies no model runs on: the organization's default model when it set one and it is enabled, else the platform default. With `capability=voice`, the voice model a call uses when it names none.",
+        description='Canonical provider id (`anthropic`, `openai`, `openrouter`, `gemini`, `xai`).',
     )
-    items: list[ModelProviderGroup] = Field(
+    enabled: bool = Field(
+        ..., description='False when the organization has turned this provider off.'
+    )
+    display_name: str = Field(..., description='Human-readable provider label.')
+    source: Source1 = Field(
         ...,
-        description='Available providers in display order, including providers the organization turned off (`enabled: false`). Providers with no configured credentials are omitted.',
+        description='Where credentials come from — an org integration (`byok`) or a platform-managed key (`platform`).',
     )
-    reason: Reason | None = Field(
-        None,
-        description='Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.',
+    models: list[ModelOption] = Field(
+        ..., description='Models offered by this provider in display order.'
     )
 
 
@@ -11955,6 +13103,175 @@ class LibraryMadeFileLink(BaseModel):
     narration: LibraryMadeFileNarration | None = None
 
 
+class ChangeResult(BaseModel):
+    """
+    What applying an edit wrote: the file and the version of it that holds the tracked change. For a copy the file is the new one.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    resource: ChangeResource
+    revision_id: str = Field(
+        ...,
+        description='The version that holds the tracked change. Empty for a send to a provider, which has no new Mobius version until the link refreshes.',
+    )
+    provider: ChangeProviderResult | None = Field(
+        None,
+        description='Where a send wrote at the provider. Absent for a write in Mobius.',
+    )
+
+
+class ChangeItem(BaseModel):
+    """
+    One proposed edit: the words to replace in one version of one file, and what to put there. `replacement`, `rationale`, `comment` and the locator's words are plain text people or assistants wrote or copied from a file: show them as text, never as Markdown or HTML.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Stable ID of the edit.')
+    ordinal: int = Field(..., description='Its place in the set, from 0.', ge=0)
+    resource: ChangeResource
+    revision_id: str = Field(
+        ...,
+        description='The version the locator was written on. For a Library file it is the version (artifact) ID.',
+    )
+    edit_type: EditType = Field(
+        ...,
+        description='What kind of edit it is. `replace_text` replaces the located words; an empty replacement deletes them.',
+    )
+    replacement: str = Field(
+        ...,
+        description='What goes where the words are. Empty deletes them.',
+        max_length=20000,
+    )
+    comment: ChangeComment | None = None
+    rationale: str | None = Field(
+        None, description='Why the edit is proposed.', max_length=2000
+    )
+    finding_id: str | None = Field(
+        None,
+        description='The finding the edit fixes. Applying never resolves it. Null when none.',
+    )
+    finding_reference_id: str | None = Field(
+        None,
+        description='The occurrence of that finding the edit fixes. Null when none.',
+    )
+    author_id: str = Field(..., description='The person or assistant that proposed it.')
+    on_behalf_of_id: str | None = Field(
+        None,
+        description='The person an assistant proposed it for. Null when a person proposed it.',
+    )
+    decision: ChangeDecision
+    decision_reason: str | None = Field(
+        None,
+        description='The reason given for the latest decision. Empty when none.',
+        max_length=2000,
+    )
+    decided_at: AwareDatetime | None = Field(
+        None, description='When it was decided. Null while proposed.'
+    )
+    decided_by: str | None = Field(
+        None, description='Who decided it. Null while proposed.'
+    )
+    decided_on_behalf_of_id: str | None = Field(
+        None,
+        description='The person an assistant decided for. Null when a person decided or while proposed.',
+    )
+    revision: int = Field(
+        ...,
+        description='Rises with every change a person can race. Send it as `expected_revision`, or as `revision` when applying.',
+        ge=1,
+    )
+    apply_state: ChangeApplyState | None = Field(
+        None, description='What applying did. Absent until a request tries.'
+    )
+    apply_reason: ChangeItemReason | None = Field(
+        None,
+        description='Why a `not_applied` edit could not be written. Absent otherwise.',
+    )
+    destination: ChangeDestination | None = Field(
+        None, description='Where an applied edit was written. Absent until it is.'
+    )
+    applied_at: AwareDatetime | None = Field(
+        None, description='When it was written. Null until it is.'
+    )
+    applied_by: str | None = Field(
+        None, description='Who applied it. Null until it is.'
+    )
+    applied_on_behalf_of_id: str | None = Field(
+        None,
+        description='The person an assistant applied it for. Null when a person did or until it is applied.',
+    )
+    result: ChangeResult | None = Field(
+        None,
+        description='The file and version that hold the tracked change. Absent until it is written.',
+    )
+    source_removed: bool = Field(
+        ...,
+        description='True when the words the edit was written against were deleted from Mobius. Such an edit cannot be accepted or written; propose it again.',
+    )
+    created_at: AwareDatetime = Field(..., description='When the edit was proposed.')
+    updated_at: AwareDatetime = Field(..., description='When it last changed.')
+
+
+class Details2(BaseModel):
+    """
+    Present when there is state to show.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    current_set: ChangeSetHead | None = Field(
+        None,
+        description='The latest set, on `change_set_changed`. Get the set for its edits.',
+    )
+    current: ChangeItem | None = Field(
+        None, description='The latest edit, on `change_item_changed`.'
+    )
+    item_id: str | None = Field(
+        None, description='The edit, on `change_item_overlap` and `change_item_frozen`.'
+    )
+    with_item_id: str | None = Field(
+        None,
+        description='The accepted edit that changes the same words, on `change_item_overlap`.',
+    )
+    apply_state: ChangeApplyState | None = Field(
+        None, description='What applying did to the edit, on `change_item_frozen`.'
+    )
+
+
+class Error3(BaseModel):
+    """
+    The conflict.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    code: str = Field(
+        ...,
+        description='`change_set_changed`, `change_item_changed`, `change_item_overlap`, `change_item_frozen`, `audience_changed`, `change_set_not_open`, `apply_in_progress`, `source_removed`, `send_preview_changed`, `request_key_reused`, or another stable code.',
+    )
+    message: str = Field(..., description='A sentence for a person.')
+    details: Details2 | None = Field(
+        None, description='Present when there is state to show.'
+    )
+
+
+class ChangeSetConflictError(BaseModel):
+    """
+    The error envelope of a 409 on a change set. A stale revision carries the latest state so the caller can look again and decide.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    error: Error3 = Field(..., description='The conflict.')
+
+
 class EventCatalogResponse(BaseModel):
     """
     The triggerable event catalog available to an org.
@@ -11969,6 +13286,28 @@ class EventCatalogResponse(BaseModel):
     reserved_prefixes: list[EventCatalogReservedPrefix] = Field(
         ...,
         description='Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.',
+    )
+
+
+class ModelCatalogResponse(BaseModel):
+    """
+    Models a platform agent can be assigned in this org, grouped by available provider.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    default_model: str = Field(
+        ...,
+        description="Model id an agent that specifies no model runs on: the organization's default model when it set one and it is enabled, else the platform default. With `capability=voice`, the voice model a call uses when it names none.",
+    )
+    items: list[ModelProviderGroup] = Field(
+        ...,
+        description='Available providers in display order, including providers the organization turned off (`enabled: false`). Providers with no configured credentials are omitted.',
+    )
+    reason: Reason | None = Field(
+        None,
+        description='Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.',
     )
 
 

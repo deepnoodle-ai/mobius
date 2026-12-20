@@ -23,6 +23,7 @@ func registerSkillsCommands(app *cli.App) {
 		Description("Create skill").
 		Flags(
 			cli.Strings("allowed-actions", "").Help("Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing."),
+			cli.String("bundle", "").Help("Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access. Accepts JSON, @file, or @-."),
 			cli.String("description", "").Help("Markdown description of the skill's purpose."),
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
@@ -49,6 +50,11 @@ func registerSkillsCommands(app *cli.App) {
 			if ctx.IsSet("allowed-actions") {
 				v := ctx.Strings("allowed-actions")
 				body.AllowedActions = &v
+			}
+			if ctx.IsSet("bundle") {
+				if err := decodeFlagJSON(ctx, "bundle", ctx.String("bundle"), &body.Bundle); err != nil {
+					return err
+				}
 			}
 			if ctx.IsSet("description") {
 				v := ctx.String("description")
@@ -98,7 +104,7 @@ func registerSkillsCommands(app *cli.App) {
 				return fmt.Errorf("--name is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "owner", "tags")
+				return printDryRun(ctx, body, "bundle", "owner", "tags")
 			}
 			resp, err := client.CreateSkillWithResponse(ctx.Context(), body)
 			if err != nil {
@@ -146,6 +152,8 @@ func registerSkillsCommands(app *cli.App) {
 	skillsGrp.Command("list").
 		Description("List skills").
 		Flags(
+			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
 			cli.String("project-id", "").Help("List this project's skills instead of the organization's."),
 		).
 		Use(requireAuth()).
@@ -156,6 +164,14 @@ func registerSkillsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			params := &api.ListSkillsParams{}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				params.ProjectId = &v
@@ -209,6 +225,7 @@ func registerSkillsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
 		Flags(
 			cli.Strings("allowed-actions", "").Help("Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing."),
+			cli.String("bundle", "").Help("Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access. Accepts JSON, @file, or @-."),
 			cli.String("description", "").Help("Markdown description of the skill's purpose."),
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
@@ -236,6 +253,11 @@ func registerSkillsCommands(app *cli.App) {
 			if ctx.IsSet("allowed-actions") {
 				v := ctx.Strings("allowed-actions")
 				body.AllowedActions = &v
+			}
+			if ctx.IsSet("bundle") {
+				if err := decodeFlagJSON(ctx, "bundle", ctx.String("bundle"), &body.Bundle); err != nil {
+					return err
+				}
 			}
 			if ctx.IsSet("description") {
 				v := ctx.String("description")
@@ -285,7 +307,7 @@ func registerSkillsCommands(app *cli.App) {
 				return fmt.Errorf("--name is required (or supply it via --file)")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "owner", "tags")
+				return printDryRun(ctx, body, "bundle", "owner", "tags")
 			}
 			resp, err := client.UpdateSkillWithResponse(ctx.Context(), p0, body)
 			if err != nil {
