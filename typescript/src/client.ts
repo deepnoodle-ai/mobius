@@ -881,7 +881,6 @@ export class Client {
     );
   }
 
-  /** Lists the skills visible to the caller. */
   /** Lists every skill visible to the caller, following pages. */
   async listSkills(opts: ListSkillsOptions = {}): Promise<SkillListResponse> {
     const items: SkillListResponse["items"] = [];

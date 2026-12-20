@@ -91,6 +91,9 @@ func skillImportBody(ctx *cli.Context) (*api.ImportSkillRequest, error) {
 	return body, nil
 }
 
+// maxSkillFileBytes is the server's per-file limit for supporting files.
+const maxSkillFileBytes = 512 * 1024
+
 // skillPathRE matches the supporting-file paths the server accepts: a root
 // LICENSE file, or a file under one of the bundle folders.
 var skillPathRE = regexp.MustCompile(`^(LICENSE(\.txt|\.md)?|(references|scripts|assets|examples|tests)/.+)$`)
@@ -128,6 +131,10 @@ func skillFolderFiles(ctx *cli.Context, folder string) (map[string]string, error
 		}
 		if !d.Type().IsRegular() || !skillPathRE.MatchString(rel) {
 			ctx.Warn("skipped %s: supporting files go under references/, assets/, examples/, tests/ or scripts/", rel)
+			return nil
+		}
+		if info, err := d.Info(); err == nil && info.Size() > maxSkillFileBytes {
+			ctx.Warn("skipped %s: supporting files can be up to 512 KiB", rel)
 			return nil
 		}
 		data, err := os.ReadFile(path)

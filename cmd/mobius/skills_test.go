@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/deepnoodle-ai/wonton/assert"
@@ -132,6 +133,7 @@ func TestSkillsImportFolderSendsSupportingFiles(t *testing.T) {
 	write("notes.txt", "not part of the bundle")
 	write("assets/logo.png", "\x89PNG\x00\x01")
 	write(".git/config", "[core]")
+	write("references/huge.md", strings.Repeat("x", 512*1024+1))
 
 	for _, arg := range []string{dir, filepath.Join(dir, "SKILL.md")} {
 		got = nil
@@ -149,6 +151,7 @@ func TestSkillsImportFolderSendsSupportingFiles(t *testing.T) {
 		}, got["files"])
 		assert.Contains(t, result.Stderr, "skipped notes.txt")
 		assert.Contains(t, result.Stderr, "skipped assets/logo.png")
+		assert.Contains(t, result.Stderr, "skipped references/huge.md")
 	}
 }
 
