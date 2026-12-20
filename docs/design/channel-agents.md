@@ -252,7 +252,10 @@ server provides it.
    for `no_reply`, `failed` and `declined`. Together they let the person who
    addressed the agent see whether it answered, chose not to, or failed.
 
-With 1–3, the only local state is the credential.
+With 1–3, the credential is the only local state the helper needs to be
+correct. A rerun handler's reply then resolves to the stored message. The
+finished-wake record stays as a saving: it keeps a restart from running
+handlers (and paying for model calls) a second time.
 
 ## Testing
 
