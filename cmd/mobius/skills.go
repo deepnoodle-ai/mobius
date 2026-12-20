@@ -2,6 +2,12 @@ package main
 
 import (
 	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/wonton/cli"
 
@@ -11,13 +17,15 @@ import (
 // registerSkillImportCommands adds the skill import command. It is
 // hand-written (the generator skips importSkill) so it takes the skill
 // document itself as its argument — a Claude Code or Dive-style markdown
-// file, sent verbatim — instead of a JSON request body wrapping it.
+// file, sent verbatim — instead of a JSON request body wrapping it. Given a
+// skill folder, or a SKILL.md inside one, it also sends the folder's
+// supporting files.
 func registerSkillImportCommands(app *cli.App) {
 	importFlags := []cli.Flag{
 		cli.String("name", "").Help("Override the skill name derived from the document."),
 		cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 	}
-	docArg := &cli.Arg{Name: "path", Description: "Skill document path (markdown, optionally with YAML frontmatter), or '-' for stdin.", Required: true}
+	docArg := &cli.Arg{Name: "path", Description: "Skill folder, skill document path (markdown, optionally with YAML frontmatter), or '-' for stdin.", Required: true}
 
 	app.Group("skills").Command("import").
 		Description("Import skill").
@@ -46,9 +54,19 @@ func registerSkillImportCommands(app *cli.App) {
 
 // skillImportBody reads the skill document named by the path argument ('-'
 // for stdin) verbatim — no --var substitution, no JSON/YAML parsing — and
-// wraps it in the import request.
+// wraps it in the import request. A folder, or a file named SKILL.md, is a
+// skill folder: its supporting files ride along in the request.
 func skillImportBody(ctx *cli.Context) (*api.ImportSkillRequest, error) {
 	path := ctx.Arg(0)
+	folder := ""
+	if path != "-" {
+		if info, err := os.Stat(path); err == nil && info.IsDir() {
+			folder = path
+			path = filepath.Join(path, "SKILL.md")
+		} else if filepath.Base(path) == "SKILL.md" {
+			folder = filepath.Dir(path)
+		}
+	}
 	data, _, err := readBodyBytes(ctx, path)
 	if err != nil {
 		return nil, err
@@ -61,5 +79,70 @@ func skillImportBody(ctx *cli.Context) (*api.ImportSkillRequest, error) {
 		name := ctx.String("name")
 		body.Name = &name
 	}
+	if folder != "" {
+		files, err := skillFolderFiles(ctx, folder)
+		if err != nil {
+			return nil, err
+		}
+		if len(files) > 0 {
+			body.Files = &files
+		}
+	}
 	return body, nil
+}
+
+// skillPathRE matches the supporting-file paths the server accepts: a root
+// LICENSE file, or a file under one of the bundle folders.
+var skillPathRE = regexp.MustCompile(`^(LICENSE(\.txt|\.md)?|(references|scripts|assets|examples|tests)/.+)$`)
+
+// skillFolderFiles collects a skill folder's supporting text files, keyed by
+// slash-separated path relative to the folder. Hidden entries (.git,
+// .DS_Store) are ignored. Other files the server would refuse — outside the
+// bundle folders, or not UTF-8 text — are skipped with a warning; the server
+// enforces the count and size limits.
+func skillFolderFiles(ctx *cli.Context, folder string) (map[string]string, error) {
+	files := map[string]string{}
+	err := filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if path == folder {
+			return nil
+		}
+		if strings.HasPrefix(d.Name(), ".") {
+			if d.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if d.IsDir() {
+			return nil
+		}
+		rel, err := filepath.Rel(folder, path)
+		if err != nil {
+			return err
+		}
+		rel = filepath.ToSlash(rel)
+		if rel == "SKILL.md" {
+			return nil
+		}
+		if !d.Type().IsRegular() || !skillPathRE.MatchString(rel) {
+			ctx.Warn("skipped %s: supporting files go under references/, assets/, examples/, tests/ or scripts/", rel)
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return fmt.Errorf("read %s: %w", path, err)
+		}
+		if !utf8.Valid(data) || strings.ContainsRune(string(data), 0) {
+			ctx.Warn("skipped %s: only UTF-8 text files can be imported", rel)
+			return nil
+		}
+		files[rel] = string(data)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return files, nil
 }

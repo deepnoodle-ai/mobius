@@ -54,7 +54,12 @@ def test_skill_lifecycle_routes() -> None:
         seen.append((request.method, request.url.path))
         if request.method == "GET" and request.url.path == "/v1/skills":
             assert "include_system" not in request.url.params
-            return httpx.Response(200, json={"items": [_skill()]})
+            if "cursor" not in request.url.params:
+                return httpx.Response(
+                    200, json={"items": [_skill()], "next_cursor": "c2"}
+                )
+            assert request.url.params["cursor"] == "c2"
+            return httpx.Response(200, json={"items": [_skill("skill_2")]})
         if request.method == "POST":
             assert json.loads(request.content)["name"] == "Pull request review"
             return httpx.Response(201, json=_skill())
@@ -68,7 +73,7 @@ def test_skill_lifecycle_routes() -> None:
 
     client = _client_with(handler)
     page = client.list_skills()
-    assert page.items[0].id == "skill_1"
+    assert [s.id for s in page.items] == ["skill_1", "skill_2"]
     req = SkillRequest(
         name="Pull request review",
         instructions="Check the diff and leave concise findings.",
@@ -79,8 +84,8 @@ def test_skill_lifecycle_routes() -> None:
     client.delete_skill("skill_1")
     client.close()
 
-    assert [p for _, p in seen[2:]] == ["/v1/skills/skill_1"] * 3
-    assert [m for m, _ in seen[2:]] == ["GET", "PUT", "DELETE"]
+    assert [p for _, p in seen[3:]] == ["/v1/skills/skill_1"] * 3
+    assert [m for m, _ in seen[3:]] == ["GET", "PUT", "DELETE"]
 
 
 def test_import_sends_document_verbatim() -> None:
@@ -92,10 +97,20 @@ def test_import_sends_document_verbatim() -> None:
         return httpx.Response(201, json=_skill())
 
     client = _client_with(handler)
-    skill = client.import_skill(SKILL_DOC, name="Pull request review")
+    skill = client.import_skill(
+        SKILL_DOC,
+        name="Pull request review",
+        files={"references/style.md": "Be brief."},
+    )
     client.close()
 
-    assert bodies == [{"content": SKILL_DOC, "name": "Pull request review"}]
+    assert bodies == [
+        {
+            "content": SKILL_DOC,
+            "name": "Pull request review",
+            "files": {"references/style.md": "Be brief."},
+        }
+    ]
     assert skill.source == "custom"
 
 

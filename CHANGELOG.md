@@ -10,6 +10,27 @@ the minor version.
 
 ## [Unreleased]
 
+Breaking: `ImportSkill` in Go takes `*ImportSkillOptions` (with `Name` and
+`Files`) in place of a name string, and `ListSkills` takes
+`*ListSkillsOptions`.
+
+### Added
+
+- Synced `openapi.yaml` with `mobius-cloud` `main`:
+  - Skills carry a `bundle` of supporting files and Agent Skills frontmatter
+    (`mobius skills create` and `update` take `--bundle`).
+  - Routines take `required_skill_ids`, skills loaded before each turn
+    (`--required-skill-ids`).
+  - Skill lists are paged (`mobius skills list --limit --cursor`).
+- `mobius skills import` takes a skill folder, or the `SKILL.md` inside one,
+  and sends its supporting files. The import helpers in all three SDKs take
+  `files`.
+
+### Fixed
+
+- `ListSkills` in all three SDKs follows every page, so orgs with more than
+  one page of skills get all of them.
+
 ## [0.14.0] - 2026-12-18
 
 Breaking: the action-invocations filter is now `computer_id` (was

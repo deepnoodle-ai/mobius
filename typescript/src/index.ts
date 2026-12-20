@@ -30,6 +30,7 @@ export type {
   ListPrincipalsOptions,
   ListRoleAssignmentsOptions,
   ListRolesOptions,
+  ListSkillsOptions,
   ListSessionMessagesOptions,
   ListAgentMemoryChangesOptions,
   ListAgentMemoryEntriesOptions,
