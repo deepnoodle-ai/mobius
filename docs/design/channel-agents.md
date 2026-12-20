@@ -67,8 +67,11 @@ There are two ways to write a handler, and the helper supports both:
   `expected`. Nothing waits in memory, so a restart loses nothing.
 - **Sequential.** The handler awaits `msg.ask(...)` and gets the answer
   back in the same call. While it waits, it gives up its thread lock and
-  concurrency slot. If the process restarts, the answer arrives as a new
-  message, as in the stateless style.
+  concurrency slot. It survives a restart: the waiting wake replays, the
+  handler runs again from the top, its posts resend under the same keys,
+  and `ask` returns the answer in that same call (stored if it arrived
+  while the process was down). Code before an `ask` reruns, so it should
+  be free of side effects.
 
 **Python**
 
@@ -158,13 +161,19 @@ func run(ctx context.Context) error {
   - An optional `timeout` returns nothing when it passes, so an unanswered
     question doesn't hold acks for ever. A later answer arrives as a new
     message.
-- **Crash-safe posting.** The helper stores each reply's key and body
-  locally (an outbox) before posting, and deletes it once the post
-  succeeds.
-  - A replayed wake whose reply is in the outbox posts the stored body
-    under the stored key, without running the handler again. A model that
-    would write different text the second time can't cause a
-    `409 idempotency_key_reused`.
+  - A name that resolves to nobody (unknown or revoked, listed in the
+    post's `unresolved_mentions`) makes `ask` raise rather than wait for
+    an answer that can't come.
+- **Crash-safe posting.** The helper stores each post's key and body
+  locally (an outbox) before posting, and adds the stored post once the
+  server accepts it. The entry is kept until the wake finishes, not
+  deleted when the post succeeds.
+  - A replayed wake reruns its handler, and each post in it finds its
+    entry under the same key. A post the server accepted returns the
+    stored message without a request; one not yet accepted resends the
+    stored body. A model that writes different text the second time can't
+    cause a `409 idempotency_key_reused`, which it would if the entry went
+    at post time.
   - A post that fails with no answer, a timeout, a 5xx or a 429 is retried
     with the same key and body, with backoff capped at one minute.
     - Retries have no limit: an outage pauses this channel's acks until it

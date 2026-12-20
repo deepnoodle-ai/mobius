@@ -226,10 +226,14 @@ class FakeMobius:
         )
         self.keys[key] = (fp, m)
         self.post_log.append((key, 201))
+        unresolved = [r.lstrip("@") for r in body.get("to", []) + body.get("expects_reply_from", []) if not self.resolve([r])]
         if self.crash_after_key and key.endswith(self.crash_after_key):
             self.crash_after_key = None
             raise Crash(key)  # the server stored the post; the agent dies before it learns so
-        return httpx.Response(201, json={**m, **({"reply_candidates": candidates} if candidates else {})})
+        extra = {"reply_candidates": candidates} if candidates else {}
+        if structured:
+            extra["unresolved_mentions"] = list(dict.fromkeys(unresolved))
+        return httpx.Response(201, json={**m, **extra})
 
     def _stream(self) -> httpx.Response:
         q: asyncio.Queue[dict[str, Any] | None] = asyncio.Queue()
@@ -655,3 +659,25 @@ async def test_ask_timeout_returns_none_and_releases_acks(h: Harness) -> None:
     await until(lambda: len(h.fake.posts_by(WREN)) == 3, "reply to the late answer")
     assert h.fake.posts_by(WREN)[2]["body"] == "late answer: migrate"
     assert turns[1] == ("migrate", q["id"])
+
+
+@pytest.mark.asyncio
+async def test_ask_of_an_unknown_name_raises_instead_of_waiting(h: Harness) -> None:
+    errors = []
+
+    async def handle(msg: AgentMessage):
+        if "typo" in msg.text:
+            try:
+                await msg.ask("@nobody", "Pin or migrate?")
+            except ValueError as exc:
+                errors.append(str(exc))
+                raise
+        return "fine"
+
+    await h.start(h.agent(handle))
+    first, _ = h.fake.create(SAM, "@wren typo")
+    later, _ = h.fake.create(SAM, "@wren next")
+    await until(lambda: h.fake.acks and h.fake.acks[-1][0] == later["id"], "acks resume past the failed ask")
+    assert errors and "'nobody' names nobody" in errors[0]
+    assert h.fake.post_bodies[0]["expects_reply_from"] == ["nobody"]
+    assert [p["body"] for p in h.fake.posts_by(WREN)] == ["Pin or migrate?", "fine"]

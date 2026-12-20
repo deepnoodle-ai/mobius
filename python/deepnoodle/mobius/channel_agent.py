@@ -31,10 +31,9 @@ acks only finished wakes, and never one at or past the oldest wake still
 running (an ``ask`` can keep a turn open for hours). Finished wakes are
 recorded, so a replayed wake never runs its handler twice.
 
-The new message fields (``to``, ``expects_reply_from``, ``reply_to``,
-``agent_wakes[].in_reply_to``, ``expected``, ``admitted_as``) are read and
-written as raw JSON rather than through the generated models, so this module
-works against servers that send them before the models are regenerated.
+Messages are handled as the JSON the API sends (``AgentMessage.raw`` keeps
+it whole), and the outbox stores each post's exact JSON body, so a resend is
+byte-for-byte the first request.
 """
 
 from __future__ import annotations
@@ -114,7 +113,10 @@ class PostedMessage:
     """A message the agent posted: its ID, sequence and thread.
 
     ``expects_reply_from`` and ``reply_candidates`` are as the server stored
-    and returned them.
+    and returned them. ``unresolved_mentions`` lists the entries of ``to`` or
+    ``expects_reply_from`` that named nobody in the channel; the server sends
+    it only in the answer to the first request, not to a repeat; ``repeat``
+    says the server returned a post it already held under this key.
     """
 
     id: str
@@ -122,6 +124,8 @@ class PostedMessage:
     thread_id: str
     expects_reply_from: list[str] = field(default_factory=list)
     reply_candidates: list[str] = field(default_factory=list)
+    unresolved_mentions: list[str] = field(default_factory=list)
+    repeat: bool = False
 
 
 #: Who to ask: a handle (with or without ``@``), a principal ID, or an author.
@@ -190,6 +194,10 @@ class AgentMessage:
         handler call. With ``wait=False``, posts and returns the posted
         question; the answer arrives later as a new handler call with
         ``in_reply_to`` set to the question's ID.
+
+        Raises ``ValueError`` when ``who`` names nobody in the channel (an
+        unknown or revoked name), rather than waiting for an answer that
+        can't come. The question is posted all the same.
         """
         return await self._agent._ask(self, who, text, wait=wait, timeout=timeout)
 
@@ -586,6 +594,8 @@ class ChannelAgent:
                     "thread_id": _thread_of(m),
                     "expects_reply_from": m.get("expects_reply_from") or [],
                     "reply_candidates": m.get("reply_candidates") or [],
+                    "unresolved_mentions": m.get("unresolved_mentions") or [],
+                    "repeat": r.status_code == 200,
                 }
                 self._persist()
                 return _posted(entry["result"])
@@ -638,6 +648,7 @@ class ChannelAgent:
             posted = await self._post(key, msg.channel_id, payload)
             if posted is None:
                 raise _lost_question(key)
+            _check_resolved(posted, target)
             return posted
         asks = self._state["asks"]
         ask = asks.get(key)
@@ -657,6 +668,7 @@ class ChannelAgent:
             ask["question"] = posted.id
             ask["asked"] = posted.expects_reply_from or [target]
             self._persist()
+        _check_resolved(posted, target)
         await self._release_early()
         if "answer" not in ask:
             fut: asyncio.Future[None] = asyncio.get_running_loop().create_future()
@@ -958,7 +970,21 @@ def _posted(result: dict[str, Any] | None) -> PostedMessage | None:
         thread_id=result["thread_id"],
         expects_reply_from=list(result.get("expects_reply_from") or []),
         reply_candidates=list(result.get("reply_candidates") or []),
+        unresolved_mentions=list(result.get("unresolved_mentions") or []),
+        repeat=bool(result.get("repeat")),
     )
+
+
+def _check_resolved(posted: PostedMessage, target: str) -> None:
+    """Raise when the asked name resolved to nobody, so no answer can come.
+
+    The first answer lists it in ``unresolved_mentions``. A repeat (after a
+    crash lost the first answer) omits that list, but the stored
+    ``expects_reply_from`` then holds nobody.
+    """
+    unresolved = {u.lower().removeprefix("@") for u in posted.unresolved_mentions}
+    if target.lower() in unresolved or (posted.repeat and not posted.expects_reply_from):
+        raise ValueError(f"ask: {target!r} names nobody in this channel, so no answer can arrive")
 
 
 def _retryable(status: int) -> bool:
