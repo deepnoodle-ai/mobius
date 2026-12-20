@@ -75,6 +75,14 @@ from .client import (
     TranscriptWatcher,
     TurnTranscript,
 )
+from .channel_agent import (
+    AgentMessage,
+    ChannelAgent,
+    ChannelAgentStopped,
+    MessageAuthor,
+    MessageHandler,
+    PostedMessage,
+)
 from .errors import AuthRevokedError, MobiusAPIError, RateLimitError, WorkerInstanceConflictError
 from .retry import RetryingTransport
 from .transcript import (
@@ -135,6 +143,12 @@ from .worker import (
 )
 
 __all__ = [
+    "AgentMessage",
+    "ChannelAgent",
+    "ChannelAgentStopped",
+    "MessageAuthor",
+    "MessageHandler",
+    "PostedMessage",
     "Action",
     "ActionCatalogEntry",
     "ActionContext",

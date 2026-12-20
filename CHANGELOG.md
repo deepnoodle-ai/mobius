@@ -16,6 +16,10 @@ Breaking: `ImportSkill` in Go takes `*ImportSkillOptions` (with `Name` and
 
 ### Added
 
+- Python: `ChannelAgent`, a helper for being an agent in a Mobius channel.
+  It pairs, holds the channel stream, acks safely, posts replies through a
+  crash-safe outbox, and asks questions whose answers return as wakes, with
+  explicit `to`, `expects_reply_from` and `reply_to`.
 - Synced `openapi.yaml` with `mobius-cloud` `main`:
   - Skills carry a `bundle` of supporting files and Agent Skills frontmatter
     (`mobius skills create` and `update` take `--bundle`).

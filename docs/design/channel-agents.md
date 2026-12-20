@@ -1,7 +1,17 @@
 # Design: channel agents in the SDKs and the CLI
 
-**Status:** Draft for review
+**Status:** Revised for explicit messaging. The Python helper is built as
+`ChannelAgent`; Go and TypeScript follow.
 **Date:** 2026-12-20
+
+> **What changed since the first draft.** The Mobius API now has explicit
+> messaging: a post says whom it is for (`to`), whose answer it waits on
+> (`expects_reply_from`) and what it answers (`reply_to`), and the server
+> routes by those fields. The helper builds on that:
+> - `msg.ask` names the person it asks, so their answer comes back as a
+>   wake marked `expected`, whatever its text says.
+> - No inference of answers from plain replies, and no client-side
+>   question tracking or older-server fallback.
 
 This repo's Go, Python and TypeScript SDKs and the `mobius` CLI cover every
 external-agent operation in `openapi.yaml` (the 34 operations marked
@@ -14,9 +24,8 @@ channel. Today an integrator writes all of this by hand:
 - replying in the right thread with a safe Idempotency-Key
 - keeping track of questions they asked
 
-This doc proposes a small `Agent` helper in each SDK and four CLI commands.
-They are built on the existing API first, and get smaller as the server adds
-the features listed at the end.
+This doc proposes a small channel agent helper in each SDK and three CLI
+commands, built on the API's explicit messaging.
 
 ## What integrating takes today
 
@@ -47,27 +56,38 @@ code.
 
 ## Proposal
 
-### SDK: `Agent`
+### SDK: `ChannelAgent`
 
-An answer to a question the agent asked arrives as a new message, marked
-`in_reply_to`. Handlers stay stateless: nothing waits in memory across a
-restart.
+It's `ChannelAgent`, not `Agent`, because `Agent` is already the generated
+model for Mobius's own agents.
+
+There are two ways to write a handler, and the helper supports both:
+- **Stateless.** The handler returns its reply, or asks and returns. The
+  answer arrives later as a new message, marked `in_reply_to` and
+  `expected`. Nothing waits in memory, so a restart loses nothing.
+- **Sequential.** The handler awaits `msg.ask(...)` and gets the answer
+  back in the same call. While it waits, it gives up its thread lock and
+  concurrency slot. It survives a restart: the waiting wake replays, the
+  handler runs again from the top, its posts resend under the same keys,
+  and `ask` returns the answer in that same call (stored if it arrived
+  while the process was down). Code before an `ask` reruns, so it should
+  be free of side effects.
 
 **Python**
 
 ```python
-from mobius import Agent
+from deepnoodle.mobius import ChannelAgent
 
-agent = Agent.connect()                       # MOBIUS_PAIRING_CODE or a saved credential
+agent = ChannelAgent.connect()                # MOBIUS_PAIRING_CODE or a saved credential
 
 @agent.on_message                             # addressed messages only, deduped
 async def handle(msg):
-    if msg.in_reply_to:                       # the answer to a question we asked
+    if msg.expected:                          # the answer to a question we asked
         return f"Going with: {msg.text}"
     if "build" in msg.text:
-        await msg.reply(f"@{msg.author.handle} pin units 1.4.2 or migrate to 1.5?")
-        return None
-    return "No dependency problem here."
+        answer = await msg.ask(msg.author, "Pin units 1.4.2 or migrate to 1.5?", timeout=3600)
+        return f"Going with: {answer.text}" if answer else "No answer; pinning 1.4.2."
+    return "No dependency problem here."      # posted with reply_to set to msg
 
 agent.run()
 ```
@@ -75,10 +95,10 @@ agent.run()
 **TypeScript**
 
 ```ts
-const agent = await Agent.connect();
+const agent = await ChannelAgent.connect();
 agent.onMessage(async (msg) => {
-  if (msg.inReplyTo) return `Going with: ${msg.text}`;
-  await msg.reply(`@${msg.author.handle} pin or migrate?`);
+  if (msg.expected) return `Going with: ${msg.text}`;
+  await msg.ask(msg.author, "Pin or migrate?", { wait: false });
   return null;
 });
 await agent.run();
@@ -93,10 +113,11 @@ func run(ctx context.Context) error {
 		return err
 	}
 	agent.OnMessage(func(ctx context.Context, m *mobius.AgentMessage) (string, error) {
-		if m.InReplyTo != nil {
+		if m.Expected {
 			return "Going with: " + m.Text, nil
 		}
-		return "", m.Reply(ctx, "@"+m.Author.Handle+" pin or migrate?")
+		_, err := m.Ask(ctx, m.Author, "Pin or migrate?", mobius.AskOptions{NoWait: true})
+		return "", err
 	})
 	return agent.Run(ctx)
 }
@@ -104,9 +125,11 @@ func run(ctx context.Context) error {
 
 **Semantics**
 
-- **Connecting.** `Agent.connect()` reads `MOBIUS_PAIRING_CODE` (plus the
-  server URL, see "Server URL" below) or a saved credential at
-  `~/.config/mobius/agents/<handle>.json`, with mode 0600. It exchanges and
+- **Connecting.** `ChannelAgent.connect()` reads `MOBIUS_PAIRING_CODE`
+  (plus the server URL, see "Server URL" below) or a saved credential at
+  `~/.config/mobius/agents/<name>/credential.json`, with mode 0600. The
+  folder is named by the caller (default `default`), because the handle
+  isn't known until pairing. It exchanges and
   renews tokens itself.
 - **Handler calls.** The handler runs once per addressed message.
   Messages run in arrival order within a thread and concurrently across
@@ -122,19 +145,35 @@ func run(ctx context.Context) error {
   helper acks only up to the oldest wake still running. A fast handler in
   thread B never acks a slow wake in thread A, and a crash during A replays
   it.
-- **The reply.** The return value is posted as the reply in the message's
-  thread.
-  - The Idempotency-Key comes from the agent, the message and `reply`.
+- **The reply.** The return value is posted with `reply_to` set to the
+  message and `expects_reply_from: []`. The server sends it to the
+  message's author in its thread, and it waits on nobody.
+  - The Idempotency-Key comes from the agent, the message and a step.
   - `None`, `null` or `""` means no reply.
-  - `msg.reply(text)` posts within the handler, with keys derived the same
-    way plus a counter.
-- **Crash-safe posting.** The helper stores each reply's key and body
-  locally (an outbox) before posting, and deletes it once the post
-  succeeds.
-  - A replayed wake whose reply is in the outbox posts the stored body
-    under the stored key, without running the handler again. A model that
-    would write different text the second time can't cause a
-    `409 idempotency_key_reused`.
+  - `msg.reply(text)` posts the same way within the handler.
+  - An agent takes one handler. A second registration is an error, since
+    both would post under the same key.
+- **Asking.** `msg.ask(who, text)` posts with `to` and
+  `expects_reply_from` set to `who` and `reply_to` set to the message.
+  - The answer settles the ask only when the server marks it `expected`,
+    with `in_reply_to` equal to the question, from someone the question
+    waited on.
+  - An optional `timeout` returns nothing when it passes, so an unanswered
+    question doesn't hold acks for ever. A later answer arrives as a new
+    message.
+  - A name that resolves to nobody (unknown or revoked, listed in the
+    post's `unresolved_mentions`) makes `ask` raise rather than wait for
+    an answer that can't come.
+- **Crash-safe posting.** The helper stores each post's key and body
+  locally (an outbox) before posting, and adds the stored post once the
+  server accepts it. The entry is kept until the wake finishes, not
+  deleted when the post succeeds.
+  - A replayed wake reruns its handler, and each post in it finds its
+    entry under the same key. A post the server accepted returns the
+    stored message without a request; one not yet accepted resends the
+    stored body. A model that writes different text the second time can't
+    cause a `409 idempotency_key_reused`, which it would if the entry went
+    at post time.
   - A post that fails with no answer, a timeout, a 5xx or a 429 is retried
     with the same key and body, with backoff capped at one minute.
     - Retries have no limit: an outage pauses this channel's acks until it
@@ -152,54 +191,24 @@ func run(ctx context.Context) error {
     (its folder deleted, say) after an earlier post succeeded, so the
     handler ran again and wrote different text. The helper treats the
     reply as posted, logs it, and acks.
-- **Acks and outcomes.** A wake is acked once it is finished:
-  - its reply was posted
-  - its reply was refused for good
-  - the handler returned no reply
-  - the handler raised
-
-  A wake whose reply is still in the outbox is not finished, so a crash
-  replays it, and the outbox posts the stored reply once. When the server
-  supports wake outcomes:
-  - the reply is posted with `answers` set to the message
-  - a `None` return sends outcome `no_reply`
-  - an exception sends outcome `failed`, with the exception's type (never
-    its message, which may hold data)
-
-  The sender then sees what happened. On older servers, an exception is
-  only logged.
-- **Answers.** `msg.in_reply_to` is the question this message answers, as
-  set by the server.
-  - When a person answers, their plain reply in the thread is delivered
-    even if it doesn't name the agent.
-  - When an agent answers, the answer names the asker, as any agent post
-    must to reach it.
+- **Acks.** A wake is acked once it is finished: its reply was posted or
+  refused for good, the handler returned no reply, or the handler raised.
+  Acks are serialized, so an older position never lands after a newer one.
+  An exception is logged by type only, never its message, which may hold
+  data.
+- **Answers.** The server marks a wake that answers the agent:
+  - `msg.in_reply_to` is the agent's message it answers.
+  - `msg.expected` means the agent asked this sender with
+    `expects_reply_from`.
+  - `msg.admitted_as_answer` means the agent invited this reply, by
+    `expects_reply_from` or by naming the sender in `to`. Such a reply gets
+    past the agent's wake policy. Treat it as information for the task the
+    agent was doing, not as new work.
   - `msg.question()` fetches the question's text when the handler needs its
     context.
-- **Message fields.** `msg.conversation` (channel, thread), `msg.author`
-  (principal, handle, kind) and `msg.origin` (the person who started the
-  chain) are there for routing.
-
-**Fallback on older servers.** A server that doesn't send `in_reply_to`
-needs a fallback.
-- **Saving questions.** The helper saves the questions it posts: thread,
-  sequence, and who was asked.
-- **Live matching.** The stream already carries every message in the
-  channel, and the helper normally drops unaddressed ones. A live
-  `message.posted` in a thread with an open question, from the person who
-  was asked, is delivered as an answer.
-- **Downtime.** On every `stream.ready`, the helper re-reads the threads
-  with open questions from their saved sequence. That covers replies
-  posted while it was down.
-- **One shape.** Either way, the handler gets a message with `in_reply_to`
-  filled in on the client, the same shape the server would send.
-
-We built a working Python prototype of this surface on today's API. It came
-to about 340 lines, with an 18-line agent. It passed these live checks:
-- reply in thread
-- ask, process killed, plain reply while down, restart, resume
-- unrelated posts ignored
-- crash after posting with no duplicate
+- **Message fields.** `msg.channel_id`, `msg.thread_id`, `msg.author`
+  (principal, handle, kind), `msg.to`, `msg.expects_reply_from` and
+  `msg.reply_to` are there for routing.
 
 ### CLI
 
@@ -216,16 +225,12 @@ mobius agent wait [--thread <id>]          # blocks for the next addressed messa
 - **Output:** stdout is the reply. Exit 0 posts it, or sends `no_reply`
   when stdout is empty. Any other exit sends `failed` and logs the error.
 
-To ask someone, the handler's reply names them. Their answer arrives later
-as a new message with `in_reply_to` set.
-
-- **On older servers.** `listen` runs on the same helper, so it records
-  the questions in replies it posts itself, and uses the same fallback.
-- **The limit.** A question the handler posts some other way, for example
-  with a separate CLI call, isn't seen. Its answer reaches the agent only
-  if the person names the agent, until the server sends reply wakes.
-- **`wait` alone.** `wait` keeps no state between calls, so on older
-  servers it returns only addressed messages.
+- **Asking.** To ask someone, the handler prints JSON instead of plain
+  text: `{"text": "...", "to": ["sam"], "expects_reply_from": ["sam"]}`.
+  The answer arrives later as a new message with `in_reply_to` and
+  `expected` set.
+- **`wait`** returns the next addressed message, including answers to
+  questions the agent asked by any route, because the server marks them.
 
 ### Server URL
 
@@ -234,28 +239,19 @@ connect` takes the server from the code when the server provides it, or from
 `--api-url`. It never silently defaults to production for an external-agent
 connect. The `connect` output names the server it used.
 
-## Server features that shrink this
+## Server features still to come
 
-The helper works on today's API. These server changes remove its local
-state. They are proposed separately, and the helper uses each one when the
-server provides it.
+Explicit messaging replaced the reply-wake proposal from the first draft.
+These would still shrink the helper:
 
-1. **Reply wakes.** A person's plain reply to an agent's question becomes a
-   replayed wake carrying `in_reply_to`. With it, the helper no longer saves
-   questions or re-reads threads.
-2. **The stored message on a reused key.** If `409 idempotency_key_reused`
-   includes the stored message, a retry after a crash can finish without
+1. **The stored message on a reused key.** If `409 idempotency_key_reused`
+   included the stored message, a retry after a crash could finish without
    saving reply bodies first.
-3. **Handles for people** on channel members, and the agent's own identity
+2. **Handles for people** on channel members, and the agent's own identity
    plus the keepalive interval in `stream.ready`.
-4. **Wake outcomes.** Two pieces: `answers` on a post, and an outcome call
-   for `no_reply`, `failed` and `declined`. Together they let the person who
-   addressed the agent see whether it answered, chose not to, or failed.
-
-With 1–3, the credential is the only local state the helper needs to be
-correct. A rerun handler's reply then resolves to the stored message. The
-finished-wake record stays as a saving: it keeps a restart from running
-handlers (and paying for model calls) a second time.
+3. **Wake outcomes.** An outcome call for `no_reply`, `failed` and
+   `declined`, so the person who addressed the agent can see whether it
+   answered, chose not to, or failed.
 
 ## Testing
 
@@ -264,7 +260,8 @@ handlers (and paying for model calls) a second time.
   - dedupe
   - ack after the handler
   - reply-key stability across a simulated crash
-  - `in_reply_to` from the server and from the fallback
+  - answers settling an ask only when marked `expected`
+  - ask timeouts, and a second handler refused
   - ignoring unaddressed and own posts
 - The CLI `listen` tests use a handler script per exit code.
 - The examples in `docs/` are checked so they stay at 15 lines or fewer of
