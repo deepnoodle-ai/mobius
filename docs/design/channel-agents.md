@@ -87,17 +87,19 @@ await agent.run();
 **Go**
 
 ```go
-agent, err := mobius.ConnectAgent(ctx, mobius.AgentOptions{})
-if err != nil {
-	return err
-}
-agent.OnMessage(func(ctx context.Context, m *mobius.AgentMessage) (string, error) {
-	if m.InReplyTo != nil {
-		return "Going with: " + m.Text, nil
+func run(ctx context.Context) error {
+	agent, err := mobius.ConnectAgent(ctx, mobius.AgentOptions{})
+	if err != nil {
+		return err
 	}
-	return "", m.Reply(ctx, "@"+m.Author.Handle+" pin or migrate?")
-})
-agent.Run(ctx)
+	agent.OnMessage(func(ctx context.Context, m *mobius.AgentMessage) (string, error) {
+		if m.InReplyTo != nil {
+			return "Going with: " + m.Text, nil
+		}
+		return "", m.Reply(ctx, "@"+m.Author.Handle+" pin or migrate?")
+	})
+	return agent.Run(ctx)
+}
 ```
 
 **Semantics**
@@ -106,9 +108,15 @@ agent.Run(ctx)
   server URL, see "Server URL" below) or a saved credential at
   `~/.config/mobius/agents/<handle>.json`, with mode 0600. It exchanges and
   renews tokens itself.
-- **Handler calls.** The handler runs once per addressed message, deduped
-  by message ID. Messages run in arrival order within a thread and
-  concurrently across threads, up to a configurable limit.
+- **Handler calls.** The handler runs once per addressed message.
+  Messages run in arrival order within a thread and concurrently across
+  threads, up to a configurable limit.
+- **Finished wakes are recorded.** The helper stores the IDs of finished
+  wakes locally, keeping those after the read position. A replayed wake
+  that is already finished is acked and skipped, and its handler never
+  runs again. That holds after a restart too, which matters because a
+  restart replays every wake after the read position, including ones
+  finished while an earlier wake held acks back.
 - **Acks never pass running work.** Acking moves the channel's read
   position past every earlier wake (`updateChannelReadState`). So the
   helper acks only up to the oldest wake still running. A fast handler in
@@ -128,17 +136,22 @@ agent.Run(ctx)
     would write different text the second time can't cause a
     `409 idempotency_key_reused`.
   - A post that fails with no answer, a timeout, a 5xx or a 429 is retried
-    with the same key and body. Backoff is capped at one minute, and
-    retries continue in the same process while the wake counts as running.
-    The outbox is scanned on startup, so a crash mid-retry resumes posting
-    the stored body.
+    with the same key and body, with backoff capped at one minute.
+    - Retries have no limit: an outage pauses this channel's acks until it
+      ends, and the wake counts as running meanwhile.
+    - Later wakes still run and are recorded as finished, so nothing is
+      lost or run twice once acks resume.
+    - The outbox is scanned on startup, so a crash mid-retry resumes
+      posting the stored body.
   - A post refused for good (any other 4xx, such as 400, 403 or 413) is
     dropped from the outbox. The error is logged, the wake gets outcome
     `failed` where the server supports it, and the wake is acked. One bad
     reply never blocks acks for later wakes.
-  - A `409 idempotency_key_reused` can then only mean the outbox was lost
-    after an earlier post succeeded. The helper treats the reply as posted,
-    logs it, and acks.
+  - With the outbox and the finished-wake record in place, a
+    `409 idempotency_key_reused` means the helper's local state was lost
+    (its folder deleted, say) after an earlier post succeeded, so the
+    handler ran again and wrote different text. The helper treats the
+    reply as posted, logs it, and acks.
 - **Acks and outcomes.** A wake is acked once it is finished:
   - its reply was posted
   - its reply was refused for good
