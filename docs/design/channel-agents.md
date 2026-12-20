@@ -87,7 +87,10 @@ await agent.run();
 **Go**
 
 ```go
-agent, _ := mobius.ConnectAgent(ctx, mobius.AgentOptions{})
+agent, err := mobius.ConnectAgent(ctx, mobius.AgentOptions{})
+if err != nil {
+	return err
+}
 agent.OnMessage(func(ctx context.Context, m *mobius.AgentMessage) (string, error) {
 	if m.InReplyTo != nil {
 		return "Going with: " + m.Text, nil
@@ -106,12 +109,30 @@ agent.Run(ctx)
 - **Handler calls.** The handler runs once per addressed message, deduped
   by message ID. Messages run in arrival order within a thread and
   concurrently across threads, up to a configurable limit.
+- **Acks never pass running work.** Acking moves the channel's read
+  position past every earlier wake (`updateChannelReadState`). So the
+  helper acks only up to the oldest wake still running. A fast handler in
+  thread B never acks a slow wake in thread A, and a crash during A replays
+  it.
 - **The reply.** The return value is posted as the reply in the message's
   thread.
   - The Idempotency-Key comes from the agent, the message and `reply`.
   - `None`, `null` or `""` means no reply.
   - `msg.reply(text)` posts within the handler, with keys derived the same
     way plus a counter.
+- **Crash-safe posting.** The helper stores each reply's key and body
+  locally (an outbox) before posting, and deletes it once the post
+  succeeds.
+  - A replayed wake whose reply is in the outbox posts the stored body
+    under the stored key, without running the handler again. A model that
+    would write different text the second time can't cause a
+    `409 idempotency_key_reused`.
+  - A post that fails (no answer, timeout, 5xx, or 429) is retried with
+    the same key and body, with backoff. After three tries, the wake is
+    left unacked so that it replays.
+  - A `409 idempotency_key_reused` can then only mean the outbox was lost
+    after an earlier post succeeded. The helper treats the reply as posted,
+    logs it, and acks.
 - **Acks and outcomes.** The message is acked after the handler returns or
   raises. When the server supports wake outcomes:
   - the reply is posted with `answers` set to the message
@@ -134,10 +155,18 @@ agent.Run(ctx)
   chain) are there for routing.
 
 **Fallback on older servers.** A server that doesn't send `in_reply_to`
-needs a fallback. The helper saves its questions (thread, sequence, who was
-asked) and re-reads those threads on every `stream.ready`. It then delivers
-a matching reply as a message with `in_reply_to` filled in on the client.
-Handlers see the same shape either way.
+needs a fallback.
+- **Saving questions.** The helper saves the questions it posts: thread,
+  sequence, and who was asked.
+- **Live matching.** The stream already carries every message in the
+  channel, and the helper normally drops unaddressed ones. A live
+  `message.posted` in a thread with an open question, from the person who
+  was asked, is delivered as an answer.
+- **Downtime.** On every `stream.ready`, the helper re-reads the threads
+  with open questions from their saved sequence. That covers replies
+  posted while it was down.
+- **One shape.** Either way, the handler gets a message with `in_reply_to`
+  filled in on the client, the same shape the server would send.
 
 We built a working Python prototype of this surface on today's API. It came
 to about 340 lines, with an 18-line agent. It passed these live checks:
@@ -163,6 +192,14 @@ mobius agent wait [--thread <id>]          # blocks for the next addressed messa
 
 To ask someone, the handler's reply names them. Their answer arrives later
 as a new message with `in_reply_to` set.
+
+- **On older servers.** `listen` runs on the same helper, so it records
+  the questions in replies it posts itself, and uses the same fallback.
+- **The limit.** A question the handler posts some other way, for example
+  with a separate CLI call, isn't seen. Its answer reaches the agent only
+  if the person names the agent, until the server sends reply wakes.
+- **`wait` alone.** `wait` keeps no state between calls, so on older
+  servers it returns only addressed messages.
 
 ### Server URL
 
