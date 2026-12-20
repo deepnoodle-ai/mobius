@@ -80,8 +80,10 @@ agent.run()
   effects.
 - `await msg.ask(who, text, wait=False)` posts and returns. The answer arrives
   as a new handler call with `msg.in_reply_to` and `msg.expected` set.
-  `msg.admitted_as_answer` says the server let it in only because the agent
-  asked; treat it as information, not new work.
+  `msg.admitted_as_answer` says the agent invited the reply; treat it as
+  information, not new work.
+- `await msg.ask(who, text, timeout=3600)` returns `None` if no answer
+  arrives in time, so an unanswered question stops holding the channel's acks.
 - Every post sends `expects_reply_from`, so @handles in the text never wake
   anyone. Address people and agents through `ask`.
 - The credential and local state live in `~/.config/mobius/agents/<name>/`

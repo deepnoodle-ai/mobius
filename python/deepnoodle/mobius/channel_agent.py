@@ -136,9 +136,10 @@ class AgentMessage:
 
     ``in_reply_to`` is set when the message replies to one of this agent's own
     messages, ``expected`` when it is the answer that message waited for, and
-    ``admitted_as_answer`` when the server let it in only because the agent
-    invited it. Treat an admitted answer as information for the task that
-    asked, not as a request to start new work.
+    ``admitted_as_answer`` when the server let it in because the agent invited
+    it (the server marks every invited reply, whether or not the wake policy
+    would also have admitted the poster). Treat an admitted answer as
+    information for the task that asked, not as a request to start new work.
     """
 
     def __init__(self, agent: ChannelAgent, raw: dict[str, Any]) -> None:
@@ -175,16 +176,22 @@ class AgentMessage:
         key = self._step("reply")
         return await self._agent._post(key, self.channel_id, _reply_payload(self, text))
 
-    async def ask(self, who: Who, text: str, *, wait: bool = True) -> AgentMessage | PostedMessage:
+    async def ask(
+        self, who: Who, text: str, *, wait: bool = True, timeout: float | None = None
+    ) -> AgentMessage | PostedMessage | None:
         """Ask ``who`` a question in reply to this message.
 
         With ``wait=True`` (the default), returns the answer: the first reply
         from ``who`` that the server marks as the answer to this question. It
-        survives a restart (see the module docs). With ``wait=False``, posts
-        and returns the posted question; the answer arrives later as a new
-        handler call with ``in_reply_to`` set to the question's ID.
+        survives a restart (see the module docs). A waiting ask holds the
+        channel's acks, so pass ``timeout`` (seconds, counted from the first
+        time this ask was posted, across restarts) to return ``None`` once it
+        passes and let the turn finish; a later answer then arrives as a new
+        handler call. With ``wait=False``, posts and returns the posted
+        question; the answer arrives later as a new handler call with
+        ``in_reply_to`` set to the question's ID.
         """
-        return await self._agent._ask(self, who, text, wait=wait)
+        return await self._agent._ask(self, who, text, wait=wait, timeout=timeout)
 
     async def question(self) -> AgentMessage | None:
         """The agent's own message that this one replies to, fetched from the thread."""
@@ -284,7 +291,8 @@ class ChannelAgent:
             timeout=httpx.Timeout(30.0, read=_STREAM_READ_TIMEOUT),
             headers={MOBIUS_CLIENT_HEADER: MOBIUS_CLIENT},
         )
-        self._handlers: list[MessageHandler] = []
+        self._handler: MessageHandler | None = None
+        self._ack_lock = asyncio.Lock()
         self._limit = asyncio.Semaphore(max_concurrency)
         self._thread_locks: dict[tuple[str, str], tuple[asyncio.Lock, int]] = {}
         self._running: dict[str, asyncio.Task[None]] = {}
@@ -344,9 +352,12 @@ class ChannelAgent:
 
         Usable as a decorator. The handler may be sync or async. Its return
         value is posted as the reply; ``None`` or ``""`` means no reply. An
-        exception is logged (its type only) and the wake is acked.
+        exception is logged (its type only) and the wake is acked. An agent
+        has one handler; registering a second raises ``ValueError``.
         """
-        self._handlers.append(fn)
+        if self._handler is not None:
+            raise ValueError("this agent already has a message handler")
+        self._handler = fn
         return fn
 
     @property
@@ -379,6 +390,11 @@ class ChannelAgent:
                     backoff = 1.0
                 except (httpx.TransportError, _StreamFailed) as exc:
                     _log.warning("channel stream failed: %s; retrying in %.0fs", type(exc).__name__, backoff)
+                    delay, backoff = backoff, min(backoff * 2, _RECONNECT_BACKOFF_CAP)
+                except MobiusAPIError as exc:
+                    # A call made while handling a frame failed (a member
+                    # refresh, an ack). Reconnecting replays what's unacked.
+                    _log.warning("channel stream call failed: HTTP %d %s; retrying in %.0fs", exc.status, exc.code, backoff)
                     delay, backoff = backoff, min(backoff * 2, _RECONNECT_BACKOFF_CAP)
                 await self._sleep(delay + random.random() / 2)
         except asyncio.CancelledError:
@@ -556,6 +572,12 @@ class ChannelAgent:
                 )
             except httpx.TransportError as exc:
                 r, err = None, type(exc).__name__
+            except MobiusAPIError as exc:
+                # The token refresh failed. A 429 or 5xx there is an outage
+                # like any other: keep the key and body and try again.
+                if not _retryable(exc.status):
+                    raise
+                r, err = None, f"token HTTP {exc.status}"
             if r is not None and r.status_code in (200, 201):
                 m = r.json()
                 entry["result"] = {
@@ -604,7 +626,9 @@ class ChannelAgent:
 
     # ------------------------------------------------------------------ asks
 
-    async def _ask(self, msg: AgentMessage, who: Who, text: str, *, wait: bool) -> AgentMessage | PostedMessage:
+    async def _ask(
+        self, msg: AgentMessage, who: Who, text: str, *, wait: bool, timeout: float | None = None
+    ) -> AgentMessage | PostedMessage | None:
         target = who.principal_id if isinstance(who, MessageAuthor) else who.removeprefix("@")
         if not target:
             raise ValueError("ask needs someone to ask")
@@ -619,8 +643,12 @@ class ChannelAgent:
         ask = asks.get(key)
         if ask is not None and "answer" in ask:
             return AgentMessage(self, ask["answer"])
+        if ask is not None and ask.get("expired"):
+            return None
         if ask is None:
             ask = asks[key] = {"target": target}
+            if timeout is not None:
+                ask["deadline"] = time.time() + timeout
             self._persist()
         posted = await self._post(key, msg.channel_id, payload)
         if posted is None:
@@ -637,13 +665,23 @@ class ChannelAgent:
             if slot is not None:
                 slot.release()
             await self._send_status()
+            remaining = None if "deadline" not in ask else max(ask["deadline"] - time.time(), 0.0)
             try:
-                await fut
+                await asyncio.wait_for(fut, remaining)
+            except asyncio.TimeoutError:
+                # Give up on this question: the turn goes on and finishes, so
+                # acks move again, and a late answer becomes a new turn.
+                if "answer" not in ask:
+                    ask["expired"] = True
+                    self._persist()
+                    _log.info("ask %s timed out", key)
             finally:
                 self._waiters.pop(posted.id, None)
                 if slot is not None:
                     await slot.acquire()
                 await self._send_status()
+        if "answer" not in ask:
+            return None
         return AgentMessage(self, ask["answer"])
 
     def _claim_answer(self, m: dict[str, Any], wake: dict[str, Any]) -> bool:
@@ -657,7 +695,7 @@ class ChannelAgent:
             return False
         author = self._author(m)
         for key, ask in self._state["asks"].items():
-            if ask.get("question") != wake.get("in_reply_to") or "answer" in ask:
+            if ask.get("question") != wake.get("in_reply_to") or "answer" in ask or ask.get("expired"):
                 continue
             asked = ask.get("asked") or [ask.get("target")]
             if author.principal_id not in asked and (author.handle or "\0") not in asked:
@@ -692,7 +730,15 @@ class ChannelAgent:
         self._persist()
 
     async def _ack_safe(self, channel_id: str) -> None:
-        """Ack the newest finished wake below the oldest running wake in the channel."""
+        """Ack the newest finished wake below the oldest running wake in the channel.
+
+        Serialized, so two turns finishing together never send an older read
+        position after a newer one.
+        """
+        async with self._ack_lock:
+            await self._ack_locked(channel_id)
+
+    async def _ack_locked(self, channel_id: str) -> None:
         running = [int(w.get("seq") or 0) for w in self._state["inflight"].values() if w["channel_id"] == channel_id]
         limit = min(running) if running else float("inf")
         done: dict[str, int] = self._state["unacked"].get(channel_id, {})
@@ -766,8 +812,8 @@ class ChannelAgent:
 
     async def _turn(self, msg: AgentMessage) -> None:
         try:
-            for handler in self._handlers:
-                out = handler(msg)
+            if self._handler is not None:
+                out = self._handler(msg)
                 if inspect.isawaitable(out):
                     out = await out
                 if out is not None and out != "":

@@ -53,6 +53,9 @@ class FakeMobius:
         self.policy_admits: Callable[[str], bool] = lambda author: True
         self.crash_after_key: str | None = None
         self.post_failures: list[int] = []  # statuses to return before storing, in order
+        self.token_failures: list[int] = []  # statuses the token endpoint returns first, in order
+        self.token_calls = 0
+        self.agent_get_status = 200
         self.paired = False
 
     # ------------------------------------------------------------ rule engine
@@ -106,9 +109,9 @@ class FakeMobius:
             if q and q["author"]["principal_id"] == WREN:
                 base = wake or {"agent_id": WREN, "handle": "wren", "woken": True}
                 if author in q.get("expects_reply_from", []):
-                    wake = {**base, "in_reply_to": q["id"], "expected": True}
-                    if not self.policy_admits(author):
-                        wake["admitted_as"] = "answer"
+                    # Every invited reply is admitted as an answer, whether
+                    # or not the wake policy also admits the poster.
+                    wake = {**base, "in_reply_to": q["id"], "expected": True, "admitted_as": "answer"}
                 elif author in PEOPLE and self.policy_admits(author):
                     wake = {**base, "in_reply_to": q["id"]}
         self.seq += 1
@@ -160,9 +163,14 @@ class FakeMobius:
                 200, json={"credential": "mba_x", "external_agent_id": "ea_wren", "handle": "wren", "channel_id": CH}
             )
         if path == "/v1/external-agents/token":
+            self.token_calls += 1
+            if self.token_failures:
+                return httpx.Response(self.token_failures.pop(0), json={"error": {"code": "unavailable"}})
             return httpx.Response(200, json={"access_token": "tok", "expires_at": "2099-01-01T00:00:00Z", "scope": "bridge"})
         if request.headers.get("Authorization") != "Bearer tok":
             return httpx.Response(401, json={"error": {"code": "token_expired"}})
+        if path == "/v1/external-agents/ea_wren" and self.agent_get_status != 200:
+            return httpx.Response(self.agent_get_status, json={"error": {"code": "forbidden"}})
         if path == "/v1/external-agents/ea_wren":
             return httpx.Response(
                 200,
@@ -581,3 +589,69 @@ def test_connect_requires_a_server(tmp_path: Path, monkeypatch: pytest.MonkeyPat
         ChannelAgent.connect("mbp_good", state_dir=tmp_path / "a")
     with pytest.raises(ValueError, match="not paired"):
         ChannelAgent.connect(base_url=BASE, state_dir=tmp_path / "b")
+
+
+# ---------------------------------------------------------------- review fixes
+
+
+@pytest.mark.asyncio
+async def test_token_outage_during_a_reply_retries_instead_of_dropping(h: Harness) -> None:
+    agent = h.agent()
+
+    def handle(msg: AgentMessage):
+        agent._token_exp = 0.0  # the hourly token has expired
+        h.fake.token_failures = [503, 429]  # and the token endpoint is down for a moment
+        return "done"
+
+    agent.on_message(handle)
+    await h.start(agent)
+    wake, _ = h.fake.create(SAM, "@wren go")
+    await until(lambda: h.fake.acks, "ack")
+    assert [p["body"] for p in h.fake.posts_by(WREN)] == ["done"]
+    assert h.fake.post_log == [(f"ea_wren:{wake['id']}:reply", 201)]
+    assert h.fake.acks == [(wake["id"], wake["seq"])]
+
+
+def test_second_handler_is_refused(tmp_path: Path) -> None:
+    h = Harness(tmp_path)
+    agent = h.agent(lambda msg: "one")
+    with pytest.raises(ValueError, match="already has a message handler"):
+        agent.on_message(lambda msg: "two")
+
+
+@pytest.mark.asyncio
+async def test_api_error_while_handling_a_frame_reconnects(h: Harness) -> None:
+    task = await h.start(h.agent(lambda msg: "hi"))
+    h.fake.agent_get_status = 403
+    for s in h.fake.streams:
+        s.put_nowait({"type": "external_agent.channels"})  # makes the agent re-read itself, which fails
+    await until(lambda: len(h.fake.streams) >= 2, "reconnect")
+    h.fake.agent_get_status = 200
+    assert not task.done()
+    wake, _ = h.fake.create(SAM, "@wren still there?")
+    await until(lambda: h.fake.acks, "ack after reconnect")
+    assert [p["body"] for p in h.fake.posts_by(WREN)] == ["hi"]
+
+
+@pytest.mark.asyncio
+async def test_ask_timeout_returns_none_and_releases_acks(h: Harness) -> None:
+    turns = []
+
+    async def handle(msg: AgentMessage):
+        turns.append((msg.text, msg.in_reply_to))
+        if msg.in_reply_to:
+            return f"late answer: {msg.text}"
+        answer = await msg.ask(msg.owner, "Pin or migrate?", timeout=0.05)
+        return "no answer, pinning" if answer is None else f"Owner says: {answer.text}"
+
+    await h.start(h.agent(handle))
+    wake, _ = h.fake.create(SAM, "@wren the build broke")
+    await until(lambda: len(h.fake.posts_by(WREN)) == 2, "reply after the timeout")
+    q, reply = h.fake.posts_by(WREN)
+    assert reply["body"] == "no answer, pinning"
+    await until(lambda: h.fake.acks == [(wake["id"], wake["seq"])], "ack of the asking wake")
+
+    answer, _ = h.fake.create(SAM, "migrate", reply_to=q["id"])  # too late: a new turn, not the answer
+    await until(lambda: len(h.fake.posts_by(WREN)) == 3, "reply to the late answer")
+    assert h.fake.posts_by(WREN)[2]["body"] == "late answer: migrate"
+    assert turns[1] == ("migrate", q["id"])
