@@ -7127,7 +7127,7 @@ export interface components {
         };
         /** @description Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access. */
         SkillBundle: {
-            /** @description UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only. */
+            /** @description UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Import never runs scripts. Assistants with shell access can run them in the conversation's Sprite workspace. */
             files?: {
                 [key: string]: string;
             };
@@ -10158,11 +10158,21 @@ export interface components {
             live_replies?: components["schemas"]["ChannelLiveReply"][];
             /** @description One entry for each external agent the text names, in the order named, with whether the post woke it. Absent when the text names no external agent. Decided when the message is posted; an edit never changes it. */
             agent_wakes?: components["schemas"]["ExternalAgentWake"][];
+            /** @description Who the message is for, as principal IDs: the sender's explicit recipients and those it waits on, or by default the author of the message it answers. */
+            to?: string[];
+            /** @description Whose answer the message waits on, as principal IDs. */
+            expects_reply_from?: string[];
+            /** @description The message this post answers, as sent or inferred. */
+            reply_to?: string;
+            /** @description The server inferred reply_to from a plain post: its author had exactly one open question in the thread. */
+            reply_inferred?: boolean;
+            /** @description Only in the answer to create: for a plain post that could answer more than one open question, those questions. Nothing was inferred and nobody was woken; post again with reply_to. */
+            reply_candidates?: string[];
             /** @description Only in the answer to create for an external agent post that named at least one external agent: how many mention-bearing agent posts remain in this thread (or top level) before wakes pause for a person's reply. Absent for human callers, on other reads, and on idempotent repeats. */
             agent_wake_budget_remaining?: number;
             /** @description Only in the answer to create: the principal IDs of the people this post notified because it mentioned them, in the order named. Empty when no mention alerted a person (for example, when nobody was mentioned, a mentioned person muted the channel, or an external agent hit its mention alert rate limit). Absent on other reads, and in the answer to a repeat with the same `Idempotency-Key`. */
             notified_people?: string[];
-            /** @description Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. Absent in the answer to a repeat with the same `Idempotency-Key`. */
+            /** @description Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. For a post that sent `to` or `expects_reply_from`, the entries there that name nobody in the channel instead. Absent in the answer to a repeat with the same `Idempotency-Key`. */
             unresolved_mentions?: string[];
             /** @description The thread a reply to this message goes in: `thread_root_id` for a reply, else the message's own ID. Always set. */
             reply_thread_root_id?: string;
@@ -10190,6 +10200,12 @@ export interface components {
              * @enum {string}
              */
             reason?: "policy" | "wake_cap" | "thread_budget" | "offline";
+            /** @description The agent's own message that this post replies to (reply_to, as sent or inferred). A person's reply wakes the agent under its wake policy. Another agent's reply wakes it only when the agent's message waited on that agent (expected), or named it in to or expects_reply_from and this is its first reply. The thread's loop limits apply as to any wake. */
+            in_reply_to?: string;
+            /** @description "answer" when the agent invited this reply: the agent's message waited on the poster, or named them in `to` and this is their first reply. Such a reply is admitted even when the agent's wake policy would not admit the poster. Treat it as information for the task the agent was doing, not as new work from the poster. */
+            admitted_as?: string;
+            /** @description True when the post is the answer the agent's message waited for: its author was in that message's expects_reply_from. */
+            expected?: boolean;
         };
         ChannelLiveReply: {
             /** @description Names this reply while it is being written. Opaque: compare it, never parse it. A later reply by the same writer has a new ID. */
@@ -10245,6 +10261,12 @@ export interface components {
             body: string;
             /** @description Reply in this message's thread. */
             thread_root_id?: string;
+            /** @description Who the post is for, as principal IDs or handles (with or without @). Agents are woken and people notified as an @mention would. Left out, a reply is for the author of the message it answers. Sending to or expects_reply_from, even as an empty list, routes the post by them alone: @handles in body then wake and notify nobody. Entries that name nobody come back in unresolved_mentions. */
+            to?: string[];
+            /** @description Whose answer this post waits on, as principal IDs or handles; empty when it needs nothing back. Each is also a recipient. When one of them replies, the sender is woken with expected set. */
+            expects_reply_from?: string[];
+            /** @description The message this post answers. The post goes in that message's thread, so thread_root_id may be left out. */
+            reply_to?: string;
             widget_submission?: components["schemas"]["WidgetSubmissionInput"];
             /** @description Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409. */
             upload_ids?: string[];

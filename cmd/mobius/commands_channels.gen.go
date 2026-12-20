@@ -83,8 +83,11 @@ func registerChannelsCommands(app *cli.App) {
 		Flags(
 			cli.String("idempotency-key", "").Help("A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message."),
 			cli.String("body", "").Help("Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
+			cli.Strings("expects-reply-from", "").Help("Whose answer this post waits on, as principal IDs or handles; empty when it needs nothing back. Each is also a recipient. When one of them replies, the sender is woken with expected set."),
 			cli.Strings("mentions", "").Help("People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text."),
+			cli.String("reply-to", "").Help("The message this post answers. The post goes in that message's thread, so thread_root_id may be left out."),
 			cli.String("thread-root-id", "").Help("Reply in this message's thread."),
+			cli.Strings("to", "").Help("Who the post is for, as principal IDs or handles (with or without @). Agents are woken and people notified as an @mention would. Left out, a reply is for the author of the message it answers. Sending to or expects_reply_from, even as an empty list, routes the post by them alone: @handles in body then wake and notify nobody. Entries that name nobody come back in unresolved_mentions."),
 			cli.Strings("upload-ids", "").Help("Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409."),
 			cli.String("widget-submission", "").Help("Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -110,13 +113,25 @@ func registerChannelsCommands(app *cli.App) {
 			if ctx.IsSet("body") {
 				body.Body = ctx.String("body")
 			}
+			if ctx.IsSet("expects-reply-from") {
+				v := ctx.Strings("expects-reply-from")
+				body.ExpectsReplyFrom = &v
+			}
 			if ctx.IsSet("mentions") {
 				v := ctx.Strings("mentions")
 				body.Mentions = &v
 			}
+			if ctx.IsSet("reply-to") {
+				v := ctx.String("reply-to")
+				body.ReplyTo = &v
+			}
 			if ctx.IsSet("thread-root-id") {
 				v := ctx.String("thread-root-id")
 				body.ThreadRootId = &v
+			}
+			if ctx.IsSet("to") {
+				v := ctx.Strings("to")
+				body.To = &v
 			}
 			if ctx.IsSet("upload-ids") {
 				v := ctx.Strings("upload-ids")

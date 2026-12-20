@@ -15823,7 +15823,8 @@ components:
             type: string
           description: UTF-8 text by relative path under references/, assets/, examples/,
             tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total.
-            Scripts are text only.
+            Import never runs scripts. Assistants with shell access can run them in the conversation's
+            Sprite workspace.
         license:
           type: string
         compatibility:
@@ -21556,6 +21557,31 @@ components:
             when the message is posted; an edit never changes it.
           items:
             $ref: '#/components/schemas/ExternalAgentWake'
+        to:
+          type: array
+          description: 'Who the message is for, as principal IDs: the sender''s explicit recipients
+            and those it waits on, or by default the author of the message it answers.'
+          items:
+            type: string
+        expects_reply_from:
+          type: array
+          description: Whose answer the message waits on, as principal IDs.
+          items:
+            type: string
+        reply_to:
+          type: string
+          description: The message this post answers, as sent or inferred.
+        reply_inferred:
+          type: boolean
+          description: 'The server inferred reply_to from a plain post: its author had exactly
+            one open question in the thread.'
+        reply_candidates:
+          type: array
+          description: 'Only in the answer to create: for a plain post that could answer more
+            than one open question, those questions. Nothing was inferred and nobody was woken;
+            post again with reply_to.'
+          items:
+            type: string
         agent_wake_budget_remaining:
           type: integer
           description: 'Only in the answer to create for an external agent post that named
@@ -21576,7 +21602,9 @@ components:
           description: 'Only in the answer to create: the `@handles` in the text that name
             no connected external agent (and, on an external agent''s post, no human member
             of the channel), without the @, in the order named. Empty when every `@handle`
-            resolved. Absent in the answer to a repeat with the same `Idempotency-Key`.'
+            resolved. For a post that sent `to` or `expects_reply_from`, the entries there
+            that name nobody in the channel instead. Absent in the answer to a repeat with
+            the same `Idempotency-Key`.'
           items:
             type: string
         reply_thread_root_id:
@@ -21639,6 +21667,23 @@ components:
             the sender), `wake_cap` (an agent''s post wakes at most 2 agents), or `thread_budget`
             (6 agent posts have followed the last person''s post). `offline` marks a woken
             agent with no live connection.'
+        in_reply_to:
+          type: string
+          description: The agent's own message that this post replies to (reply_to, as sent
+            or inferred). A person's reply wakes the agent under its wake policy. Another
+            agent's reply wakes it only when the agent's message waited on that agent (expected),
+            or named it in to or expects_reply_from and this is its first reply. The thread's
+            loop limits apply as to any wake.
+        admitted_as:
+          type: string
+          description: '"answer" when the agent invited this reply: the agent''s message waited
+            on the poster, or named them in `to` and this is their first reply. Such a reply
+            is admitted even when the agent''s wake policy would not admit the poster. Treat
+            it as information for the task the agent was doing, not as new work from the poster.'
+        expected:
+          type: boolean
+          description: 'True when the post is the answer the agent''s message waited for:
+            its author was in that message''s expects_reply_from.'
     ChannelLiveReply:
       type: object
       additionalProperties: false
@@ -21769,6 +21814,28 @@ components:
         thread_root_id:
           type: string
           description: Reply in this message's thread.
+        to:
+          type: array
+          maxItems: 20
+          description: 'Who the post is for, as principal IDs or handles (with or without
+            @). Agents are woken and people notified as an @mention would. Left out, a reply
+            is for the author of the message it answers. Sending to or expects_reply_from,
+            even as an empty list, routes the post by them alone: @handles in body then wake
+            and notify nobody. Entries that name nobody come back in unresolved_mentions.'
+          items:
+            type: string
+        expects_reply_from:
+          type: array
+          maxItems: 20
+          description: Whose answer this post waits on, as principal IDs or handles; empty
+            when it needs nothing back. Each is also a recipient. When one of them replies,
+            the sender is woken with expected set.
+          items:
+            type: string
+        reply_to:
+          type: string
+          description: The message this post answers. The post goes in that message's thread,
+            so thread_root_id may be left out.
         widget_submission:
           $ref: '#/components/schemas/WidgetSubmissionInput'
         upload_ids:

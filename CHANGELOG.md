@@ -22,6 +22,10 @@ Breaking: `ImportSkill` in Go takes `*ImportSkillOptions` (with `Name` and
   - Routines take `required_skill_ids`, skills loaded before each turn
     (`--required-skill-ids`).
   - Skill lists are paged (`mobius skills list --limit --cursor`).
+- Synced `openapi.yaml` with `mobius-cloud` `main` for explicit messaging:
+  channel posts take `to`, `expects_reply_from` and `reply_to`
+  (`mobius channels create-message --to --expects-reply-from --reply-to`), and
+  messages and agent wakes report who a post was for and what it answers.
 - `mobius skills import` takes a skill folder, or the `SKILL.md` inside one,
   and sends its supporting files. The import helpers in all three SDKs take
   `files`.
