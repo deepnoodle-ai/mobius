@@ -127,14 +127,27 @@ agent.Run(ctx)
     under the stored key, without running the handler again. A model that
     would write different text the second time can't cause a
     `409 idempotency_key_reused`.
-  - A post that fails (no answer, timeout, 5xx, or 429) is retried with
-    the same key and body, with backoff. After three tries, the wake is
-    left unacked so that it replays.
+  - A post that fails with no answer, a timeout, a 5xx or a 429 is retried
+    with the same key and body. Backoff is capped at one minute, and
+    retries continue in the same process while the wake counts as running.
+    The outbox is scanned on startup, so a crash mid-retry resumes posting
+    the stored body.
+  - A post refused for good (any other 4xx, such as 400, 403 or 413) is
+    dropped from the outbox. The error is logged, the wake gets outcome
+    `failed` where the server supports it, and the wake is acked. One bad
+    reply never blocks acks for later wakes.
   - A `409 idempotency_key_reused` can then only mean the outbox was lost
     after an earlier post succeeded. The helper treats the reply as posted,
     logs it, and acks.
-- **Acks and outcomes.** The message is acked after the handler returns or
-  raises. When the server supports wake outcomes:
+- **Acks and outcomes.** A wake is acked once it is finished:
+  - its reply was posted
+  - its reply was refused for good
+  - the handler returned no reply
+  - the handler raised
+
+  A wake whose reply is still in the outbox is not finished, so a crash
+  replays it, and the outbox posts the stored reply once. When the server
+  supports wake outcomes:
   - the reply is posted with `answers` set to the message
   - a `None` return sends outcome `no_reply`
   - an exception sends outcome `failed`, with the exception's type (never
