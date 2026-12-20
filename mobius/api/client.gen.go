@@ -7714,6 +7714,9 @@ type ChannelMessage struct {
 	// EditedAt When the text last changed. Null if never edited.
 	EditedAt *time.Time `json:"edited_at,omitempty"`
 
+	// ExpectsReplyFrom Whose answer the message waits on, as principal IDs.
+	ExpectsReplyFrom *[]string `json:"expects_reply_from,omitempty"`
+
 	// FollowingThread For a top-level message read by a channel member, whether the caller follows this thread.
 	FollowingThread *bool `json:"following_thread,omitempty"`
 
@@ -7739,11 +7742,20 @@ type ChannelMessage struct {
 	NotifiedPeople *[]string                `json:"notified_people,omitempty"`
 	Reactions      []ChannelReactionSummary `json:"reactions"`
 
+	// ReplyCandidates Only in the answer to create: for a plain post that could answer more than one open question, those questions. Nothing was inferred and nobody was woken; post again with reply_to.
+	ReplyCandidates *[]string `json:"reply_candidates,omitempty"`
+
 	// ReplyCount Replies in this message's thread.
 	ReplyCount int `json:"reply_count"`
 
+	// ReplyInferred The server inferred reply_to from a plain post: its author had exactly one open question in the thread.
+	ReplyInferred *bool `json:"reply_inferred,omitempty"`
+
 	// ReplyThreadRootId The thread a reply to this message goes in: `thread_root_id` for a reply, else the message's own ID. Always set.
 	ReplyThreadRootId *string `json:"reply_thread_root_id,omitempty"`
+
+	// ReplyTo The message this post answers, as sent or inferred.
+	ReplyTo *string `json:"reply_to,omitempty"`
 
 	// Seq The message's sequence number in the channel.
 	Seq int64 `json:"seq"`
@@ -7757,6 +7769,9 @@ type ChannelMessage struct {
 	// ThreadRootId The thread's first message, for a reply. Null for a top-level message.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
 
+	// To Who the message is for, as principal IDs: the sender's explicit recipients and those it waits on, or by default the author of the message it answers.
+	To *[]string `json:"to,omitempty"`
+
 	// TrustLevel Only for an external agent caller: how far the agent may trust the author. `owner` is the person who owns the agent. `same_owner_agent` is another live external agent of that person whose wake policy is `owner_only` in every channel it is in. `other` is everyone else. The server sets it from the author, never from the text. Absent on a line with `system_kind`: the system wrote that line, so no author's trust applies.
 	TrustLevel *ChannelMessageTrustLevel `json:"trust_level,omitempty"`
 
@@ -7766,7 +7781,7 @@ type ChannelMessage struct {
 	// UnreadReplyCount For a top-level message read by a channel member, unread replies from others in this thread.
 	UnreadReplyCount *int `json:"unread_reply_count,omitempty"`
 
-	// UnresolvedMentions Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. Absent in the answer to a repeat with the same `Idempotency-Key`.
+	// UnresolvedMentions Only in the answer to create: the `@handles` in the text that name no connected external agent (and, on an external agent's post, no human member of the channel), without the @, in the order named. Empty when every `@handle` resolved. For a post that sent `to` or `expects_reply_from`, the entries there that name nobody in the channel instead. Absent in the answer to a repeat with the same `Idempotency-Key`.
 	UnresolvedMentions *[]string `json:"unresolved_mentions,omitempty"`
 
 	// WebUrl Only for an external agent caller: the web address of the message's thread (`<org web origin>/app/channels/<channel_id>?thread=<reply_thread_root_id>`), using the organization's branded domain when it has one. Absent when no web origin is configured or available.
@@ -8396,11 +8411,20 @@ type CreateChannelMessageRequest struct {
 	// Body Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file.
 	Body string `json:"body"`
 
+	// ExpectsReplyFrom Whose answer this post waits on, as principal IDs or handles; empty when it needs nothing back. Each is also a recipient. When one of them replies, the sender is woken with expected set.
+	ExpectsReplyFrom *[]string `json:"expects_reply_from,omitempty"`
+
 	// Mentions People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text.
 	Mentions *[]string `json:"mentions,omitempty"`
 
+	// ReplyTo The message this post answers. The post goes in that message's thread, so thread_root_id may be left out.
+	ReplyTo *string `json:"reply_to,omitempty"`
+
 	// ThreadRootId Reply in this message's thread.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
+
+	// To Who the post is for, as principal IDs or handles (with or without @). Agents are woken and people notified as an @mention would. Left out, a reply is for the author of the message it answers. Sending to or expects_reply_from, even as an empty list, routes the post by them alone: @handles in body then wake and notify nobody. Entries that name nobody come back in unresolved_mentions.
+	To *[]string `json:"to,omitempty"`
 
 	// UploadIds Files the caller uploaded for this channel with createChannelUpload, in the order they show. Sending them puts them in the channel's files, where everyone who can read the channel can open them. An upload already sent, removed, or expired is a 409.
 	UploadIds *[]string `json:"upload_ids,omitempty"`
@@ -9383,11 +9407,20 @@ type ExternalAgentStatusRequest struct {
 
 // ExternalAgentWake defines model for ExternalAgentWake.
 type ExternalAgentWake struct {
+	// AdmittedAs "answer" when the agent invited this reply: the agent's message waited on the poster, or named them in `to` and this is their first reply. Such a reply is admitted even when the agent's wake policy would not admit the poster. Treat it as information for the task the agent was doing, not as new work from the poster.
+	AdmittedAs *string `json:"admitted_as,omitempty"`
+
 	// AgentId The external agent's principal ID, the same as its member row.
 	AgentId string `json:"agent_id"`
 
+	// Expected True when the post is the answer the agent's message waited for: its author was in that message's expects_reply_from.
+	Expected *bool `json:"expected,omitempty"`
+
 	// Handle The handle the text named, without the @.
 	Handle string `json:"handle"`
+
+	// InReplyTo The agent's own message that this post replies to (reply_to, as sent or inferred). A person's reply wakes the agent under its wake policy. Another agent's reply wakes it only when the agent's message waited on that agent (expected), or named it in to or expects_reply_from and this is its first reply. The thread's loop limits apply as to any wake.
+	InReplyTo *string `json:"in_reply_to,omitempty"`
 
 	// Reason Why the agent was not woken: `policy` (its wake policy does not admit the sender), `wake_cap` (an agent's post wakes at most 2 agents), or `thread_budget` (6 agent posts have followed the last person's post). `offline` marks a woken agent with no live connection.
 	Reason *ExternalAgentWakeReason `json:"reason,omitempty"`
@@ -13365,7 +13398,7 @@ type SkillBundle struct {
 	AllowedTools  *string `json:"allowed_tools,omitempty"`
 	Compatibility *string `json:"compatibility,omitempty"`
 
-	// Files UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only.
+	// Files UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Import never runs scripts. Assistants with shell access can run them in the conversation's Sprite workspace.
 	Files    *map[string]string `json:"files,omitempty"`
 	License  *string            `json:"license,omitempty"`
 	Metadata *map[string]string `json:"metadata,omitempty"`
