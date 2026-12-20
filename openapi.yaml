@@ -518,7 +518,9 @@ paths:
       - actions
       summary: Invoke action
       description: |-
-        Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
+        Invokes a catalog action. Most actions use the same job-backed execution as an agent's tool call. Mobius server workers run HTTP and managed platform actions. Compatible customer workers run worker-backed custom actions.
+
+        Private reads are available only to the signed-in person in the app. They return a completed result directly without creating a job or storing the output.
 
         With an external agent's token, the call is a tool call of its desktop agent's running or waiting turn, and runs as the agent's tool calls in Mobius run: only an action the agent selected (otherwise 403 `action_not_selected`), with the agent's approval mode. With no running or waiting turn the call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`. Such a call must send `call_id`. A call that waits for a person's approval, or for an event, answers 202 with `waiting_for`; send the same request with the same `call_id` again until the result is `completed` or `failed`. Mobius never runs one call twice.
       parameters:
@@ -4854,6 +4856,8 @@ paths:
       description: Returns the organization's skills that the caller can see. With `project_id`,
         returns that project's skills instead, for a person who can work in the project.
       parameters:
+      - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
       - name: project_id
         in: query
         description: List this project's skills instead of the organization's.
@@ -4866,6 +4870,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/SkillListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -6226,7 +6232,8 @@ paths:
       - name: capabilities
         in: query
         description: 'Only for an external agent''s bridge: what the client can do, comma
-          separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities
+          separated. `turns` says it takes work as desktop turns. `follow_ups` (with `turns`)
+          says it also takes turns with origin `follow_up`. Mobius stores the capabilities
           it knows each time the stream opens, and drops the rest. A stream without the parameter
           declares none.'
         schema:
@@ -8233,13 +8240,6 @@ components:
       description: Action name as registered in the catalog.
       schema:
         type: string
-    principal_id:
-      name: principal_id
-      in: path
-      required: true
-      description: Principal ID.
-      schema:
-        type: string
     CursorParam:
       name: cursor
       in: query
@@ -8289,19 +8289,6 @@ components:
         - asc
         - desc
         default: asc
-    LastEventIDParam:
-      name: Last-Event-ID
-      in: header
-      required: false
-      description: SSE reconnect cursor. The browser EventSource API replays the last event's
-        `id` in this header on automatic reconnect; the server resumes the stream after that
-        sequence number. When both this header and the `after_sequence` query parameter are
-        supplied, the larger sequence wins, so an explicit `after_sequence` never rewinds
-        a live reconnect. Ignored for non-streaming (JSON) requests.
-      schema:
-        type: integer
-        format: int64
-        minimum: 0
     OrgIDParam:
       name: org_id
       in: path
@@ -8309,66 +8296,6 @@ components:
       description: Organization ID.
       schema:
         type: string
-    ComputerIDParam:
-      name: computer_id
-      in: path
-      required: true
-      description: Computer ID.
-      schema:
-        type: string
-    LoginIDParam:
-      name: login_id
-      in: path
-      required: true
-      description: Login ID.
-      schema:
-        type: string
-    LoginSiteIDParam:
-      name: site_id
-      in: path
-      required: true
-      description: ID of one site of a login.
-      schema:
-        type: string
-    LeaseTokenHeader:
-      name: X-Mobius-Lease-Token
-      in: header
-      required: true
-      description: Active lease of the job the calling process belongs to.
-      schema:
-        type: string
-    ReferenceTypeParam:
-      name: reference_type
-      in: path
-      required: true
-      description: Reference type name, such as `slack.channel` or `table.table`.
-      schema:
-        type: string
-    IntegrationIDParam:
-      name: integration_id
-      in: path
-      required: true
-      description: Integration record ID.
-      schema:
-        type: string
-        pattern: ^intg_[A-Za-z0-9]+$
-    IntegrationEventIDParam:
-      name: event_id
-      in: path
-      required: true
-      description: Integration event receipt ID.
-      schema:
-        type: string
-        pattern: ^ievt_[A-Za-z0-9]+$
-    IdempotencyKey:
-      name: Idempotency-Key
-      in: header
-      required: false
-      description: Stable caller-generated key. Reusing it returns the original operation.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 255
     OrgPathParam:
       name: org_id
       in: path
@@ -8456,32 +8383,6 @@ components:
       required: true
       schema:
         type: string
-    RoutineUnfollowToken:
-      name: token
-      in: path
-      required: true
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 2048
-    WorkflowID:
-      name: workflow_id
-      in: path
-      required: true
-      schema:
-        type: string
-    IntegrationID:
-      name: integration_id
-      in: path
-      required: true
-      schema:
-        type: string
-    WorkflowRunID:
-      name: run_id
-      in: path
-      required: true
-      schema:
-        type: string
     TableIDParam:
       name: table_id
       in: path
@@ -8507,34 +8408,6 @@ components:
         maxLength: 64
       description: Filter tables by name. Table names are unique within an org; use this as
         a discovery filter and use the returned table `id` for follow-up operations.
-    TaskID:
-      name: task_id
-      in: path
-      required: true
-      description: Task ID.
-      schema:
-        type: string
-    TaskTypeID:
-      name: task_type_id
-      in: path
-      required: true
-      description: Task type ID.
-      schema:
-        type: string
-    TaskCommentID:
-      name: comment_id
-      in: path
-      required: true
-      description: Task comment ID.
-      schema:
-        type: string
-    TaskAttachmentID:
-      name: attachment_id
-      in: path
-      required: true
-      description: Task attachment ID.
-      schema:
-        type: string
     ChannelID:
       name: channel_id
       in: path
@@ -8580,16 +8453,6 @@ components:
       schema:
         type: string
       description: The project ID, when `place` is `project`.
-    DocumentTemplateFormatParam:
-      name: format
-      in: path
-      required: true
-      schema:
-        type: string
-        enum:
-        - docx
-        - pptx
-      description: Authoring format the template applies to
     LibraryFileIdParam:
       name: file_id
       in: path
@@ -8604,97 +8467,11 @@ components:
       schema:
         type: string
       description: The project ID, when `place` is `project`.
-    GroupID:
-      name: group_id
-      in: path
-      required: true
-      description: The group's ID.
-      schema:
-        type: string
-    GroupPrincipalID:
-      name: principal_id
-      in: path
-      required: true
-      description: The person.
-      schema:
-        type: string
-    AppVersionHeader:
-      name: X-Mobius-App-Version
-      in: header
-      required: true
-      description: The app version the call runs under, as `<project_id>:<version>`. The server
-        accepts the live version, or any version for a manager of the project.
-      schema:
-        type: string
-        minLength: 3
-        maxLength: 200
-    AppTableName:
-      name: table_name
-      in: path
-      required: true
-      description: The table's name in the version's `uses`.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 200
-    AppRowID:
-      name: row_id
-      in: path
-      required: true
-      description: The row's ID.
-      schema:
-        type: string
-        minLength: 1
-        maxLength: 64
-    AppVersionNumber:
-      name: version
-      in: path
-      required: true
-      description: The version's number within the app, from 1.
-      schema:
-        type: integer
-        minimum: 1
-    ProjectWorkflowID:
-      name: project_workflow_id
-      in: path
-      required: true
-      description: The attachment's ID.
-      schema:
-        type: string
-    ProjectMemoryEntryID:
-      name: entry_id
-      in: path
-      required: true
-      description: The project memory entry's ID.
-      schema:
-        type: string
     ProjectID:
       name: project_id
       in: path
       required: true
       description: The project's ID.
-      schema:
-        type: string
-    ProjectTypeID:
-      name: project_type_id
-      in: path
-      required: true
-      description: The project type's ID.
-      schema:
-        type: string
-    SpeechNarrationIdParam:
-      name: narration_id
-      in: path
-      required: true
-      description: The narration's ID (`snr_...`).
-      schema:
-        type: string
-    SpeechVoiceQueryParam:
-      name: voice
-      in: query
-      required: false
-      description: A voice ID from `listSpeechVoices`. Absent, unknown, or removed voices
-        use the default voice.
       schema:
         type: string
     LiveStreamID:
@@ -11311,6 +11088,41 @@ components:
         recommended:
           type: boolean
           description: Whether this is the suggested default for its provider.
+        supports_video:
+          type: boolean
+          description: True when a voice model supports live camera or screen video via WebRTC.
+        supports_speech_eagerness:
+          type: boolean
+          description: True when a voice model supports startup `speech_eagerness` (`low`,
+            `medium`, `high`).
+        supports_standby:
+          type: boolean
+          description: True when a voice model supports idle Standby pause on silence.
+        default_voice:
+          type: string
+          description: Provider default voice ID for a voice model.
+        voices:
+          type: array
+          description: Selectable voice options for a voice model.
+          items:
+            $ref: '#/components/schemas/VoiceOption'
+    VoiceOption:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - label
+      description: One selectable voice option for a voice model.
+      properties:
+        id:
+          type: string
+          description: Provider voice identifier.
+        label:
+          type: string
+          description: Human-readable voice label for UI pickers.
+        language:
+          type: string
+          description: Primary language or locale hint for this voice.
     WorkerModelCatalogListResponse:
       type: object
       additionalProperties: false
@@ -12571,6 +12383,12 @@ components:
           type: string
           description: Label of the credit key in `org_llm_key_id`, as it is now (or as last
             recorded if the key was deleted). Absent with `org_llm_key_id`.
+        estimated_provider_micro_usd:
+          type: integer
+          format: int64
+          description: Estimated provider spend in micro-USD (1 USD = 1,000,000) for a model
+            call run on a connected key (BYOK). Absent for Mobius-billed calls, managed organizations,
+            or when no price estimate was available.
         metadata:
           type: object
           additionalProperties: true
@@ -15478,6 +15296,7 @@ components:
       - channel_message
       - local
       - chat
+      - follow_up
       - routine_occurrence
       - workflow_step
       - agent_invoke
@@ -15486,8 +15305,12 @@ components:
         `local`: the owner''s own prompt in the agent''s terminal (`createLocalAgentTurn`).
         `chat`: a person''s message in the agent''s chat in Mobius (`origin.session_id`);
         the person''s message is already the session''s first row of the turn, and the answer
-        stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant
-        (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.'
+        stays in that chat. `follow_up`: Mobius continues a conversation the agent worked
+        in (`origin.session_id`), for the sender: a held call it waited on was decided, a
+        question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius''s
+        text. Only a bridge that declares the `follow_ups` capability is offered one. Later
+        origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`,
+        `assistant_ask`). Ignore a kind you do not know, or decline the turn.'
     DesktopTurnOrigin:
       type: object
       additionalProperties: false
@@ -15519,8 +15342,9 @@ components:
             another one.
         session_id:
           type: string
-          description: 'For `chat`, the chat the message was sent in. It is the turn''s `session_id`:
-            the agent''s work and answer are stored there.'
+          description: 'For `chat`, the chat the message was sent in; for `follow_up`, the
+            conversation it continues. It is the turn''s `session_id`: the agent''s work and
+            answer are stored there.'
     DesktopTurnSenderKind:
       type: string
       x-open-enum: true
@@ -15985,6 +15809,33 @@ components:
             validated on the computer. Mobius validates it again against the turn's `output_schema`.
         output_source:
           $ref: '#/components/schemas/AgentTurnOutputSource'
+    SkillBundle:
+      type: object
+      additionalProperties: false
+      description: Supporting files and optional Agent Skills frontmatter. Omit on update
+        to preserve the bundle, or send an empty object to remove it. Returned on individual
+        skill reads and writes only, with content access.
+      properties:
+        files:
+          type: object
+          maxProperties: 32
+          additionalProperties:
+            type: string
+          description: UTF-8 text by relative path under references/, assets/, examples/,
+            tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total.
+            Scripts are text only.
+        license:
+          type: string
+        compatibility:
+          type: string
+          maxLength: 500
+        metadata:
+          type: object
+          additionalProperties:
+            type: string
+        allowed_tools:
+          type: string
+          description: Preserved allowed-tools declaration. Never grants or selects actions.
     Skill:
       type: object
       additionalProperties: false
@@ -16019,6 +15870,8 @@ components:
         instructions:
           type: string
           description: Markdown instructions loaded when the skill is active.
+        bundle:
+          $ref: '#/components/schemas/SkillBundle'
         owner:
           $ref: '#/components/schemas/ResourceOwner'
         visibility:
@@ -16496,6 +16349,25 @@ components:
       enum:
       - agent_turn
       description: Present when the overall agent-turn budget was exhausted.
+    RequiredSkillRevision:
+      type: object
+      additionalProperties: false
+      required:
+      - skill_id
+      - name
+      - updated_at
+      - digest
+      properties:
+        skill_id:
+          type: string
+        name:
+          type: string
+        updated_at:
+          type: string
+          format: date-time
+        digest:
+          type: string
+          description: SHA-256 fingerprint of the skill content loaded for this turn.
     AgentTurn:
       type: object
       additionalProperties: false
@@ -16514,6 +16386,12 @@ components:
         id:
           type: string
           description: Stable turn identifier.
+        required_skill_revisions:
+          type: array
+          description: Skills loaded for this turn. Available on the individual turn to direct
+            readers only.
+          items:
+            $ref: '#/components/schemas/RequiredSkillRevision'
         agent_id:
           type: string
           description: Agent that ran this turn.
@@ -18983,6 +18861,15 @@ components:
           type: string
         name:
           type: string
+        required_skill_ids:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          description: IDs of skills in this routine's project to load before each turn. An
+            empty list clears the requirement.
+          items:
+            type: string
+            minLength: 1
         instructions:
           type: string
         kind:
@@ -19097,6 +18984,15 @@ components:
           $ref: '#/components/schemas/ConnectionBindings'
         name:
           type: string
+        required_skill_ids:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          description: IDs of skills in this routine's project to load before each turn. An
+            empty list clears the requirement.
+          items:
+            type: string
+            minLength: 1
         instructions:
           type: string
         model_override:
@@ -19257,6 +19153,15 @@ components:
             are notified too, and are named separately.
         name:
           type: string
+        required_skill_ids:
+          type: array
+          maxItems: 16
+          uniqueItems: true
+          description: IDs of skills in this routine's project to load before each turn. An
+            empty list clears the requirement.
+          items:
+            type: string
+            minLength: 1
         instructions:
           type: string
           description: Present only after ordinary content access is authorized.
@@ -19458,6 +19363,11 @@ components:
         credits_spent_milli:
           type: integer
           format: int64
+        estimated_provider_micro_usd:
+          type: integer
+          format: int64
+          description: Estimated provider spend in micro-USD across connected-key (BYOK) model
+            calls in this occurrence. Absent when zero or for managed organizations.
         model:
           type: string
           description: The model this run's conversation ran on, whether chosen by the routine,
@@ -19744,12 +19654,14 @@ components:
           description: Human-readable skill name.
         description:
           type: string
-          maxLength: 1000
+          maxLength: 1024
           description: Markdown description of the skill's purpose.
         instructions:
           type: string
           minLength: 1
           description: Markdown instructions loaded when the skill is active.
+        bundle:
+          $ref: '#/components/schemas/SkillBundle'
         project_id:
           type: string
           description: Create the skill in this project. The caller must manage the open project.
@@ -19812,6 +19724,12 @@ components:
         content:
           type: string
           description: Full skill document, optionally with YAML frontmatter.
+        files:
+          type: object
+          maxProperties: 32
+          additionalProperties:
+            type: string
+          description: Text files relative to SKILL.md, subject to the same limits as SkillBundle.files.
         name:
           type: string
           description: Optional name override.
@@ -19826,6 +19744,9 @@ components:
           description: The list of results for this page.
           items:
             $ref: '#/components/schemas/Skill'
+        next_cursor:
+          type: string
+          description: Pass as cursor to read the next page. Absent on the last page.
     PrincipalKind:
       type: string
       enum:
@@ -23259,6 +23180,11 @@ components:
           - $ref: '#/components/schemas/ProjectTypeRef'
           description: The project's type, such as "matter", retired or not. Absent on a plain
             project.
+        task_key_prefix:
+          type: string
+          maxLength: 10
+          description: The shared task key prefix used for tasks in this project (such as
+            CRM or ENG). Absent when the project uses the default TASK prefix.
         description:
           type: string
           description: What the project is for. Only people who reach the project see it.

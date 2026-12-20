@@ -165,7 +165,9 @@ export interface paths {
         put?: never;
         /**
          * Invoke action
-         * @description Invokes a catalog action through the same job-backed execution surface an agent's tool call uses. HTTP and managed platform actions are dispatched to Mobius server workers; worker-backed custom actions are dispatched to compatible customer workers.
+         * @description Invokes a catalog action. Most actions use the same job-backed execution as an agent's tool call. Mobius server workers run HTTP and managed platform actions. Compatible customer workers run worker-backed custom actions.
+         *
+         *     Private reads are available only to the signed-in person in the app. They return a completed result directly without creating a job or storing the output.
          *
          *     With an external agent's token, the call is a tool call of its desktop agent's running or waiting turn, and runs as the agent's tool calls in Mobius run: only an action the agent selected (otherwise 403 `action_not_selected`), with the agent's approval mode. With no running or waiting turn the call answers 409 `no_running_turn`. While desktop agents are off for the organization, it answers 403 `forbidden`. Such a call must send `call_id`. A call that waits for a person's approval, or for an event, answers 202 with `waiting_for`; send the same request with the same `call_id` again until the result is `completed` or `failed`. Mobius never runs one call twice.
          */
@@ -4876,6 +4878,25 @@ export interface components {
             compaction_ceiling_tokens?: number;
             /** @description Whether this is the suggested default for its provider. */
             recommended?: boolean;
+            /** @description True when a voice model supports live camera or screen video via WebRTC. */
+            supports_video?: boolean;
+            /** @description True when a voice model supports startup `speech_eagerness` (`low`, `medium`, `high`). */
+            supports_speech_eagerness?: boolean;
+            /** @description True when a voice model supports idle Standby pause on silence. */
+            supports_standby?: boolean;
+            /** @description Provider default voice ID for a voice model. */
+            default_voice?: string;
+            /** @description Selectable voice options for a voice model. */
+            voices?: components["schemas"]["VoiceOption"][];
+        };
+        /** @description One selectable voice option for a voice model. */
+        VoiceOption: {
+            /** @description Provider voice identifier. */
+            id: string;
+            /** @description Human-readable voice label for UI pickers. */
+            label: string;
+            /** @description Primary language or locale hint for this voice. */
+            language?: string;
         };
         /** @description Local LLM models advertised by online org workers. */
         WorkerModelCatalogListResponse: {
@@ -5435,6 +5456,11 @@ export interface components {
             org_llm_key_id?: string;
             /** @description Label of the credit key in `org_llm_key_id`, as it is now (or as last recorded if the key was deleted). Absent with `org_llm_key_id`. */
             org_llm_key_label?: string;
+            /**
+             * Format: int64
+             * @description Estimated provider spend in micro-USD (1 USD = 1,000,000) for a model call run on a connected key (BYOK). Absent for Mobius-billed calls, managed organizations, or when no price estimate was available.
+             */
+            estimated_provider_micro_usd?: number;
             metadata: {
                 [key: string]: unknown;
             };
@@ -6844,10 +6870,10 @@ export interface components {
          */
         DesktopTurnEndReason: "declined" | "expired" | "cancelled" | "agent_failed" | "computer_offline" | "deadline" | "disconnected";
         /**
-         * @description What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+         * @description What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
          * @enum {string}
          */
-        DesktopTurnOriginKind: "channel_message" | "local" | "chat" | "routine_occurrence" | "workflow_step" | "agent_invoke" | "assistant_ask";
+        DesktopTurnOriginKind: "channel_message" | "local" | "chat" | "follow_up" | "routine_occurrence" | "workflow_step" | "agent_invoke" | "assistant_ask";
         /** @description Where the turn came from, and where Mobius posts its answer. The fields present depend on `kind`. */
         DesktopTurnOrigin: {
             kind: components["schemas"]["DesktopTurnOriginKind"];
@@ -6864,7 +6890,7 @@ export interface components {
             seq?: number;
             /** @description The project the origin is in, or null at org level. Catalog actions that the agent invokes during the turn act in this project. A call cannot name another one. */
             project_id?: string | null;
-            /** @description For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there. */
+            /** @description For `chat`, the chat the message was sent in; for `follow_up`, the conversation it continues. It is the turn's `session_id`: the agent's work and answer are stored there. */
             session_id?: string;
         };
         /**
@@ -7099,6 +7125,20 @@ export interface components {
             };
             output_source?: components["schemas"]["AgentTurnOutputSource"];
         };
+        /** @description Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access. */
+        SkillBundle: {
+            /** @description UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only. */
+            files?: {
+                [key: string]: string;
+            };
+            license?: string;
+            compatibility?: string;
+            metadata?: {
+                [key: string]: string;
+            };
+            /** @description Preserved allowed-tools declaration. Never grants or selects actions. */
+            allowed_tools?: string;
+        };
         /**
          * @description Reusable instruction bundle assignable to agents.
          * @example {
@@ -7133,6 +7173,7 @@ export interface components {
             source: "custom";
             /** @description Markdown instructions loaded when the skill is active. */
             instructions: string;
+            bundle?: components["schemas"]["SkillBundle"];
             owner: components["schemas"]["ResourceOwner"];
             visibility: components["schemas"]["ResourceVisibility"];
             container: components["schemas"]["ResourceContainer"];
@@ -7415,10 +7456,20 @@ export interface components {
          * @enum {string}
          */
         AgentTurnErrorScope: "agent_turn";
+        RequiredSkillRevision: {
+            skill_id: string;
+            name: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description SHA-256 fingerprint of the skill content loaded for this turn. */
+            digest: string;
+        };
         /** @description One attempt of an agent working on the session — the unit that produces a transcript. A turn is triggered by a direct send to the session or an inbound channel message (channel_exchange_id). Its messages are read via the turn's transcript endpoint. */
         AgentTurn: {
             /** @description Stable turn identifier. */
             id: string;
+            /** @description Skills loaded for this turn. Available on the individual turn to direct readers only. */
+            required_skill_revisions?: components["schemas"]["RequiredSkillRevision"][];
             /** @description Agent that ran this turn. */
             agent_id: string;
             /** @description Session this turn's transcript was appended to. */
@@ -8672,6 +8723,8 @@ export interface components {
             session_id?: string;
             agent_id: string;
             name?: string;
+            /** @description IDs of skills in this routine's project to load before each turn. An empty list clears the requirement. */
+            required_skill_ids?: string[];
             instructions: string;
             kind?: components["schemas"]["RoutineKind"];
             schedule?: components["schemas"]["RoutineSchedule"];
@@ -8720,6 +8773,8 @@ export interface components {
             concurrency?: number;
             connection_bindings?: components["schemas"]["ConnectionBindings"];
             name?: string;
+            /** @description IDs of skills in this routine's project to load before each turn. An empty list clears the requirement. */
+            required_skill_ids?: string[];
             instructions?: string;
             /** @description Replacement model for every run. Omit to leave it unchanged; send an empty string to return to the assistant's model. */
             model_override?: string;
@@ -8792,6 +8847,8 @@ export interface components {
             /** @description Principals holding a follower row. Responsible people and managers are notified too, and are named separately. */
             follower_count: number;
             name: string;
+            /** @description IDs of skills in this routine's project to load before each turn. An empty list clears the requirement. */
+            required_skill_ids?: string[];
             /** @description Present only after ordinary content access is authorized. */
             instructions?: string;
             kind: components["schemas"]["RoutineKind"];
@@ -8892,6 +8949,11 @@ export interface components {
             turn_id?: string;
             /** Format: int64 */
             credits_spent_milli: number;
+            /**
+             * Format: int64
+             * @description Estimated provider spend in micro-USD across connected-key (BYOK) model calls in this occurrence. Absent when zero or for managed organizations.
+             */
+            estimated_provider_micro_usd?: number;
             /** @description The model this run's conversation ran on, whether chosen by the routine, the assistant, or the organization default. Absent for a run that never reached a model. */
             model?: string;
             /** @description Whether this run landed after the calling principal last opened its session. Computed per caller from their session read marks, never stored, and always false on a routine they do not follow. */
@@ -9033,6 +9095,7 @@ export interface components {
             description?: string;
             /** @description Markdown instructions loaded when the skill is active. */
             instructions: string;
+            bundle?: components["schemas"]["SkillBundle"];
             /** @description Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it. */
             project_id?: string;
             /**
@@ -9064,12 +9127,18 @@ export interface components {
         ImportSkillRequest: {
             /** @description Full skill document, optionally with YAML frontmatter. */
             content: string;
+            /** @description Text files relative to SKILL.md, subject to the same limits as SkillBundle.files. */
+            files?: {
+                [key: string]: string;
+            };
             /** @description Optional name override. */
             name?: string;
         };
         SkillListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["Skill"][];
+            /** @description Pass as cursor to read the next page. Absent on the last page. */
+            next_cursor?: string;
         };
         /**
          * @description Machine principal kind. `service` is the standalone user-facing API client identity. `agent` and `system` are internal backing identities for agent execution and platform-internal work. (Human principals are managed as organization members, not on this surface.)
@@ -10951,6 +11020,8 @@ export interface components {
             reference?: string;
             /** @description The project's type, such as "matter", retired or not. Absent on a plain project. */
             type?: components["schemas"]["ProjectTypeRef"];
+            /** @description The shared task key prefix used for tasks in this project (such as CRM or ENG). Absent when the project uses the default TASK prefix. */
+            task_key_prefix?: string;
             /** @description What the project is for. Only people who reach the project see it. */
             description?: string;
             /** @description How assistants work in the project's chats. They join each chat's instructions and never change which tools or accounts an assistant can use. Only people who reach the project see them. */
@@ -11181,8 +11252,6 @@ export interface components {
         TurnIdParam: string;
         /** @description Action name as registered in the catalog. */
         ActionNameParam: string;
-        /** @description Principal ID. */
-        principal_id: string;
         /** @description Cursor for pagination (opaque string from previous response) */
         CursorParam: string;
         /** @description Maximum number of items to return */
@@ -11193,26 +11262,8 @@ export interface components {
         BeforeSequenceParam: number;
         /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
         OrderParam: "asc" | "desc";
-        /** @description SSE reconnect cursor. The browser EventSource API replays the last event's `id` in this header on automatic reconnect; the server resumes the stream after that sequence number. When both this header and the `after_sequence` query parameter are supplied, the larger sequence wins, so an explicit `after_sequence` never rewinds a live reconnect. Ignored for non-streaming (JSON) requests. */
-        LastEventIDParam: number;
         /** @description Organization ID. */
         OrgIDParam: string;
-        /** @description Computer ID. */
-        ComputerIDParam: string;
-        /** @description Login ID. */
-        LoginIDParam: string;
-        /** @description ID of one site of a login. */
-        LoginSiteIDParam: string;
-        /** @description Active lease of the job the calling process belongs to. */
-        LeaseTokenHeader: string;
-        /** @description Reference type name, such as `slack.channel` or `table.table`. */
-        ReferenceTypeParam: string;
-        /** @description Integration record ID. */
-        IntegrationIDParam: string;
-        /** @description Integration event receipt ID. */
-        IntegrationEventIDParam: string;
-        /** @description Stable caller-generated key. Reusing it returns the original operation. */
-        IdempotencyKey: string;
         /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
         OrgPathParam: string;
         /** @description The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable. */
@@ -11233,24 +11284,12 @@ export interface components {
         ArtifactIdParam: string;
         RoutineID: string;
         RoutineProposalID: string;
-        RoutineUnfollowToken: string;
-        WorkflowID: string;
-        IntegrationID: string;
-        WorkflowRunID: string;
         /** @description Table ID. */
         TableIDParam: string;
         /** @description Saved table view ID. */
         TableViewIDParam: string;
         /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
         TableNameQueryParam: string;
-        /** @description Task ID. */
-        TaskID: string;
-        /** @description Task type ID. */
-        TaskTypeID: string;
-        /** @description Task comment ID. */
-        TaskCommentID: string;
-        /** @description Task attachment ID. */
-        TaskAttachmentID: string;
         /** @description Channel ID. */
         ChannelID: string;
         /** @description External agent ID. */
@@ -11261,36 +11300,12 @@ export interface components {
         LibraryPlaceParam: "company" | "personal" | "space" | "project";
         /** @description The project ID, when `place` is `project`. */
         LibraryProjectParam: string;
-        /** @description Authoring format the template applies to */
-        DocumentTemplateFormatParam: "docx" | "pptx";
         /** @description Library file ID (`file_...`), which is not an artifact ID. */
         LibraryFileIdParam: string;
         /** @description The project ID, when `place` is `project`. */
         LibraryFolderPlaceIdParam: string;
-        /** @description The group's ID. */
-        GroupID: string;
-        /** @description The person. */
-        GroupPrincipalID: string;
-        /** @description The app version the call runs under, as `<project_id>:<version>`. The server accepts the live version, or any version for a manager of the project. */
-        AppVersionHeader: string;
-        /** @description The table's name in the version's `uses`. */
-        AppTableName: string;
-        /** @description The row's ID. */
-        AppRowID: string;
-        /** @description The version's number within the app, from 1. */
-        AppVersionNumber: number;
-        /** @description The attachment's ID. */
-        ProjectWorkflowID: string;
-        /** @description The project memory entry's ID. */
-        ProjectMemoryEntryID: string;
         /** @description The project's ID. */
         ProjectID: string;
-        /** @description The project type's ID. */
-        ProjectTypeID: string;
-        /** @description The narration's ID (`snr_...`). */
-        SpeechNarrationIdParam: string;
-        /** @description A voice ID from `listSpeechVoices`. Absent, unknown, or removed voices use the default voice. */
-        SpeechVoiceQueryParam: string;
         /** @description Live stream identifier (`lstr_...`). */
         LiveStreamID: string;
     };
@@ -15651,6 +15666,10 @@ export interface operations {
     listSkills: {
         parameters: {
             query?: {
+                /** @description Maximum number of items to return */
+                limit?: components["parameters"]["LimitParam"];
+                /** @description Cursor for pagination (opaque string from previous response) */
+                cursor?: components["parameters"]["CursorParam"];
                 /** @description List this project's skills instead of the organization's. */
                 project_id?: string;
             };
@@ -15669,6 +15688,7 @@ export interface operations {
                     "application/json": components["schemas"]["SkillListResponse"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
@@ -17116,7 +17136,7 @@ export interface operations {
                 watch?: string;
                 /** @description Resume cursor from the last frame's id. */
                 cursor?: string;
-                /** @description Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none. */
+                /** @description Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. `follow_ups` (with `turns`) says it also takes turns with origin `follow_up`. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none. */
                 capabilities?: string;
                 /** @description Only for an external agent's bridge, for a "Just me" desktop agent: how much of the agent's activity Mobius stores, as its owner chose on the computer. Mobius stores it each time the stream opens. A shared desktop agent's managers set its level in Mobius, and this parameter is ignored for it. */
                 activity_level?: "status" | "tools" | "tools_and_speech" | "full";

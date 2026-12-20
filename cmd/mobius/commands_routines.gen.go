@@ -186,6 +186,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("owner-kind", "").Help("Defaults to `person`. Every member except Viewers may create a `team` routine."),
 			cli.Int("per-occurrence-ceiling-milli", "").Help("[required] per-occurrence-ceiling-milli"),
 			cli.String("project-id", "").Help("Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404."),
+			cli.Strings("required-skill-ids", "").Help("IDs of skills in this routine's project to load before each turn. An empty list clears the requirement."),
 			cli.Strings("responsible-principal-ids", "").Help("The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person."),
 			cli.String("schedule", "").Help("Exactly one of at, interval, or cron is required. Accepts JSON, @file, or @-."),
 			cli.String("session-id", "").Help("Optional conversation this routine was proposed in, kept as provenance. Occurrences run in their own sessions, so this never affects where results are delivered. Omitted for a routine created from the form."),
@@ -283,6 +284,10 @@ func registerRoutinesCommands(app *cli.App) {
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				body.ProjectId = &v
+			}
+			if ctx.IsSet("required-skill-ids") {
+				v := ctx.Strings("required-skill-ids")
+				body.RequiredSkillIds = &v
 			}
 			if ctx.IsSet("responsible-principal-ids") {
 				v := ctx.Strings("responsible-principal-ids")
@@ -817,6 +822,7 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("name", "").Help("name"),
 			cli.Int("per-occurrence-ceiling-milli", "").Help("A person may move this either way. An agent may only lower it, so no agent widens the budget it runs under; raising it as an agent receives 403."),
 			cli.String("project-id", "").Help("Move the routine into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private routine. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature."),
+			cli.Strings("required-skill-ids", "").Help("IDs of skills in this routine's project to load before each turn. An empty list clears the requirement."),
 			cli.String("schedule", "").Help("Makes this a scheduled routine, dropping any event trigger it had. Rejected together with `event`. Accepts JSON, @file, or @-."),
 			cli.String("thinking-effort", "").Help("Replacement reasoning effort for every run. Omit to leave it unchanged; send `inherit` to return to the assistant's."),
 			cli.String("timed", "").Help("Makes this a timed routine, dropping any schedule or event trigger it had. Rejected together with `schedule` or `event`. Accepts JSON, @file, or @-."),
@@ -896,6 +902,10 @@ func registerRoutinesCommands(app *cli.App) {
 				v := ctx.String("project-id")
 				body.ProjectId = &v
 			}
+			if ctx.IsSet("required-skill-ids") {
+				v := ctx.Strings("required-skill-ids")
+				body.RequiredSkillIds = &v
+			}
 			if ctx.IsSet("schedule") {
 				if err := decodeFlagJSON(ctx, "schedule", ctx.String("schedule"), &body.Schedule); err != nil {
 					return err
@@ -910,7 +920,7 @@ func registerRoutinesCommands(app *cli.App) {
 					return err
 				}
 			}
-			if ctx.String("file") == "" && !ctx.IsSet("concurrency") && !ctx.IsSet("connection-bindings") && !ctx.IsSet("daily-ceiling-milli") && !ctx.IsSet("event") && !ctx.IsSet("follow-key") && !ctx.IsSet("follow-target") && !ctx.IsSet("idle-after") && !ctx.IsSet("instructions") && !ctx.IsSet("managed-by") && !ctx.IsSet("max-turns-per-thread") && !ctx.IsSet("model-override") && !ctx.IsSet("name") && !ctx.IsSet("per-occurrence-ceiling-milli") && !ctx.IsSet("project-id") && !ctx.IsSet("schedule") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timed") {
+			if ctx.String("file") == "" && !ctx.IsSet("concurrency") && !ctx.IsSet("connection-bindings") && !ctx.IsSet("daily-ceiling-milli") && !ctx.IsSet("event") && !ctx.IsSet("follow-key") && !ctx.IsSet("follow-target") && !ctx.IsSet("idle-after") && !ctx.IsSet("instructions") && !ctx.IsSet("managed-by") && !ctx.IsSet("max-turns-per-thread") && !ctx.IsSet("model-override") && !ctx.IsSet("name") && !ctx.IsSet("per-occurrence-ceiling-milli") && !ctx.IsSet("project-id") && !ctx.IsSet("required-skill-ids") && !ctx.IsSet("schedule") && !ctx.IsSet("thinking-effort") && !ctx.IsSet("timed") {
 				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {

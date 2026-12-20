@@ -1994,6 +1994,7 @@ const (
 	DesktopTurnOriginKindAssistantAsk      DesktopTurnOriginKind = "assistant_ask"
 	DesktopTurnOriginKindChannelMessage    DesktopTurnOriginKind = "channel_message"
 	DesktopTurnOriginKindChat              DesktopTurnOriginKind = "chat"
+	DesktopTurnOriginKindFollowUp          DesktopTurnOriginKind = "follow_up"
 	DesktopTurnOriginKindLocal             DesktopTurnOriginKind = "local"
 	DesktopTurnOriginKindRoutineOccurrence DesktopTurnOriginKind = "routine_occurrence"
 	DesktopTurnOriginKindWorkflowStep      DesktopTurnOriginKind = "workflow_step"
@@ -2009,6 +2010,8 @@ func (e DesktopTurnOriginKind) Valid() bool {
 	case DesktopTurnOriginKindChannelMessage:
 		return true
 	case DesktopTurnOriginKindChat:
+		return true
+	case DesktopTurnOriginKindFollowUp:
 		return true
 	case DesktopTurnOriginKindLocal:
 		return true
@@ -6851,6 +6854,9 @@ type AgentTurn struct {
 	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 
+	// RequiredSkillRevisions Skills loaded for this turn. Available on the individual turn to direct readers only.
+	RequiredSkillRevisions *[]RequiredSkillRevision `json:"required_skill_revisions,omitempty"`
+
 	// RoutineName Display-only routine name for a scheduled turn's live state.
 	RoutineName *string `json:"routine_name,omitempty"`
 
@@ -7270,10 +7276,13 @@ type BillingUsageEvent struct {
 	CreditCost float64 `json:"credit_cost"`
 
 	// CreditCostMilli Exact credits charged in milli-credits; authoritative for accounting.
-	CreditCostMilli     int64  `json:"credit_cost_milli"`
-	CreditWeightVersion int    `json:"credit_weight_version"`
-	Id                  string `json:"id"`
-	IdempotencyKey      string `json:"idempotency_key"`
+	CreditCostMilli     int64 `json:"credit_cost_milli"`
+	CreditWeightVersion int   `json:"credit_weight_version"`
+
+	// EstimatedProviderMicroUsd Estimated provider spend in micro-USD (1 USD = 1,000,000) for a model call run on a connected key (BYOK). Absent for Mobius-billed calls, managed organizations, or when no price estimate was available.
+	EstimatedProviderMicroUsd *int64 `json:"estimated_provider_micro_usd,omitempty"`
+	Id                        string `json:"id"`
+	IdempotencyKey            string `json:"idempotency_key"`
 
 	// JobId Job the usage was attributed to. Empty string when the event has no job attribution.
 	JobId    string                 `json:"job_id"`
@@ -8960,7 +8969,7 @@ type DesktopTurnOrigin struct {
 	// ChannelId For `channel_message`, the channel.
 	ChannelId *string `json:"channel_id,omitempty"`
 
-	// Kind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+	// Kind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
 	Kind DesktopTurnOriginKind `json:"kind"`
 
 	// MessageId For `channel_message`, the message that sent the turn.
@@ -8972,14 +8981,14 @@ type DesktopTurnOrigin struct {
 	// Seq For `channel_message`, the message's position in the channel.
 	Seq *int64 `json:"seq,omitempty"`
 
-	// SessionId For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there.
+	// SessionId For `chat`, the chat the message was sent in; for `follow_up`, the conversation it continues. It is the turn's `session_id`: the agent's work and answer are stored there.
 	SessionId *string `json:"session_id,omitempty"`
 
 	// ThreadRootId For `channel_message`, the thread the answer goes in.
 	ThreadRootId *string `json:"thread_root_id,omitempty"`
 }
 
-// DesktopTurnOriginKind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+// DesktopTurnOriginKind What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
 type DesktopTurnOriginKind string
 
 // DesktopTurnPrompt What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
@@ -9518,6 +9527,9 @@ type IfExists string
 type ImportSkillRequest struct {
 	// Content Full skill document, optionally with YAML frontmatter.
 	Content string `json:"content"`
+
+	// Files Text files relative to SKILL.md, subject to the same limits as SkillBundle.files.
+	Files *map[string]string `json:"files,omitempty"`
 
 	// Name Optional name override.
 	Name *string `json:"name,omitempty"`
@@ -10816,6 +10828,9 @@ type ModelOption struct {
 	// ContextWindowTokens Maximum input context used to resolve model-relative compaction presets.
 	ContextWindowTokens int64 `json:"context_window_tokens"`
 
+	// DefaultVoice Provider default voice ID for a voice model.
+	DefaultVoice *string `json:"default_voice,omitempty"`
+
 	// Description Short guidance about when to use this model.
 	Description *string `json:"description,omitempty"`
 
@@ -10839,6 +10854,18 @@ type ModelOption struct {
 
 	// Recommended Whether this is the suggested default for its provider.
 	Recommended *bool `json:"recommended,omitempty"`
+
+	// SupportsSpeechEagerness True when a voice model supports startup `speech_eagerness` (`low`, `medium`, `high`).
+	SupportsSpeechEagerness *bool `json:"supports_speech_eagerness,omitempty"`
+
+	// SupportsStandby True when a voice model supports idle Standby pause on silence.
+	SupportsStandby *bool `json:"supports_standby,omitempty"`
+
+	// SupportsVideo True when a voice model supports live camera or screen video via WebRTC.
+	SupportsVideo *bool `json:"supports_video,omitempty"`
+
+	// Voices Selectable voice options for a voice model.
+	Voices *[]VoiceOption `json:"voices,omitempty"`
 }
 
 // ModelProviderGroup Available model choices for one provider.
@@ -11129,6 +11156,9 @@ type Project struct {
 	// Reference An outside ID for the project, such as a matter number. Absent when not set.
 	Reference *string `json:"reference,omitempty"`
 
+	// TaskKeyPrefix The shared task key prefix used for tasks in this project (such as CRM or ENG). Absent when the project uses the default TASK prefix.
+	TaskKeyPrefix *string `json:"task_key_prefix,omitempty"`
+
 	// Type The project's type, such as "matter", retired or not. Absent on a plain project.
 	Type *ProjectTypeRef `json:"type,omitempty"`
 
@@ -11370,6 +11400,15 @@ type ReplaceChannelExternalAgentsRequest struct {
 type ReplaceSkillsRequest struct {
 	// SkillIds Full replace-set of skill IDs to assign to the agent, in desired order.
 	SkillIds []string `json:"skill_ids"`
+}
+
+// RequiredSkillRevision defines model for RequiredSkillRevision.
+type RequiredSkillRevision struct {
+	// Digest SHA-256 fingerprint of the skill content loaded for this turn.
+	Digest    string    `json:"digest"`
+	Name      string    `json:"name"`
+	SkillId   string    `json:"skill_id"`
+	UpdatedAt time.Time `json:"updated_at"`
 }
 
 // ResolutionPolicy Declarative resolution rule attached to an Interaction. Determines how participant responses become a final outcome.
@@ -11625,6 +11664,9 @@ type Routine struct {
 	// ProjectId The project the routine works in. Absent outside a project.
 	ProjectId *string `json:"project_id,omitempty"`
 
+	// RequiredSkillIds IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.
+	RequiredSkillIds *[]string `json:"required_skill_ids,omitempty"`
+
 	// Responsible The people this routine waits on. Non-empty under team custody, except on a routine installed from a blueprint that still waits for setup.
 	Responsible *[]RoutinePrincipal `json:"responsible,omitempty"`
 
@@ -11762,6 +11804,9 @@ type RoutineCreateRequest struct {
 	// ProjectId Creates the routine in this open project, as project work: it belongs to the project (`owner_kind` `project`, so leave `owner_kind` out), its runs' chats and files are the project's, and everyone in the project sees it. The creator must be able to work in the project and becomes its first responsible person, accepted; `responsible_principal_ids` may name only them. Followers must be in the project. The assistant must be a team assistant, whoever is in the project; a group assistant or a person's own assistant is refused with `409 conflict`. A project the caller does not reach answers 404.
 	ProjectId *string `json:"project_id,omitempty"`
 
+	// RequiredSkillIds IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.
+	RequiredSkillIds *[]string `json:"required_skill_ids,omitempty"`
+
 	// ResponsiblePrincipalIds The people the routine waits on. Required and non-empty when `owner_kind` is `team`; rejected otherwise. Each must be a person.
 	ResponsiblePrincipalIds *[]string `json:"responsible_principal_ids,omitempty"`
 
@@ -11831,6 +11876,9 @@ type RoutineOccurrence struct {
 	CreditsSpentMilli  int64               `json:"credits_spent_milli"`
 	ErrorCode          *string             `json:"error_code,omitempty"`
 	ErrorMessage       *string             `json:"error_message,omitempty"`
+
+	// EstimatedProviderMicroUsd Estimated provider spend in micro-USD across connected-key (BYOK) model calls in this occurrence. Absent when zero or for managed organizations.
+	EstimatedProviderMicroUsd *int64 `json:"estimated_provider_micro_usd,omitempty"`
 
 	// EventSourceBinding The exact connection and grant pair whose event started this run. Immutable server-authored provenance, not action authority.
 	EventSourceBinding *ConnectionBinding `json:"event_source_binding,omitempty"`
@@ -12074,6 +12122,9 @@ type RoutineUpdateRequest struct {
 
 	// ProjectId Move the routine into this project (from outside or directly from another project), or send an empty string to move it out of its project so it becomes the caller's own private routine. Moving out of a project requires managing the open source project; moving into a project requires working in the open target project. Send it alone: with any other field the request is refused with `400 bad_request`. Requires the projects feature.
 	ProjectId *string `json:"project_id,omitempty"`
+
+	// RequiredSkillIds IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.
+	RequiredSkillIds *[]string `json:"required_skill_ids,omitempty"`
 
 	// Schedule Makes this a scheduled routine, dropping any event trigger it had. Rejected together with `event`.
 	Schedule *RoutineSchedule `json:"schedule,omitempty"`
@@ -13217,6 +13268,9 @@ type Skill struct {
 	// The constraint takes effect when an agent invokes the skill and lasts for the rest of that turn. Assigning a skill narrows nothing on its own, and an empty list declares nothing and narrows nothing. Lists from skills invoked in the same turn compose as a union, then intersect with the agent's selected actions. No catalog action is exempt, and a skill can never widen an agent's selection.
 	AllowedActions *[]string `json:"allowed_actions,omitempty"`
 
+	// Bundle Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+	Bundle *SkillBundle `json:"bundle,omitempty"`
+
 	// Container The agent that contains this resource and may further narrow who can reach it.
 	Container *ResourceContainer `json:"container"`
 
@@ -13305,10 +13359,25 @@ type SkillAssignmentListResponse struct {
 	Items []SkillAssignment `json:"items"`
 }
 
+// SkillBundle Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+type SkillBundle struct {
+	// AllowedTools Preserved allowed-tools declaration. Never grants or selects actions.
+	AllowedTools  *string `json:"allowed_tools,omitempty"`
+	Compatibility *string `json:"compatibility,omitempty"`
+
+	// Files UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only.
+	Files    *map[string]string `json:"files,omitempty"`
+	License  *string            `json:"license,omitempty"`
+	Metadata *map[string]string `json:"metadata,omitempty"`
+}
+
 // SkillListResponse defines model for SkillListResponse.
 type SkillListResponse struct {
 	// Items The list of results for this page.
 	Items []Skill `json:"items"`
+
+	// NextCursor Pass as cursor to read the next page. Absent on the last page.
+	NextCursor *string `json:"next_cursor,omitempty"`
 }
 
 // SkillManifestEntry Skill metadata included in a resolved agent tool manifest. Full instructions are loaded at runtime through the invoke_skill tool.
@@ -13336,6 +13405,9 @@ type SkillManifestEntry struct {
 type SkillRequest struct {
 	// AllowedActions Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing.
 	AllowedActions *[]string `json:"allowed_actions,omitempty"`
+
+	// Bundle Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+	Bundle *SkillBundle `json:"bundle,omitempty"`
 
 	// Description Markdown description of the skill's purpose.
 	Description *string `json:"description,omitempty"`
@@ -14071,6 +14143,18 @@ type VoiceCallStartedFrame struct {
 
 // VoiceCallStartedFrameEventType defines model for VoiceCallStartedFrame.EventType.
 type VoiceCallStartedFrameEventType string
+
+// VoiceOption One selectable voice option for a voice model.
+type VoiceOption struct {
+	// Id Provider voice identifier.
+	Id string `json:"id"`
+
+	// Label Human-readable voice label for UI pickers.
+	Label string `json:"label"`
+
+	// Language Primary language or locale hint for this voice.
+	Language *string `json:"language,omitempty"`
+}
 
 // WidgetSubmissionInput Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409.
 type WidgetSubmissionInput struct {
@@ -14909,7 +14993,7 @@ type StreamChannelsParams struct {
 	// Cursor Resume cursor from the last frame's id.
 	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Capabilities Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none.
+	// Capabilities Only for an external agent's bridge: what the client can do, comma separated. `turns` says it takes work as desktop turns. `follow_ups` (with `turns`) says it also takes turns with origin `follow_up`. Mobius stores the capabilities it knows each time the stream opens, and drops the rest. A stream without the parameter declares none.
 	Capabilities *string `form:"capabilities,omitempty" json:"capabilities,omitempty"`
 
 	// ActivityLevel Only for an external agent's bridge, for a "Just me" desktop agent: how much of the agent's activity Mobius stores, as its owner chose on the computer. Mobius stores it each time the stream opens. A shared desktop agent's managers set its level in Mobius, and this parameter is ignored for it.
@@ -15356,6 +15440,12 @@ type ListSessionTurnsParamsOrder string
 
 // ListSkillsParams defines parameters for ListSkills.
 type ListSkillsParams struct {
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
 	// ProjectId List this project's skills instead of the organization's.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 }
@@ -33350,6 +33440,30 @@ func NewListSkillsRequest(server string, params *ListSkillsParams) (*http.Reques
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.ProjectId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
@@ -41270,6 +41384,7 @@ type ListSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *SkillListResponse
+	JSON400      *BadRequest
 	JSON401      *Unauthorized
 	JSON403      *Forbidden
 	JSON404      *NotFound
@@ -53935,6 +54050,13 @@ func ParseListSkillsResponse(rsp *http.Response) (*ListSkillsResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

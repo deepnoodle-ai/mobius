@@ -63,14 +63,20 @@ test("client: skill lifecycle hits the documented routes", async () => {
         return Response.json(skill());
       }
       if (url.pathname === "/v1/skills") {
-        assert.equal(url.search, "");
-        return Response.json({ items: [skill()] });
+        if (url.search === "") {
+          return Response.json({ items: [skill()], next_cursor: "c2" });
+        }
+        assert.equal(url.search, "?cursor=c2");
+        return Response.json({ items: [{ ...skill(), id: "skill_2" }] });
       }
       return Response.json(skill());
     },
     async (client) => {
       const page = await client.listSkills();
-      assert.equal(page.items[0]?.id, "skill_1");
+      assert.deepEqual(
+        page.items.map((s) => s.id),
+        ["skill_1", "skill_2"],
+      );
       const req = {
         name: "Pull request review",
         instructions: "Check the diff and leave concise findings.",
@@ -82,6 +88,7 @@ test("client: skill lifecycle hits the documented routes", async () => {
     },
   );
   assert.deepEqual(seen, [
+    "GET /v1/skills",
     "GET /v1/skills",
     "POST /v1/skills",
     "GET /v1/skills/skill_1",
@@ -101,13 +108,18 @@ test("client: importSkill sends the document verbatim", async () => {
     async (client) => {
       const imported = await client.importSkill(SKILL_DOC, {
         name: "Pull request review",
+        files: { "references/style.md": "Be brief." },
       });
       assert.equal(imported.source, "custom");
       await client.importSkill("Just instructions.");
     },
   );
   assert.deepEqual(bodies, [
-    { content: SKILL_DOC, name: "Pull request review" },
+    {
+      content: SKILL_DOC,
+      name: "Pull request review",
+      files: { "references/style.md": "Be brief." },
+    },
     { content: "Just instructions." },
   ]);
 });

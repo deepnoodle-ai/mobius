@@ -8,16 +8,36 @@ import (
 	"github.com/deepnoodle-ai/mobius/mobius/api"
 )
 
-// ListSkills lists the skills visible to the caller.
-func (c *Client) ListSkills(ctx context.Context) (*api.SkillListResponse, error) {
-	resp, err := c.ac.ListSkillsWithResponse(ctx, nil)
-	if err != nil {
-		return nil, fmt.Errorf("mobius: list skills: %w", err)
+// ListSkillsOptions filters [Client.ListSkills].
+type ListSkillsOptions struct {
+	// ProjectID lists this project's skills instead of the organization's.
+	ProjectID string
+}
+
+// ListSkills lists every skill visible to the caller, following pages until
+// the server reports none left. opts may be nil.
+func (c *Client) ListSkills(ctx context.Context, opts *ListSkillsOptions) (*api.SkillListResponse, error) {
+	all := &api.SkillListResponse{Items: []api.Skill{}}
+	params := &api.ListSkillsParams{}
+	if opts != nil && opts.ProjectID != "" {
+		params.ProjectId = &opts.ProjectID
 	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("list skills", resp.HTTPResponse, resp.Body)
+	for {
+		resp, err := c.ac.ListSkillsWithResponse(ctx, params)
+		if err != nil {
+			return nil, fmt.Errorf("mobius: list skills: %w", err)
+		}
+		if resp.JSON200 == nil {
+			return nil, unexpectedResourceStatus("list skills", resp.HTTPResponse, resp.Body)
+		}
+		all.Items = append(all.Items, resp.JSON200.Items...)
+		next := resp.JSON200.NextCursor
+		if next == nil || *next == "" {
+			return all, nil
+		}
+		cursor := api.CursorParam(*next)
+		params.Cursor = &cursor
 	}
-	return resp.JSON200, nil
 }
 
 // CreateSkill creates an org-owned skill.
@@ -32,13 +52,29 @@ func (c *Client) CreateSkill(ctx context.Context, req api.SkillRequest) (*api.Sk
 	return resp.JSON201, nil
 }
 
+// ImportSkillOptions adjusts [Client.ImportSkill].
+type ImportSkillOptions struct {
+	// Name overrides the name the document declares.
+	Name string
+	// Files are the skill's supporting text files, keyed by path relative to
+	// SKILL.md: references/, assets/, examples/, tests/ or scripts/, or a
+	// root LICENSE file.
+	Files map[string]string
+}
+
 // ImportSkill imports a Claude Code or Dive-style skill document into an
 // org-owned skill. The content string is sent verbatim, including any
-// YAML frontmatter; pass a non-empty name to override the document's own.
-func (c *Client) ImportSkill(ctx context.Context, content, name string) (*api.Skill, error) {
+// YAML frontmatter. opts may be nil.
+func (c *Client) ImportSkill(ctx context.Context, content string, opts *ImportSkillOptions) (*api.Skill, error) {
 	req := api.ImportSkillRequest{Content: content}
-	if name != "" {
-		req.Name = &name
+	if opts != nil {
+		if opts.Name != "" {
+			req.Name = &opts.Name
+		}
+		if len(opts.Files) > 0 {
+			files := opts.Files
+			req.Files = &files
+		}
 	}
 	resp, err := c.ac.ImportSkillWithResponse(ctx, req)
 	if err != nil {

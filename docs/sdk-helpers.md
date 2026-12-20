@@ -397,20 +397,31 @@ timing decisions. Entry versions make replayed changes detectable.
 
 Skills are reusable instruction bundles assignable to agents. The curated
 clients expose the skill lifecycle and ordered agent assignments.
-Import takes the Claude Code or Dive-style document as a plain string —
-reading files stays a CLI concern:
+Import takes the Claude Code or Dive-style document as a plain string, plus
+any supporting text files keyed by path relative to SKILL.md (under
+`references/`, `assets/`, `examples/`, `tests/` or `scripts/`, or a root
+`LICENSE`) — reading files stays a CLI concern:
 
 ```python
-skill = client.import_skill(Path("SKILL.md").read_text(), name="PR review")
+skill = client.import_skill(
+    Path("SKILL.md").read_text(),
+    name="PR review",
+    files={"references/style.md": Path("references/style.md").read_text()},
+)
 client.replace_agent_skill_assignments(agent_id, [skill.id])
 ```
+
+`ListSkills` / `list_skills` / `listSkills` follows every page and returns all
+visible skills; pass a project ID to list that project's skills instead.
 
 Updates (`UpdateSkill` / `update_skill` / `updateSkill`) are explicit full-body
 replacements — the SDKs do not fetch-and-merge, which would race concurrent
 edits.
 
-The CLI imports documents directly: `mobius skills import ./SKILL.md`, or
-`mobius skills import - --name "PR review"` to read stdin with a name override.
+The CLI imports documents directly. Given a skill folder, or the `SKILL.md`
+inside one, it also sends the folder's supporting files and warns about any it
+skips: `mobius skills import ./pr-review/`. A loose document or stdin sends the
+document alone: `mobius skills import - --name "PR review"`.
 
 ## Session Transcripts
 

@@ -1955,50 +1955,18 @@ class Source1(OpenStrEnum):
     platform = 'platform'
 
 
-class ModelOption(BaseModel):
+class VoiceOption(BaseModel):
     """
-    One selectable LLM model in the org model catalog.
+    One selectable voice option for a voice model.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    id: str = Field(
-        ...,
-        description="Model id assigned to an agent's `model` field. Some catalog ids, such as OpenRouter slugs, include `/`.",
-    )
-    enabled: bool = Field(
-        ...,
-        description='False when the organization has turned this model or its provider off, or its billing plan does not include the model. Assistants cannot run on a model that is not enabled.',
-    )
-    plan_excluded: bool | None = Field(
-        None,
-        description="True when the organization's billing plan does not include this model, whatever the organization's own model settings say. A plan-excluded model is never enabled.",
-    )
-    provider: str = Field(
-        ..., description='Canonical provider id this model belongs to.'
-    )
-    label: str = Field(..., description='Human-readable model label for UI.')
-    description: str | None = Field(
-        None, description='Short guidance about when to use this model.'
-    )
-    context_window_tokens: int = Field(
-        ...,
-        description='Maximum input context used to resolve model-relative compaction presets.',
-        ge=1,
-    )
-    long_context_threshold_tokens: int | None = Field(
-        None,
-        description='Input token count at which this model enters its long-context price tier. Omitted when the model has no tier.',
-        ge=1,
-    )
-    compaction_ceiling_tokens: int | None = Field(
-        None,
-        description="Maximum compaction threshold in tokens under this model's long-context price tier. Omitted when the model has no tier.",
-        ge=1,
-    )
-    recommended: bool | None = Field(
-        None, description='Whether this is the suggested default for its provider.'
+    id: str = Field(..., description='Provider voice identifier.')
+    label: str = Field(..., description='Human-readable voice label for UI pickers.')
+    language: str | None = Field(
+        None, description='Primary language or locale hint for this voice.'
     )
 
 
@@ -2980,6 +2948,10 @@ class BillingUsageEvent(BaseModel):
     org_llm_key_label: str | None = Field(
         None,
         description='Label of the credit key in `org_llm_key_id`, as it is now (or as last recorded if the key was deleted). Absent with `org_llm_key_id`.',
+    )
+    estimated_provider_micro_usd: int | None = Field(
+        None,
+        description='Estimated provider spend in micro-USD (1 USD = 1,000,000) for a model call run on a connected key (BYOK). Absent for Mobius-billed calls, managed organizations, or when no price estimate was available.',
     )
     metadata: dict[str, Any]
     occurred_at: AwareDatetime
@@ -4963,12 +4935,13 @@ class DesktopTurnEndReason(OpenStrEnum):
 
 class DesktopTurnOriginKind(OpenStrEnum):
     """
-    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
+    What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
     """
 
     channel_message = 'channel_message'
     local = 'local'
     chat = 'chat'
+    follow_up = 'follow_up'
     routine_occurrence = 'routine_occurrence'
     workflow_step = 'workflow_step'
     agent_invoke = 'agent_invoke'
@@ -5003,7 +4976,7 @@ class DesktopTurnOrigin(BaseModel):
     )
     session_id: str | None = Field(
         None,
-        description="For `chat`, the chat the message was sent in. It is the turn's `session_id`: the agent's work and answer are stored there.",
+        description="For `chat`, the chat the message was sent in; for `follow_up`, the conversation it continues. It is the turn's `session_id`: the agent's work and answer are stored there.",
     )
 
 
@@ -5238,6 +5211,27 @@ class DesktopTurnMessagesResult(BaseModel):
     )
 
 
+class SkillBundle(BaseModel):
+    """
+    Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    files: dict[str, str] | None = Field(
+        None,
+        description='UTF-8 text by relative path under references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file. Up to 512 KiB each and 768 KiB total. Scripts are text only.',
+    )
+    license: str | None = None
+    compatibility: str | None = Field(None, max_length=500)
+    metadata: dict[str, str] | None = None
+    allowed_tools: str | None = Field(
+        None,
+        description='Preserved allowed-tools declaration. Never grants or selects actions.',
+    )
+
+
 class Source3(OpenStrEnum):
     """
     Where the skill comes from. Every stored skill is `custom`, managed by the organization.
@@ -5266,6 +5260,7 @@ class Skill(BaseModel):
     instructions: str = Field(
         ..., description='Markdown instructions loaded when the skill is active.'
     )
+    bundle: SkillBundle | None = None
     owner: ResourceOwner
     visibility: ResourceVisibility
     container: ResourceContainer | None
@@ -5666,6 +5661,19 @@ class AgentTurnErrorScope(OpenStrEnum):
     """
 
     agent_turn = 'agent_turn'
+
+
+class RequiredSkillRevision(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    skill_id: str
+    name: str
+    updated_at: AwareDatetime
+    digest: str = Field(
+        ...,
+        description='SHA-256 fingerprint of the skill content loaded for this turn.',
+    )
 
 
 class AgentTurnKind(OpenStrEnum):
@@ -7112,6 +7120,10 @@ class RoutineTrigger(OpenStrEnum):
     event = 'event'
 
 
+class RequiredSkillId(RootModel[str]):
+    root: str = Field(..., min_length=1)
+
+
 class Audience(OpenStrEnum):
     private = 'private'
     named = 'named'
@@ -7303,13 +7315,14 @@ class SkillRequest(BaseModel):
     description: str | None = Field(
         None,
         description="Markdown description of the skill's purpose.",
-        max_length=1000,
+        max_length=1024,
     )
     instructions: str = Field(
         ...,
         description='Markdown instructions loaded when the skill is active.',
         min_length=1,
     )
+    bundle: SkillBundle | None = None
     project_id: str | None = Field(
         None,
         description='Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.',
@@ -7353,6 +7366,10 @@ class ImportSkillRequest(BaseModel):
     content: str = Field(
         ..., description='Full skill document, optionally with YAML frontmatter.'
     )
+    files: dict[str, str] | None = Field(
+        None,
+        description='Text files relative to SKILL.md, subject to the same limits as SkillBundle.files.',
+    )
     name: str | None = Field(None, description='Optional name override.')
 
 
@@ -7361,6 +7378,10 @@ class SkillListResponse(BaseModel):
         extra='forbid',
     )
     items: list[Skill] = Field(..., description='The list of results for this page.')
+    next_cursor: str | None = Field(
+        None,
+        description='Pass as cursor to read the next page. Absent on the last page.',
+    )
 
 
 class PrincipalKind(OpenStrEnum):
@@ -9606,28 +9627,68 @@ class TimedItemType(BaseModel):
     anchors: list[TimedItemAnchor]
 
 
-class ModelProviderGroup(BaseModel):
+class ModelOption(BaseModel):
     """
-    Available model choices for one provider.
+    One selectable LLM model in the org model catalog.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    provider: str = Field(
+    id: str = Field(
         ...,
-        description='Canonical provider id (`anthropic`, `openai`, `openrouter`, `gemini`, `xai`).',
+        description="Model id assigned to an agent's `model` field. Some catalog ids, such as OpenRouter slugs, include `/`.",
     )
     enabled: bool = Field(
-        ..., description='False when the organization has turned this provider off.'
-    )
-    display_name: str = Field(..., description='Human-readable provider label.')
-    source: Source1 = Field(
         ...,
-        description='Where credentials come from — an org integration (`byok`) or a platform-managed key (`platform`).',
+        description='False when the organization has turned this model or its provider off, or its billing plan does not include the model. Assistants cannot run on a model that is not enabled.',
     )
-    models: list[ModelOption] = Field(
-        ..., description='Models offered by this provider in display order.'
+    plan_excluded: bool | None = Field(
+        None,
+        description="True when the organization's billing plan does not include this model, whatever the organization's own model settings say. A plan-excluded model is never enabled.",
+    )
+    provider: str = Field(
+        ..., description='Canonical provider id this model belongs to.'
+    )
+    label: str = Field(..., description='Human-readable model label for UI.')
+    description: str | None = Field(
+        None, description='Short guidance about when to use this model.'
+    )
+    context_window_tokens: int = Field(
+        ...,
+        description='Maximum input context used to resolve model-relative compaction presets.',
+        ge=1,
+    )
+    long_context_threshold_tokens: int | None = Field(
+        None,
+        description='Input token count at which this model enters its long-context price tier. Omitted when the model has no tier.',
+        ge=1,
+    )
+    compaction_ceiling_tokens: int | None = Field(
+        None,
+        description="Maximum compaction threshold in tokens under this model's long-context price tier. Omitted when the model has no tier.",
+        ge=1,
+    )
+    recommended: bool | None = Field(
+        None, description='Whether this is the suggested default for its provider.'
+    )
+    supports_video: bool | None = Field(
+        None,
+        description='True when a voice model supports live camera or screen video via WebRTC.',
+    )
+    supports_speech_eagerness: bool | None = Field(
+        None,
+        description='True when a voice model supports startup `speech_eagerness` (`low`, `medium`, `high`).',
+    )
+    supports_standby: bool | None = Field(
+        None,
+        description='True when a voice model supports idle Standby pause on silence.',
+    )
+    default_voice: str | None = Field(
+        None, description='Provider default voice ID for a voice model.'
+    )
+    voices: list[VoiceOption] | None = Field(
+        None, description='Selectable voice options for a voice model.'
     )
 
 
@@ -10041,6 +10102,10 @@ class AgentTurn(BaseModel):
         extra='forbid',
     )
     id: str = Field(..., description='Stable turn identifier.')
+    required_skill_revisions: list[RequiredSkillRevision] | None = Field(
+        None,
+        description='Skills loaded for this turn. Available on the individual turn to direct readers only.',
+    )
     agent_id: str = Field(..., description='Agent that ran this turn.')
     session_id: str = Field(
         ..., description="Session this turn's transcript was appended to."
@@ -10288,6 +10353,11 @@ class RoutineCreateRequest(BaseModel):
     )
     agent_id: str
     name: str | None = None
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str
     kind: RoutineKind | None = None
     schedule: RoutineSchedule | None = None
@@ -10364,6 +10434,11 @@ class RoutineUpdateRequest(BaseModel):
     )
     connection_bindings: ConnectionBindings | None = None
     name: str | None = None
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str | None = None
     model_override: str | None = Field(
         None,
@@ -10476,6 +10551,11 @@ class Routine(BaseModel):
         description='Principals holding a follower row. Responsible people and managers are notified too, and are named separately.',
     )
     name: str
+    required_skill_ids: list[RequiredSkillId] | None = Field(
+        None,
+        description="IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.",
+        max_length=16,
+    )
     instructions: str | None = Field(
         None, description='Present only after ordinary content access is authorized.'
     )
@@ -10603,6 +10683,10 @@ class RoutineOccurrence(BaseModel):
     error_message: str | None = None
     turn_id: str | None = None
     credits_spent_milli: int
+    estimated_provider_micro_usd: int | None = Field(
+        None,
+        description='Estimated provider spend in micro-USD across connected-key (BYOK) model calls in this occurrence. Absent when zero or for managed organizations.',
+    )
     model: str | None = Field(
         None,
         description="The model this run's conversation ran on, whether chosen by the routine, the assistant, or the organization default. Absent for a run that never reached a model.",
@@ -11223,6 +11307,11 @@ class Project(BaseModel):
         None,
         description='The project\'s type, such as "matter", retired or not. Absent on a plain project.',
     )
+    task_key_prefix: str | None = Field(
+        None,
+        description='The shared task key prefix used for tasks in this project (such as CRM or ENG). Absent when the project uses the default TASK prefix.',
+        max_length=10,
+    )
     description: str | None = Field(
         None,
         description='What the project is for. Only people who reach the project see it.',
@@ -11353,25 +11442,28 @@ class EventCatalogSource(BaseModel):
     )
 
 
-class ModelCatalogResponse(BaseModel):
+class ModelProviderGroup(BaseModel):
     """
-    Models a platform agent can be assigned in this org, grouped by available provider.
+    Available model choices for one provider.
     """
 
     model_config = ConfigDict(
         extra='forbid',
     )
-    default_model: str = Field(
+    provider: str = Field(
         ...,
-        description="Model id an agent that specifies no model runs on: the organization's default model when it set one and it is enabled, else the platform default. With `capability=voice`, the voice model a call uses when it names none.",
+        description='Canonical provider id (`anthropic`, `openai`, `openrouter`, `gemini`, `xai`).',
     )
-    items: list[ModelProviderGroup] = Field(
+    enabled: bool = Field(
+        ..., description='False when the organization has turned this provider off.'
+    )
+    display_name: str = Field(..., description='Human-readable provider label.')
+    source: Source1 = Field(
         ...,
-        description='Available providers in display order, including providers the organization turned off (`enabled: false`). Providers with no configured credentials are omitted.',
+        description='Where credentials come from — an org integration (`byok`) or a platform-managed key (`platform`).',
     )
-    reason: Reason | None = Field(
-        None,
-        description='Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.',
+    models: list[ModelOption] = Field(
+        ..., description='Models offered by this provider in display order.'
     )
 
 
@@ -11969,6 +12061,28 @@ class EventCatalogResponse(BaseModel):
     reserved_prefixes: list[EventCatalogReservedPrefix] = Field(
         ...,
         description='Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.',
+    )
+
+
+class ModelCatalogResponse(BaseModel):
+    """
+    Models a platform agent can be assigned in this org, grouped by available provider.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    default_model: str = Field(
+        ...,
+        description="Model id an agent that specifies no model runs on: the organization's default model when it set one and it is enabled, else the platform default. With `capability=voice`, the voice model a call uses when it names none.",
+    )
+    items: list[ModelProviderGroup] = Field(
+        ...,
+        description='Available providers in display order, including providers the organization turned off (`enabled: false`). Providers with no configured credentials are omitted.',
+    )
+    reason: Reason | None = Field(
+        None,
+        description='Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.',
     )
 
 

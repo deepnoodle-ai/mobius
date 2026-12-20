@@ -25,7 +25,14 @@ func TestSkillLifecycleRoutes(t *testing.T) {
 	c, _ := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /v1/skills":
-			writeJSON(w, http.StatusOK, `{"items":[`+skillJSON("skill_1", "custom")+`]}`)
+			if r.URL.Query().Get("cursor") == "" {
+				writeJSON(w, http.StatusOK, `{"items":[`+skillJSON("skill_1", "custom")+`],"next_cursor":"c2"}`)
+				return
+			}
+			if r.URL.Query().Get("cursor") != "c2" {
+				t.Fatalf("list query = %s", r.URL.RawQuery)
+			}
+			writeJSON(w, http.StatusOK, `{"items":[`+skillJSON("skill_2", "custom")+`]}`)
 		case "POST /v1/skills":
 			var req api.SkillRequest
 			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name != "Pull request review" {
@@ -48,11 +55,11 @@ func TestSkillLifecycleRoutes(t *testing.T) {
 	}))
 
 	ctx := context.Background()
-	page, err := c.ListSkills(ctx)
+	page, err := c.ListSkills(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Items) != 1 || page.Items[0].Id != "skill_1" {
+	if len(page.Items) != 2 || page.Items[0].Id != "skill_1" || page.Items[1].Id != "skill_2" {
 		t.Fatalf("items = %#v", page.Items)
 	}
 	skill := page.Items[0]
@@ -90,7 +97,10 @@ func TestImportSkillSendsDocumentVerbatim(t *testing.T) {
 		writeJSON(w, http.StatusCreated, skillJSON("skill_1", "custom"))
 	}))
 
-	skill, err := c.ImportSkill(context.Background(), doc, "Pull request review")
+	skill, err := c.ImportSkill(context.Background(), doc, &ImportSkillOptions{
+		Name:  "Pull request review",
+		Files: map[string]string{"references/style.md": "Be brief."},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +109,9 @@ func TestImportSkillSendsDocumentVerbatim(t *testing.T) {
 	}
 	if got.Name == nil || *got.Name != "Pull request review" {
 		t.Fatalf("name override = %v", got.Name)
+	}
+	if got.Files == nil || (*got.Files)["references/style.md"] != "Be brief." {
+		t.Fatalf("files = %v", got.Files)
 	}
 	if skill.Source != api.SkillSourceCustom {
 		t.Fatalf("source = %q", skill.Source)
@@ -114,8 +127,11 @@ func TestImportSkillOmitsEmptyNameOverride(t *testing.T) {
 		writeJSON(w, http.StatusCreated, skillJSON("skill_1", "custom"))
 	}))
 
-	if _, err := c.ImportSkill(context.Background(), "Just instructions.", ""); err != nil {
+	if _, err := c.ImportSkill(context.Background(), "Just instructions.", nil); err != nil {
 		t.Fatal(err)
+	}
+	if _, present := raw["files"]; present {
+		t.Fatalf("absent files must be omitted, body = %#v", raw)
 	}
 	if _, present := raw["name"]; present {
 		t.Fatalf("empty name must be omitted, body = %#v", raw)

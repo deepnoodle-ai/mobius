@@ -589,6 +589,16 @@ export interface ListActionInvocationsOptions {
 export interface ImportSkillOptions {
   /** Override the skill name derived from the document. */
   name?: string;
+  /**
+   * Supporting text files keyed by path relative to SKILL.md:
+   * references/, assets/, examples/, tests/ or scripts/, or a root LICENSE file.
+   */
+  files?: Record<string, string>;
+}
+
+export interface ListSkillsOptions {
+  /** List this project's skills instead of the organization's. */
+  projectId?: string;
 }
 
 export class Client {
@@ -871,10 +881,21 @@ export class Client {
     );
   }
 
-  /** Lists the skills visible to the caller. */
-  async listSkills(): Promise<SkillListResponse> {
-    const resp = await this.request("/v1/skills", { method: "GET" });
-    return (await resp.json()) as SkillListResponse;
+  /** Lists every skill visible to the caller, following pages. */
+  async listSkills(opts: ListSkillsOptions = {}): Promise<SkillListResponse> {
+    const items: SkillListResponse["items"] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const path = withQuery("/v1/skills", {
+        project_id: opts.projectId,
+        cursor,
+      });
+      const resp = await this.request(path, { method: "GET" });
+      const page = (await resp.json()) as SkillListResponse;
+      items.push(...page.items);
+      if (!page.next_cursor) return { items };
+      cursor = page.next_cursor;
+    }
   }
 
   /** Creates an org-owned skill. */
@@ -897,6 +918,7 @@ export class Client {
   ): Promise<Skill> {
     const body: ImportSkillRequest = { content };
     if (opts.name != null) body.name = opts.name;
+    if (opts.files && Object.keys(opts.files).length) body.files = opts.files;
     const resp = await this.request("/v1/skills/import", {
       method: "POST",
       body,

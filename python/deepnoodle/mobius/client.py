@@ -709,26 +709,48 @@ class Client:
         )
         return ActionInvocationListResponse.model_validate(resp.json())
 
-    def list_skills(self) -> SkillListResponse:
-        """List the skills visible to the caller."""
-        resp = self._request("GET", "/v1/skills")
-        return SkillListResponse.model_validate(resp.json())
+    def list_skills(self, *, project_id: str | None = None) -> SkillListResponse:
+        """List every skill visible to the caller, following pages.
+
+        Pass ``project_id`` to list that project's skills instead of the
+        organization's.
+        """
+        items: list[Skill] = []
+        params: dict[str, str] = {}
+        if project_id:
+            params["project_id"] = project_id
+        while True:
+            resp = self._request("GET", "/v1/skills", params=dict(params))
+            page = SkillListResponse.model_validate(resp.json())
+            items.extend(page.items)
+            if not page.next_cursor:
+                return SkillListResponse(items=items)
+            params["cursor"] = page.next_cursor
 
     def create_skill(self, request: SkillRequest) -> Skill:
         """Create an org-owned skill."""
         resp = self._request("POST", "/v1/skills", json=request)
         return Skill.model_validate(resp.json())
 
-    def import_skill(self, content: str, *, name: str | None = None) -> Skill:
+    def import_skill(
+        self,
+        content: str,
+        *,
+        name: str | None = None,
+        files: dict[str, str] | None = None,
+    ) -> Skill:
         """Import a Claude Code or Dive-style skill document.
 
         ``content`` is sent verbatim, including any YAML frontmatter; pass
-        ``name`` to override the document's own.
+        ``name`` to override the document's own. ``files`` are the skill's
+        supporting text files, keyed by path relative to SKILL.md
+        (references/, assets/, examples/, tests/ or scripts/, or a root
+        LICENSE file).
         """
         resp = self._request(
             "POST",
             "/v1/skills/import",
-            json=ImportSkillRequest(content=content, name=name),
+            json=ImportSkillRequest(content=content, name=name, files=files or None),
         )
         return Skill.model_validate(resp.json())
 
