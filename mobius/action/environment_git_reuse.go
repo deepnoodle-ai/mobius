@@ -132,15 +132,21 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 	previousHead, _ := gitHeadSHA(ctx, target)
 
 	args := []string{"fetch"}
+	if in.Partial {
+		args = append(args, "--filter=blob:none")
+	}
 	if in.Depth > 0 {
 		args = append(args, "--depth", fmt.Sprint(in.Depth))
 	}
+	var extras []string
 	switch {
 	case commit != "" || fetchRef != "":
 		if fetchRef == "" {
 			fetchRef = commit
 		}
+		extras = cleanExtraRefs(fetchRef, in.ExtraRefs)
 		args = append(args, "--", "origin", fetchRef)
+		args = append(args, extras...)
 	case branch != "":
 		// An explicit refspec updates origin/<branch> even in a single-branch
 		// clone, whose default refspec names only the branch it was cloned at.
@@ -212,7 +218,9 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 	if code, _ := gitResultExitCode(res); code != 0 {
 		return res, fmt.Errorf("update %s: could not check out %s over local changes, which were kept; commit or discard them, or use another dest: %s", target, shortSHA(wantSHA), lastLine(gitResultStderr(res)))
 	}
-	refreshRemoteBranches(ctx, in, target, fetch)
+	if len(extras) == 0 {
+		refreshRemoteBranches(ctx, in, target, fetch)
+	}
 	return reusedCheckoutResult(result, previousHead), nil
 }
 

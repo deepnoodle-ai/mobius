@@ -137,6 +137,15 @@ type GitCloneInput struct {
 	// refs/pull/<n>/head, which the host retains even after the source branch is
 	// deleted. Empty falls back to fetching Commit by sha directly.
 	FetchRef string `json:"fetch_ref,omitempty"`
+	// ExtraRefs are additional commits or remote refs to fetch alongside Commit
+	// or FetchRef (for example a pull request's base SHA and prior head SHA).
+	// When set, only these explicit targets are fetched instead of pulling every
+	// remote branch on origin.
+	ExtraRefs []string `json:"extra_refs,omitempty"`
+	// Partial enables a blobless partial clone (--filter=blob:none), fetching
+	// commits and trees plus only the blobs needed for the checked-out commit
+	// and diffs against ExtraRefs.
+	Partial bool `json:"partial,omitempty"`
 }
 
 type GitFetchInput struct {
@@ -520,6 +529,11 @@ func validateGitCloneInput(in GitCloneInput) error {
 			return err
 		}
 	}
+	for _, ref := range in.ExtraRefs {
+		if err := refuseGitOption("extra_refs", ref); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -597,11 +611,16 @@ func cloneWithRetry(ctx mobius.Context, repoFullName, target string, args []stri
 // an empty directory (preexisting), so a reset only ever removes this call's
 // own work.
 func prepareImmutableCheckout(ctx mobius.Context, in GitCloneInput, target string, preexisting bool) (any, error) {
+	if cacheDir := gitObjectCacheDir(in.RepoFullName); cacheDir != "" {
+		return prepareImmutableCheckoutWithCache(ctx, in, target, cacheDir, preexisting, func(dir, stdin string, args []string) (any, error) {
+			return runGitWithCredentialStdin(ctx, in.RepoFullName, "fetch", dir, stdin, args)
+		})
+	}
 	result, err := checkoutImmutableTarget(ctx, in, target, preexisting)
 	if err != nil {
 		return result, err
 	}
-	if code, ok := gitResultExitCode(result); ok && code == 0 {
+	if code, ok := gitResultExitCode(result); ok && code == 0 && len(cleanExtraRefs("", in.ExtraRefs)) == 0 {
 		fetchRemoteBranches(ctx, in, target)
 	}
 	return result, nil
@@ -724,7 +743,8 @@ func isPermanentRefError(stderr string) bool {
 	s := strings.ToLower(stderr)
 	return strings.Contains(s, "not found in upstream origin") ||
 		strings.Contains(s, "couldn't find remote ref") ||
-		strings.Contains(s, "could not find remote ref")
+		strings.Contains(s, "could not find remote ref") ||
+		strings.Contains(s, "not our ref")
 }
 
 // cloneWithRetryFunc is the retry state machine for a fresh clone into a
@@ -1405,6 +1425,10 @@ func checkFetchRemote(ctx context.Context, dir, remote, repo string) error {
 }
 
 func runGitWithCredential(ctx mobius.Context, repoFullName, operation, dir string, args []string) (any, error) {
+	return runGitWithCredentialStdin(ctx, repoFullName, operation, dir, "", args)
+}
+
+func runGitWithCredentialStdin(ctx mobius.Context, repoFullName, operation, dir, stdin string, args []string) (any, error) {
 	if err := validateRepoFullName(repoFullName); err != nil {
 		return nil, err
 	}
@@ -1437,6 +1461,9 @@ func runGitWithCredential(ctx mobius.Context, repoFullName, operation, dir strin
 	configureProcessGroup(cmd)
 	if dir != "" {
 		cmd.Dir = dir
+	}
+	if stdin != "" {
+		cmd.Stdin = strings.NewReader(stdin)
 	}
 	cmd.Env = append(os.Environ(), "GIT_TERMINAL_PROMPT=0", "GIT_ASKPASS="+askpass)
 	cmd.Env = append(cmd.Env, gitAskpassEnv(cred.Username, cred.Token, repoFullName)...)
