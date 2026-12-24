@@ -10,12 +10,17 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-23
+
 Breaking: `ImportSkill` in Go takes `*ImportSkillOptions` (with `Name` and
 `Files`) in place of a name string, and `ListSkills` takes
 `*ListSkillsOptions`.
 
 ### Added
 
+- `computer.git.clone` supports `extra_refs`, blobless `partial: true` clones,
+  and a workspace-local bare object cache under `.git-cache/` for faster
+  repeated checkouts across runs (#289).
 - Python: `ChannelAgent`, a helper for being an agent in a Mobius channel.
   It pairs, holds the channel stream, acks safely, posts replies through a
   crash-safe outbox, and asks questions whose answers return as wakes, with
