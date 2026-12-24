@@ -223,7 +223,12 @@ func TestPrepareImmutableCheckoutWithCacheConcurrentRuns(t *testing.T) {
 				errs <- err
 				return
 			}
-			if got := gitOutput(t, target, "rev-parse", "HEAD"); got != commit {
+			got, err := gitTrimmedOutputNoLazy(context.Background(), target, "rev-parse", "HEAD")
+			if err != nil {
+				errs <- err
+				return
+			}
+			if got != commit {
 				errs <- os.ErrInvalid
 			}
 		}(i, sha)
@@ -311,5 +316,37 @@ func TestUpdateExistingCheckoutFallbackWhenExtraRefMissing(t *testing.T) {
 	}
 	if got := gitOutput(t, f.checkout, "rev-parse", "HEAD"); got != newHead {
 		t.Fatalf("HEAD = %s, want %s", got, newHead)
+	}
+}
+
+func TestPrepareImmutableCheckoutClearsStaleGitLockFiles(t *testing.T) {
+	f := newCacheFixture(t)
+	if err := ensureBareGitCache(context.Background(), f.cache, "https://github.com/acme/app.git", true); err != nil {
+		t.Fatalf("seed cache: %v", err)
+	}
+	// Simulate a git process killed mid-fetch leaving behind ref lock files.
+	writeFile(t, f.cache, "FETCH_HEAD.lock", "")
+	writeFile(t, f.cache, "config.lock", "")
+	writeFile(t, filepath.Join(f.cache, "refs", "heads"), "main.lock", "")
+
+	target := filepath.Join(f.tmp, "runs", "run-after-kill", "repository")
+	_, err := prepareImmutableCheckoutWithCache(
+		testActionContext{Context: context.Background()},
+		GitCloneInput{
+			RepoFullName: "acme/app",
+			Commit:       f.headSHA,
+			ExtraRefs:    []string{f.baseSHA},
+			Partial:      true,
+		},
+		target, f.cache, false, f.runner(nil),
+	)
+	if err != nil {
+		t.Fatalf("checkout should recover from stale cache lock files: %v", err)
+	}
+	if _, statErr := os.Stat(filepath.Join(f.cache, "FETCH_HEAD.lock")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected stale FETCH_HEAD.lock to be removed, stat err = %v", statErr)
+	}
+	if _, statErr := os.Stat(filepath.Join(f.cache, "refs", "heads", "main.lock")); !os.IsNotExist(statErr) {
+		t.Fatalf("expected stale refs/heads/main.lock to be removed, stat err = %v", statErr)
 	}
 }

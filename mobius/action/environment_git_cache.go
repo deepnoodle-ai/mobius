@@ -128,6 +128,22 @@ func ensureBareGitCache(ctx context.Context, cacheDir, remoteURL string, partial
 	return nil
 }
 
+// removeStaleGitCacheLocks deletes git lock files that a git process killed
+// mid-write (timeout or cancellation) left behind inside the bare cache. Must
+// be called only while holding lockGitCache so no other run is mutating the
+// cache concurrently.
+func removeStaleGitCacheLocks(cacheDir string) {
+	for _, name := range []string{"FETCH_HEAD.lock", "packed-refs.lock", "shallow.lock", "HEAD.lock", "config.lock"} {
+		_ = os.Remove(filepath.Join(cacheDir, name))
+	}
+	_ = filepath.WalkDir(filepath.Join(cacheDir, "refs"), func(path string, d os.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(path, ".lock") {
+			_ = os.Remove(path)
+		}
+		return nil
+	})
+}
+
 // prepareImmutableCheckoutWithCache materializes an immutable checkout at
 // target using a workspace-local bare object cache when available.
 //
@@ -167,6 +183,7 @@ func prepareImmutableCheckoutWithCache(
 	var fetchedBranches bool
 	func() {
 		defer unlock()
+		removeStaleGitCacheLocks(cacheDir)
 		if err = ensureBareGitCache(ctx, cacheDir, remoteURL, in.Partial); err != nil {
 			return
 		}
