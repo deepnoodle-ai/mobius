@@ -131,30 +131,52 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 	fetchRef := strings.TrimSpace(in.FetchRef)
 	previousHead, _ := gitHeadSHA(ctx, target)
 
-	args := []string{"fetch"}
-	if in.Partial {
-		args = append(args, "--filter=blob:none")
-	}
-	if in.Depth > 0 {
-		args = append(args, "--depth", fmt.Sprint(in.Depth))
-	}
+	hasExplicitExtras := len(cleanExtraRefs("", in.ExtraRefs)) > 0
 	var extras []string
+	var result any
+	var err error
 	switch {
 	case commit != "" || fetchRef != "":
 		if fetchRef == "" {
 			fetchRef = commit
 		}
 		extras = cleanExtraRefs(fetchRef, in.ExtraRefs)
-		args = append(args, "--", "origin", fetchRef)
-		args = append(args, extras...)
+		if in.Partial {
+			// Ensure promisor config exists before running a blobless fetch on
+			// a checkout that was originally created non-partial.
+			_ = setLocalGitConfig(ctx, target, "remote.origin.promisor", "true")
+			_ = setLocalGitConfig(ctx, target, "remote.origin.partialclonefilter", "blob:none")
+		}
+		remote := func(_ string, stdin string, a []string) (any, error) {
+			if stdin != "" {
+				return runGitWithCredentialStdin(ctx, in.RepoFullName, "fetch", target, stdin, a)
+			}
+			return fetch(a)
+		}
+		result, err = fetchImmutableIntoRepo(ctx, in, target, fetchRef, extras, remote)
 	case branch != "":
+		args := []string{"fetch"}
+		if in.Partial {
+			args = append(args, "--filter=blob:none")
+		}
+		if in.Depth > 0 {
+			args = append(args, "--depth", fmt.Sprint(in.Depth))
+		}
 		// An explicit refspec updates origin/<branch> even in a single-branch
 		// clone, whose default refspec names only the branch it was cloned at.
 		args = append(args, "--", "origin", "+refs/heads/"+branch+":refs/remotes/origin/"+branch)
+		result, err = retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) { return fetch(args) })
 	default:
+		args := []string{"fetch"}
+		if in.Partial {
+			args = append(args, "--filter=blob:none")
+		}
+		if in.Depth > 0 {
+			args = append(args, "--depth", fmt.Sprint(in.Depth))
+		}
 		args = append(args, "--", "origin")
+		result, err = retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) { return fetch(args) })
 	}
-	result, err := retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) { return fetch(args) })
 	if err != nil {
 		return result, err
 	}
@@ -207,6 +229,14 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 		}
 	}
 
+	if in.Partial && (commit != "" || fetchRef != "") {
+		prefetchPartialBlobs(ctx, target, wantSHA, extras, func(_ string, stdin string, a []string) (any, error) {
+			if stdin != "" {
+				return runGitWithCredentialStdin(ctx, in.RepoFullName, "fetch", target, stdin, a)
+			}
+			return fetch(a)
+		})
+	}
 	coArgs := []string{"checkout", "--detach", wantSHA}
 	if branch != "" {
 		coArgs = []string{"checkout", "-B", branch, wantSHA}
@@ -218,7 +248,7 @@ func updateExistingCheckout(ctx mobius.Context, in GitCloneInput, target string,
 	if code, _ := gitResultExitCode(res); code != 0 {
 		return res, fmt.Errorf("update %s: could not check out %s over local changes, which were kept; commit or discard them, or use another dest: %s", target, shortSHA(wantSHA), lastLine(gitResultStderr(res)))
 	}
-	if len(extras) == 0 {
+	if !hasExplicitExtras {
 		refreshRemoteBranches(ctx, in, target, fetch)
 	}
 	return reusedCheckoutResult(result, previousHead), nil

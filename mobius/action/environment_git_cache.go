@@ -18,11 +18,10 @@ import (
 type gitRemoteRunner func(dir, stdin string, args []string) (any, error)
 
 // gitObjectCacheDir returns the workspace-local bare object cache path for
-// repoFullName (validated owner/repo), or "" if the workspace root is
-// unavailable. Sharing one bare object cache across runs lets per-PR and
-// concurrent per-repo checkouts reuse fetched commits and blobs while keeping
-// each run's working tree isolated.
-func gitObjectCacheDir(repoFullName string) string {
+// repoFullName (validated owner/repo) and mode (partial vs full), or "" if the
+// workspace root is unavailable. Keeping partial and full caches separate
+// ensures a partial run never leaves missing blobs for a non-partial run.
+func gitObjectCacheDir(repoFullName string, partial bool) string {
 	root := workspaceRootAbs()
 	if root == "" {
 		return ""
@@ -32,7 +31,11 @@ func gitObjectCacheDir(repoFullName string) string {
 	if !ok || owner == "" || repo == "" || strings.Contains(repo, "/") {
 		return ""
 	}
-	return filepath.Join(root, ".git-cache", owner, repo+".git")
+	mode := "full"
+	if partial {
+		mode = "partial"
+	}
+	return filepath.Join(root, ".git-cache", mode, owner, repo+".git")
 }
 
 // cleanExtraRefs returns deduplicated, trimmed, non-empty extra refs, excluding
@@ -57,8 +60,34 @@ func cleanExtraRefs(primary string, extras []string) []string {
 	return out
 }
 
+func validateExtraRef(ref string) error {
+	if err := refuseGitOption("extra_refs", ref); err != nil {
+		return err
+	}
+	r := strings.TrimSpace(ref)
+	if r == "" {
+		return nil
+	}
+	if strings.Contains(r, ":") || strings.HasPrefix(r, "+") {
+		return fmt.Errorf("invalid extra_refs entry %q: must be a commit or ref name, not a refspec", r)
+	}
+	return nil
+}
+
+func setLocalGitConfig(ctx context.Context, dir, key, value string) error {
+	res, err := runLocalGit(ctx, dir, "config", key, value)
+	if err != nil {
+		return err
+	}
+	if code, ok := gitResultExitCode(res); !ok || code != 0 {
+		return fmt.Errorf("git config %s failed: %s", key, lastNonEmptyLines(gitResultStderr(res), 2))
+	}
+	return nil
+}
+
 // ensureBareGitCache initializes the shared bare object cache if absent and
-// ensures its origin URL and partial-clone settings match the request.
+// ensures its origin remote and partial-clone settings are intact (including
+// recovering if a prior init was interrupted before adding origin).
 func ensureBareGitCache(ctx context.Context, cacheDir, remoteURL string, partial bool) error {
 	headPath := filepath.Join(cacheDir, "HEAD")
 	if _, err := os.Stat(headPath); os.IsNotExist(err) {
@@ -70,21 +99,31 @@ func ensureBareGitCache(ctx context.Context, cacheDir, remoteURL string, partial
 		} else if code, _ := gitResultExitCode(res); code != 0 {
 			return fmt.Errorf("git init --bare cache failed: %s", lastNonEmptyLines(gitResultStderr(res), 2))
 		}
+	} else if err != nil {
+		return err
+	}
+
+	if existing, err := gitTrimmedOutputNoLazy(ctx, cacheDir, "config", "--get", "remote.origin.url"); err != nil || existing == "" {
 		if res, err := runLocalGit(ctx, cacheDir, "remote", "add", "origin", remoteURL); err != nil {
 			return err
 		} else if code, _ := gitResultExitCode(res); code != 0 {
 			return fmt.Errorf("git remote add origin on cache failed: %s", lastNonEmptyLines(gitResultStderr(res), 2))
 		}
-	} else if err != nil {
-		return err
-	} else {
-		_, _ = runLocalGit(ctx, cacheDir, "remote", "set-url", "origin", remoteURL)
+	} else if existing != remoteURL {
+		if res, err := runLocalGit(ctx, cacheDir, "remote", "set-url", "origin", remoteURL); err != nil {
+			return err
+		} else if code, _ := gitResultExitCode(res); code != 0 {
+			return fmt.Errorf("git remote set-url origin on cache failed: %s", lastNonEmptyLines(gitResultStderr(res), 2))
+		}
 	}
+
 	if partial {
-		// Configure promisor settings only when the cache has no existing full
-		// pack, or safely enable promisor so partial fetches work cleanly.
-		_, _ = runLocalGit(ctx, cacheDir, "config", "remote.origin.promisor", "true")
-		_, _ = runLocalGit(ctx, cacheDir, "config", "remote.origin.partialclonefilter", "blob:none")
+		if err := setLocalGitConfig(ctx, cacheDir, "remote.origin.promisor", "true"); err != nil {
+			return err
+		}
+		if err := setLocalGitConfig(ctx, cacheDir, "remote.origin.partialclonefilter", "blob:none"); err != nil {
+			return err
+		}
 	}
 	return nil
 }
@@ -92,6 +131,8 @@ func ensureBareGitCache(ctx context.Context, cacheDir, remoteURL string, partial
 // prepareImmutableCheckoutWithCache materializes an immutable checkout at
 // target using a workspace-local bare object cache when available.
 //
+// Shallow checkouts (Depth > 0) are not routed through the shared cache so a
+// shallow boundary from one run never truncates history for a full-depth run.
 // When ExtraRefs is non-empty, only [fetchTarget, ...ExtraRefs] are fetched
 // (skipping the full `git fetch origin` of all remote branches). When Partial
 // is true, commits and trees are fetched with --filter=blob:none and the blobs
@@ -110,12 +151,13 @@ func prepareImmutableCheckoutWithCache(
 	if fetchTarget == "" {
 		fetchTarget = strings.TrimSpace(in.Commit)
 	}
+	hasExplicitExtras := len(cleanExtraRefs("", in.ExtraRefs)) > 0
 	extras := cleanExtraRefs(fetchTarget, in.ExtraRefs)
 
 	// Step 1: Populate or incrementally update the shared bare object cache
 	// under its per-repo lock, then release the lock before writing the working
 	// tree so concurrent runs on the same repository check out in parallel.
-	unlock, err := lockGitCache(cacheDir)
+	unlock, err := lockGitCache(ctx, cacheDir)
 	if err != nil {
 		return nil, err
 	}
@@ -146,13 +188,10 @@ func prepareImmutableCheckoutWithCache(
 		}
 		// Legacy callers that did not name explicit extra_refs still expect
 		// remote-tracking branches (origin/main, etc.) so three-dot diffs work.
-		if len(extras) == 0 {
-			args := []string{"fetch"}
+		if !hasExplicitExtras {
+			args := []string{"fetch", "--prune"}
 			if in.Partial {
 				args = append(args, "--filter=blob:none")
-			}
-			if in.Depth > 0 {
-				args = append(args, "--depth", fmt.Sprint(in.Depth))
 			}
 			args = append(args, "--", "origin", "+refs/heads/*:refs/remotes/origin/*")
 			if res, ferr := remote(cacheDir, "", args); ferr == nil {
@@ -192,8 +231,12 @@ func prepareImmutableCheckoutWithCache(
 		return fetchResult, err
 	}
 	if in.Partial {
-		_, _ = runLocalGit(ctx, target, "config", "remote.origin.promisor", "true")
-		_, _ = runLocalGit(ctx, target, "config", "remote.origin.partialclonefilter", "blob:none")
+		if err := setLocalGitConfig(ctx, target, "remote.origin.promisor", "true"); err != nil {
+			return fetchResult, err
+		}
+		if err := setLocalGitConfig(ctx, target, "remote.origin.partialclonefilter", "blob:none"); err != nil {
+			return fetchResult, err
+		}
 	}
 	if fetchedBranches {
 		// Copy remote-tracking refs locally from the bare cache (no network).
@@ -224,8 +267,9 @@ func prepareImmutableCheckoutWithCache(
 // fetchImmutableIntoRepo fetches fetchTarget and any extras into dir. When
 // extras are present and the combined fetch fails with a permanent ref error
 // (for example a force-pushed previous_head_sha that GitHub dropped), it falls
-// back to fetching the required fetchTarget alone and each extra ref
-// best-effort.
+// back to fetching the required fetchTarget alone and then each extra ref
+// best-effort with --no-write-fetch-head so FETCH_HEAD always points to
+// fetchTarget.
 func fetchImmutableIntoRepo(
 	ctx mobius.Context,
 	in GitCloneInput,
@@ -233,8 +277,11 @@ func fetchImmutableIntoRepo(
 	extras []string,
 	remote gitRemoteRunner,
 ) (any, error) {
-	buildArgs := func(refs ...string) []string {
+	buildArgs := func(noWriteFetchHead bool, refs ...string) []string {
 		args := []string{"fetch", "--no-tags"}
+		if noWriteFetchHead {
+			args = append(args, "--no-write-fetch-head")
+		}
 		if in.Partial {
 			args = append(args, "--filter=blob:none")
 		}
@@ -248,21 +295,22 @@ func fetchImmutableIntoRepo(
 
 	allRefs := append([]string{fetchTarget}, extras...)
 	res, err := retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) {
-		return remote(dir, "", buildArgs(allRefs...))
+		return remote(dir, "", buildArgs(false, allRefs...))
 	})
 	if err == nil || len(extras) == 0 || !isPermanentRefError(gitResultStderr(res)) {
 		return res, err
 	}
 
-	// Fallback: fetch required primary target, then each extra best-effort.
+	// Fallback: fetch required primary target (writing FETCH_HEAD), then each
+	// extra best-effort without overwriting FETCH_HEAD.
 	res, err = retryGitAttempts(ctx, in.RepoFullName, nil, func() (any, error) {
-		return remote(dir, "", buildArgs(fetchTarget))
+		return remote(dir, "", buildArgs(false, fetchTarget))
 	})
 	if err != nil {
 		return res, err
 	}
 	for _, extra := range extras {
-		_, _ = remote(dir, "", buildArgs(extra))
+		_, _ = remote(dir, "", buildArgs(true, extra))
 	}
 	return res, nil
 }

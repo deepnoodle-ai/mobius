@@ -236,12 +236,80 @@ func TestPrepareImmutableCheckoutWithCacheConcurrentRuns(t *testing.T) {
 }
 
 func TestValidateGitCloneInputRejectsOptionExtraRefs(t *testing.T) {
-	err := validateGitCloneInput(GitCloneInput{
-		RepoFullName: "acme/app",
-		Commit:       "abc123",
-		ExtraRefs:    []string{"--upload-pack=evil"},
+	for _, bad := range []string{"--upload-pack=evil", "refs/pull/1/head:refs/heads/main", "+refs/heads/main"} {
+		err := validateGitCloneInput(GitCloneInput{
+			RepoFullName: "acme/app",
+			Commit:       "abc123",
+			ExtraRefs:    []string{bad},
+		})
+		if err == nil {
+			t.Fatalf("expected extra_refs %q to be rejected", bad)
+		}
+	}
+}
+
+func TestPrepareImmutableCheckoutFetchRefFallbackPreservesFetchHead(t *testing.T) {
+	f := newCacheFixture(t)
+	target := filepath.Join(f.tmp, "runs", "run-fetchref", "repository")
+	missingSHA := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+
+	_, err := prepareImmutableCheckoutWithCache(
+		testActionContext{Context: context.Background()},
+		GitCloneInput{
+			RepoFullName: "acme/app",
+			FetchRef:     "refs/heads/pr-branch",
+			ExtraRefs:    []string{f.baseSHA, missingSHA},
+			Partial:      true,
+		},
+		target, f.cache, false, f.runner(nil),
+	)
+	if err != nil {
+		t.Fatalf("fetch_ref fallback failed: %v", err)
+	}
+	// HEAD must land on pr-branch tip (nextSHA), NOT baseSHA.
+	if got := gitOutput(t, target, "rev-parse", "HEAD"); got != f.nextSHA {
+		t.Fatalf("HEAD = %s, want pr-branch tip %s (FETCH_HEAD must not be overwritten by extras)", got, f.nextSHA)
+	}
+}
+
+func TestEnsureBareGitCacheRepairsMissingOrigin(t *testing.T) {
+	tmp := realPath(t, t.TempDir())
+	cacheDir := filepath.Join(tmp, "broken.git")
+	if err := os.MkdirAll(cacheDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, cacheDir, "init", "--bare", "-q")
+	if err := ensureBareGitCache(context.Background(), cacheDir, "https://github.com/acme/app.git", true); err != nil {
+		t.Fatalf("ensureBareGitCache should repair missing origin: %v", err)
+	}
+	got := gitOutput(t, cacheDir, "config", "--get", "remote.origin.url")
+	if got != "https://github.com/acme/app.git" {
+		t.Fatalf("remote.origin.url = %q, want https://github.com/acme/app.git", got)
+	}
+}
+
+func TestGitObjectCacheDirSeparatesPartialAndFull(t *testing.T) {
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", t.TempDir())
+	partialDir := gitObjectCacheDir("acme/app", true)
+	fullDir := gitObjectCacheDir("acme/app", false)
+	if partialDir == "" || fullDir == "" || partialDir == fullDir {
+		t.Fatalf("expected distinct cache dirs for partial (%q) vs full (%q)", partialDir, fullDir)
+	}
+}
+
+func TestUpdateExistingCheckoutFallbackWhenExtraRefMissing(t *testing.T) {
+	f := newReuseFixture(t)
+	newHead := f.push(t, "feature", "README.md", "updated\n")
+	missingSHA := "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+
+	_, err := f.update(t, GitCloneInput{
+		Commit:    newHead,
+		ExtraRefs: []string{missingSHA},
 	})
-	if err == nil {
-		t.Fatal("expected option-like extra_refs entry to be rejected")
+	if err != nil {
+		t.Fatalf("updateExistingCheckout should fall back when extra ref is missing: %v", err)
+	}
+	if got := gitOutput(t, f.checkout, "rev-parse", "HEAD"); got != newHead {
+		t.Fatalf("HEAD = %s, want %s", got, newHead)
 	}
 }

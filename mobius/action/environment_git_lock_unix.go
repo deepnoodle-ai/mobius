@@ -3,52 +3,71 @@
 package action
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
 	"syscall"
+	"time"
 )
 
 var (
 	gitCacheMu    sync.Mutex
-	gitCacheLocks = map[string]*sync.Mutex{}
+	gitCacheSems  = map[string]chan struct{}{}
 )
 
-func gitCacheProcessLock(cacheDir string) *sync.Mutex {
+func gitCacheProcessSem(cacheDir string) chan struct{} {
 	gitCacheMu.Lock()
 	defer gitCacheMu.Unlock()
-	mu, ok := gitCacheLocks[cacheDir]
+	sem, ok := gitCacheSems[cacheDir]
 	if !ok {
-		mu = &sync.Mutex{}
-		gitCacheLocks[cacheDir] = mu
+		sem = make(chan struct{}, 1)
+		gitCacheSems[cacheDir] = sem
 	}
-	return mu
+	return sem
 }
 
 // lockGitCache serializes mutations of a shared bare object cache both across
-// goroutines in this worker and across processes sharing the workspace.
-func lockGitCache(cacheDir string) (func(), error) {
+// goroutines in this worker and across processes sharing the workspace, while
+// honoring ctx cancellation.
+func lockGitCache(ctx context.Context, cacheDir string) (func(), error) {
 	if err := os.MkdirAll(filepath.Dir(cacheDir), 0o755); err != nil {
 		return nil, fmt.Errorf("prepare git cache dir: %w", err)
 	}
-	mu := gitCacheProcessLock(cacheDir)
-	mu.Lock()
+	sem := gitCacheProcessSem(cacheDir)
+	select {
+	case sem <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 
 	lockPath := cacheDir + ".lock"
 	f, err := os.OpenFile(lockPath, os.O_CREATE|os.O_RDWR, 0o600)
 	if err != nil {
-		mu.Unlock()
+		<-sem
 		return nil, fmt.Errorf("open git cache lock: %w", err)
 	}
-	if err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX); err != nil {
-		_ = f.Close()
-		mu.Unlock()
-		return nil, fmt.Errorf("lock git cache: %w", err)
+	for {
+		err := syscall.Flock(int(f.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+		if err == nil {
+			break
+		}
+		if !errors.Is(err, syscall.EWOULDBLOCK) && !errors.Is(err, syscall.EAGAIN) {
+			_ = f.Close()
+			<-sem
+			return nil, fmt.Errorf("lock git cache: %w", err)
+		}
+		if err := sleepContext(ctx, 25*time.Millisecond); err != nil {
+			_ = f.Close()
+			<-sem
+			return nil, err
+		}
 	}
 	return func() {
 		_ = syscall.Flock(int(f.Fd()), syscall.LOCK_UN)
 		_ = f.Close()
-		mu.Unlock()
+		<-sem
 	}, nil
 }

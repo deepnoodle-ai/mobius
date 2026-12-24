@@ -530,7 +530,7 @@ func validateGitCloneInput(in GitCloneInput) error {
 		}
 	}
 	for _, ref := range in.ExtraRefs {
-		if err := refuseGitOption("extra_refs", ref); err != nil {
+		if err := validateExtraRef(ref); err != nil {
 			return err
 		}
 	}
@@ -611,10 +611,14 @@ func cloneWithRetry(ctx mobius.Context, repoFullName, target string, args []stri
 // an empty directory (preexisting), so a reset only ever removes this call's
 // own work.
 func prepareImmutableCheckout(ctx mobius.Context, in GitCloneInput, target string, preexisting bool) (any, error) {
-	if cacheDir := gitObjectCacheDir(in.RepoFullName); cacheDir != "" {
-		return prepareImmutableCheckoutWithCache(ctx, in, target, cacheDir, preexisting, func(dir, stdin string, args []string) (any, error) {
-			return runGitWithCredentialStdin(ctx, in.RepoFullName, "fetch", dir, stdin, args)
-		})
+	// Shallow checkouts stay isolated from the shared cache so a shallow
+	// boundary never truncates history for a later full-depth run.
+	if in.Depth <= 0 {
+		if cacheDir := gitObjectCacheDir(in.RepoFullName, in.Partial); cacheDir != "" {
+			return prepareImmutableCheckoutWithCache(ctx, in, target, cacheDir, preexisting, func(dir, stdin string, args []string) (any, error) {
+				return runGitWithCredentialStdin(ctx, in.RepoFullName, "fetch", dir, stdin, args)
+			})
+		}
 	}
 	result, err := checkoutImmutableTarget(ctx, in, target, preexisting)
 	if err != nil {
