@@ -345,7 +345,7 @@ func registerLibraryCommands(app *cli.App) {
 		Flags(
 			cli.String("place", "").Help("Narrow to one place. Omit for every place the caller can read."),
 			cli.String("place-id", "").Help("The project ID, when `place` is `project`, or the channel ID, when it is `channel`."),
-			cli.String("sort", "").Help("`path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it."),
+			cli.String("sort", "").Help("`path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. `modified` lists the most recently changed file first (a new version, a rename, or a move). A cursor works only with the sort that made it."),
 			cli.String("folder", "").Help("Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root."),
 			cli.Bool("recursive", "").Help("Include files in subfolders of `folder`. With `false`, only files whose folder is exactly `folder` are returned."),
 			cli.Bool("no-recursive", "").Help("Turn off --recursive, which the server applies by default."),

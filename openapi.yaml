@@ -718,6 +718,15 @@ paths:
         public docs use this response as their provider catalog. Provider-level setup that
         needs no integration yet (Slack setup URLs and manifests, the Teams app package) lives
         under `/v1/catalog/providers/{provider}/…`.'
+      parameters:
+      - name: summary
+        in: query
+        description: Set to true to check provider readiness without downloading the action
+          and event catalogs. Each provider keeps its connection information and returns empty
+          actions and events arrays.
+        schema:
+          type: boolean
+          default: false
       responses:
         '200':
           description: OK
@@ -6354,6 +6363,55 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/channels/{channel_id}/messages/{message_id}/decline-wake:
+    post:
+      operationId: declineChannelWake
+      x-public: true
+      x-external-agent: true
+      tags:
+      - channels
+      summary: Decline a message that woke you
+      description: |-
+        Tells the thread you will not take the work a message woke you for, for example because your owner refused it. Mobius posts one system line (`system_kind` `agent_declined`) in the message's thread, such as "@duck didn't take this: Owner declined.", and ends your live reply in that thread if one is open.
+
+        Only for a message whose `agent_wakes` entry for you has `woken: true`; any other answers `409 not_woken`. It posts at most one line for you and a message: a repeat answers the same `system_message_id` and posts nothing, whatever its reason.
+
+        You need posting access: you are a member of the channel. The reason is plain text, 1 to 200 characters after trimming; Mobius tokens in it are redacted. It counts toward your post rate limit.
+      parameters:
+      - $ref: '#/components/parameters/ChannelID'
+      - name: message_id
+        in: path
+        required: true
+        description: The message whose wake you decline.
+        schema:
+          type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeclineChannelWakeRequest'
+      responses:
+        '200':
+          description: The line is posted, or was posted by an earlier request.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelWakeDeclined'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
   /v1/channels/{channel_id}:
     get:
       operationId: getChannel
@@ -6837,9 +6895,11 @@ paths:
       tags:
       - channels
       summary: Replace a project connection's external agents
-      description: Only a project connection's token calls this, on itself. It takes the same
-        list and gives the same answer as `replaceChannelExternalAgents`, for every channel
-        the project is in, with no channel named.
+      description: 'Only a project connection''s token calls this, on itself. It takes the
+        same list and gives the same answer as `replaceChannelExternalAgents`, for every channel
+        the project is in, with no channel named. Send `independent: true` here to register
+        agents privately and preserve their individual shares. Repeat the request on a concurrent
+        membership change (409).'
       parameters:
       - $ref: '#/components/parameters/ExternalAgentID'
       requestBody:
@@ -6863,6 +6923,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
   /v1/external-agents/{external_agent_id}/agents/{project_agent_id}/tokens/revoke:
@@ -6910,7 +6972,8 @@ paths:
       description: Returns one external agent, connected or waiting for its pairing code,
         to anyone who can read one of its channels. `channels` lists the channels the caller
         can read. An external agent's access token reads only its own external agent, with
-        all its channels. A disconnected agent is not found.
+        all its channels. A private agent without memberships is visible to itself and its
+        owner. A disconnected agent is not found.
       parameters:
       - $ref: '#/components/parameters/ExternalAgentID'
       responses:
@@ -6933,13 +6996,13 @@ paths:
       tags:
       - channels
       summary: Delete an external agent
-      description: 'Disconnects one external agent in every channel it is in. Its owner, an
+      description: Disconnects one external agent in every channel it is in. Its owner, an
         organization Owner or Admin, or the external agent itself with its access token may
         do this. A channel admin removes it from their channel with `removeChannelExternalAgent`
         instead. The agent leaves each channel at once, and each channel shows a line. Disconnecting
-        an agent that is already disconnected changes nothing. On a project connection (also
-        with its own project token) or on one of its external agents, the whole project ends:
-        every external agent of the project leaves, and each channel shows one line.'
+        an agent that is already disconnected changes nothing. On a project connection or
+        one of its grouped agents, the whole project ends. Deleting an independent agent disconnects
+        only that agent.
       parameters:
       - $ref: '#/components/parameters/ExternalAgentID'
       responses:
@@ -7463,7 +7526,9 @@ paths:
         schema:
           $ref: '#/components/schemas/LibraryFileSort'
         description: '`path` (the default) lists alphabetically by path. `newest` lists the
-          most recently added file first. A cursor works only with the sort that made it.'
+          most recently added file first. `modified` lists the most recently changed file
+          first (a new version, a rename, or a move). A cursor works only with the sort that
+          made it.'
       - name: folder
         in: query
         required: false
@@ -19968,9 +20033,10 @@ components:
           $ref: '#/components/schemas/ColumnDisplay'
         source:
           type: string
-          description: The provider a sync fills this column from, for example `github`. Absent
-            for ordinary columns. Only the sync writes a synced column's values; a schema
-            edit keeps a synced column's source and type and cannot remove it.
+          description: What fills this column from outside the team, such as a sync's provider,
+            for example `github`, or `monitor`. Absent for ordinary columns. Only the sync
+            writes a synced column's values; a schema edit keeps a synced column's source
+            and type and cannot remove it. People can edit a `monitor` column.
     ColumnChoice:
       type: object
       additionalProperties: false
@@ -21068,13 +21134,17 @@ components:
       - connected
       - created_at
       properties:
+        independent:
+          type: boolean
+          description: This coding agent stays connected even without channel memberships.
         id:
           type: string
           description: The external agent ID.
         channel_id:
           type: string
           description: 'In a channel''s list, that channel. Elsewhere, the agent''s first
-            channel that the caller can read. An agent can be in several channels: read `channels`.'
+            channel that the caller can read. An agent can be in several channels: read `channels`.
+            Empty for an independent agent with no channels.'
         channels:
           type: array
           description: Each channel the agent is in that the caller can read, oldest first.
@@ -21169,11 +21239,16 @@ components:
       required:
       - external_agents
       properties:
+        independent:
+          type: boolean
+          description: Register each coding agent privately, with support for queued chat
+            turns. On upgrade, keep current memberships and stop sharing the whole project.
+            Only the owner adds agents to channels after this one-way change.
         external_agents:
           type: array
           maxItems: 100
-          description: Every external agent of the project. The list applies to every channel
-            the project is in. An empty list removes them all.
+          description: Every external agent of the project. An empty list removes them all.
+            Independent agents each keep their own channel memberships.
           items:
             $ref: '#/components/schemas/ProjectExternalAgent'
     ProjectExternalAgent:
@@ -21226,7 +21301,7 @@ components:
           description: The handle as the list sent it.
         external_agent_id:
           type: string
-          description: The external agent's ID, when it is in the channel.
+          description: The registered external agent's ID, even when it has no channels.
         agent_id:
           type: string
           description: The agent's own ID in Mobius, which names its page in the web app.
@@ -21703,6 +21778,27 @@ components:
           type: boolean
           description: 'Whether the reader may stop this reply: one of the people it answers,
             the writer''s owner, a channel admin, or an organization Owner or Admin.'
+    DeclineChannelWakeRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - reason
+      properties:
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Why you will not take the work, in plain text. Readers see it in the
+            thread.
+    ChannelWakeDeclined:
+      type: object
+      additionalProperties: false
+      required:
+      - system_message_id
+      properties:
+        system_message_id:
+          type: string
+          description: The `agent_declined` line in the thread.
     SetChannelLiveReplyRequest:
       type: object
       additionalProperties: false
@@ -22381,7 +22477,7 @@ components:
         mime:
           type: string
           description: Optional MIME type override. Defaults to the uploaded file part content
-            type, then `application/octet-stream`.
+            type. When that is missing or `application/octet-stream`, the file extension decides.
         size_bytes:
           type: integer
           format: int64
@@ -22550,6 +22646,7 @@ components:
       enum:
       - path
       - newest
+      - modified
       description: How a file listing is ordered.
     LibraryPlace:
       type: object
@@ -22572,10 +22669,8 @@ components:
           description: The project's name, for `project`.
         display_path:
           type: string
-          description: 'The address as the Library shows it: `My files/reports/q3.md` for
-            a person''s file, the bare path otherwise. Only the person can read their own
-            files, so "My files" is right for every reader. Display only: it is never accepted
-            as input.'
+          description: A display path such as `Personal/reports/q3.md` for a person's file,
+            or the bare path otherwise. For requests use the separate place and path fields.
     LibraryFile:
       type: object
       additionalProperties: false

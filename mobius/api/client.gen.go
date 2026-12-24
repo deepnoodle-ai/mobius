@@ -2782,13 +2782,16 @@ func (e InteractionUpsertFrameEventType) Valid() bool {
 
 // Defines values for LibraryFileSort.
 const (
-	LibraryFileSortNewest LibraryFileSort = "newest"
-	LibraryFileSortPath   LibraryFileSort = "path"
+	LibraryFileSortModified LibraryFileSort = "modified"
+	LibraryFileSortNewest   LibraryFileSort = "newest"
+	LibraryFileSortPath     LibraryFileSort = "path"
 )
 
 // Valid indicates whether the value is a known member of the LibraryFileSort enum.
 func (e LibraryFileSort) Valid() bool {
 	switch e {
+	case LibraryFileSortModified:
+		return true
 	case LibraryFileSortNewest:
 		return true
 	case LibraryFileSortPath:
@@ -7954,6 +7957,12 @@ type ChannelUpload struct {
 // ChannelVisibility Chosen at creation and never changed.
 type ChannelVisibility string
 
+// ChannelWakeDeclined defines model for ChannelWakeDeclined.
+type ChannelWakeDeclined struct {
+	// SystemMessageId The `agent_declined` line in the thread.
+	SystemMessageId string `json:"system_message_id"`
+}
+
 // ChoiceColor Chip color from the product palette. A choice saved without one takes the next palette color.
 type ChoiceColor string
 
@@ -8002,7 +8011,7 @@ type ColumnDef struct {
 	// Rollup For a `rollup` column, a read-only aggregate over rows in another table that link to this row.
 	Rollup *ColumnRollup `json:"rollup,omitempty"`
 
-	// Source The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it.
+	// Source What fills this column from outside the team, such as a sync's provider, for example `github`, or `monitor`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. People can edit a `monitor` column.
 	Source *string `json:"source,omitempty"`
 
 	// Type Column value type: `string`, `number`, `boolean`, `date`, `object`, `array`, or `any`. `link` stores one row of another table and reads as `{id, name}`. `lookup` and `rollup` are computed on read and cannot be written. `select` holds one of the column's `choices`; `multi_select` holds an array of them. `file` stores one Library file: write its artifact ID (or a Library file ID, which stores its current version). The writer must be able to read the file, and everyone who can see the table must be able to see the file. It reads as `{id, name, content_type, size}`, never the content, or `{id, missing: true}` when the file was deleted or the reader cannot open it. Deleting the row never deletes the file.
@@ -8375,7 +8384,7 @@ type CreateArtifactRequest struct {
 	// Metadata Optional caller metadata JSON object. Encoded as JSON in the multipart field and limited to 64 KiB.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 
-	// Mime Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`.
+	// Mime Optional MIME type override. Defaults to the uploaded file part content type. When that is missing or `application/octet-stream`, the file extension decides.
 	Mime *string `json:"mime,omitempty"`
 
 	// Name Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space.
@@ -8714,6 +8723,12 @@ type CreateTableViewRequest struct {
 
 	// Sort Optional sort clauses applied by this view.
 	Sort *[]TableViewSortField `json:"sort,omitempty"`
+}
+
+// DeclineChannelWakeRequest defines model for DeclineChannelWakeRequest.
+type DeclineChannelWakeRequest struct {
+	// Reason Why you will not take the work, in plain text. Readers see it in the thread.
+	Reason string `json:"reason"`
 }
 
 // DeletedAgent A deleted agent, as the deleted list shows it.
@@ -9190,7 +9205,7 @@ type ExternalAgent struct {
 	// Background The agent's background work: jobs it started that run on after its turn, such as a background shell or a subagent. It is a detail of the status, not a state: an `idle` or `waiting` agent can have background work. Absent or a `count` of 0 means none. Mobius ignores fields it does not know. On a read, `context_id` and `items` are for the agent's owner only; everyone else gets `count` and `since`.
 	Background *ExternalAgentBackground `json:"background,omitempty"`
 
-	// ChannelId In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`.
+	// ChannelId In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`. Empty for an independent agent with no channels.
 	ChannelId string `json:"channel_id"`
 
 	// Channels Each channel the agent is in that the caller can read, oldest first. The agent's own token and its owner see every channel.
@@ -9211,6 +9226,9 @@ type ExternalAgent struct {
 
 	// Id The external agent ID.
 	Id string `json:"id"`
+
+	// Independent This coding agent stays connected even without channel memberships.
+	Independent *bool `json:"independent,omitempty"`
 
 	// Kind `project` for a project connection, which brings the external agents whose `project_id` is its ID. Absent means `agent`.
 	Kind *ExternalAgentKind `json:"kind,omitempty"`
@@ -10666,7 +10684,7 @@ type LibraryMadeFileSource struct {
 
 // LibraryPlace defines model for LibraryPlace.
 type LibraryPlace struct {
-	// DisplayPath The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.
+	// DisplayPath A display path such as `Personal/reports/q3.md` for a person's file, or the bare path otherwise. For requests use the separate place and path fields.
 	DisplayPath *string `json:"display_path,omitempty"`
 
 	// Id The person whose files these are, for `person`, the project ID, for `project`, or the channel ID, when `section` is `channel`. Absent for `team`, which belongs to the organization rather than a person. `kind` cannot name a channel, so a channel's file reports `space` there; read `section` first.
@@ -11258,7 +11276,7 @@ type ProjectExternalAgentResult struct {
 	// its most members).
 	Code *ProjectExternalAgentResultCode `json:"code,omitempty"`
 
-	// ExternalAgentId The external agent's ID, when it is in the channel.
+	// ExternalAgentId The registered external agent's ID, even when it has no channels.
 	ExternalAgentId *string `json:"external_agent_id,omitempty"`
 
 	// Handle The handle as the list sent it.
@@ -11425,8 +11443,11 @@ type RecordsWidgetPayload struct {
 
 // ReplaceChannelExternalAgentsRequest defines model for ReplaceChannelExternalAgentsRequest.
 type ReplaceChannelExternalAgentsRequest struct {
-	// ExternalAgents Every external agent of the project. The list applies to every channel the project is in. An empty list removes them all.
+	// ExternalAgents Every external agent of the project. An empty list removes them all. Independent agents each keep their own channel memberships.
 	ExternalAgents []ProjectExternalAgent `json:"external_agents"`
+
+	// Independent Register each coding agent privately, with support for queued chat turns. On upgrade, keep current memberships and stop sharing the whole project. Only the owner adds agents to channels after this one-way change.
+	Independent *bool `json:"independent,omitempty"`
 }
 
 // ReplaceSkillsRequest defines model for ReplaceSkillsRequest.
@@ -15018,6 +15039,12 @@ type ListCatalogModelsParams struct {
 	Capability *ModelCapability `form:"capability,omitempty" json:"capability,omitempty"`
 }
 
+// ListCatalogProvidersParams defines parameters for ListCatalogProviders.
+type ListCatalogProvidersParams struct {
+	// Summary Set to true to check provider readiness without downloading the action and event catalogs. Each provider keeps its connection information and returns empty actions and events arrays.
+	Summary *bool `form:"summary,omitempty" json:"summary,omitempty"`
+}
+
 // StreamChannelsParams defines parameters for StreamChannels.
 type StreamChannelsParams struct {
 	// Watch Public channels to follow without joining, comma separated.
@@ -15107,7 +15134,7 @@ type ListLibraryFilesParams struct {
 	// PlaceId The project ID, when `place` is `project`, or the channel ID, when it is `channel`.
 	PlaceId *string `form:"place_id,omitempty" json:"place_id,omitempty"`
 
-	// Sort `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it.
+	// Sort `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. `modified` lists the most recently changed file first (a new version, a rename, or a move). A cursor works only with the sort that made it.
 	Sort *LibraryFileSort `form:"sort,omitempty" json:"sort,omitempty"`
 
 	// Folder Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root.
@@ -15566,6 +15593,9 @@ type ReplaceChannelExternalAgentsJSONRequestBody = ReplaceChannelExternalAgentsR
 
 // CreateChannelMessageJSONRequestBody defines body for CreateChannelMessage for application/json ContentType.
 type CreateChannelMessageJSONRequestBody = CreateChannelMessageRequest
+
+// DeclineChannelWakeJSONRequestBody defines body for DeclineChannelWake for application/json ContentType.
+type DeclineChannelWakeJSONRequestBody = DeclineChannelWakeRequest
 
 // AddChannelReactionJSONRequestBody defines body for AddChannelReaction for application/json ContentType.
 type AddChannelReactionJSONRequestBody = ChannelReactionRequest
@@ -19900,7 +19930,7 @@ type ClientInterface interface {
 	ListCatalogModels(ctx context.Context, params *ListCatalogModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCatalogProviders request
-	ListCatalogProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListCatalogProviders(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCatalogWorkerModels request
 	ListCatalogWorkerModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19932,6 +19962,11 @@ type ClientInterface interface {
 	CreateChannelMessageWithBody(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	CreateChannelMessage(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeclineChannelWakeWithBody request with any body
+	DeclineChannelWakeWithBody(ctx context.Context, channelId ChannelID, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	DeclineChannelWake(ctx context.Context, channelId ChannelID, messageId string, body DeclineChannelWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddChannelReactionWithBody request with any body
 	AddChannelReactionWithBody(ctx context.Context, channelId ChannelID, messageId ChannelMessageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21384,8 +21419,8 @@ func (c *Client) ListCatalogModels(ctx context.Context, params *ListCatalogModel
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListCatalogProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListCatalogProvidersRequest(c.Server)
+func (c *Client) ListCatalogProviders(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCatalogProvidersRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21518,6 +21553,30 @@ func (c *Client) CreateChannelMessageWithBody(ctx context.Context, channelId Cha
 
 func (c *Client) CreateChannelMessage(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateChannelMessageRequest(c.Server, channelId, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeclineChannelWakeWithBody(ctx context.Context, channelId ChannelID, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineChannelWakeRequestWithBody(c.Server, channelId, messageId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeclineChannelWake(ctx context.Context, channelId ChannelID, messageId string, body DeclineChannelWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineChannelWakeRequest(c.Server, channelId, messageId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -27245,7 +27304,7 @@ func NewListCatalogModelsRequest(server string, params *ListCatalogModelsParams)
 }
 
 // NewListCatalogProvidersRequest generates requests for ListCatalogProviders
-func NewListCatalogProvidersRequest(server string) (*http.Request, error) {
+func NewListCatalogProvidersRequest(server string, params *ListCatalogProvidersParams) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -27261,6 +27320,33 @@ func NewListCatalogProvidersRequest(server string) (*http.Request, error) {
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Summary != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "summary", *params.Summary, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27787,6 +27873,60 @@ func NewCreateChannelMessageRequestWithBody(server string, channelId ChannelID, 
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewDeclineChannelWakeRequest calls the generic DeclineChannelWake builder with application/json body
+func NewDeclineChannelWakeRequest(server string, channelId ChannelID, messageId string, body DeclineChannelWakeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeclineChannelWakeRequestWithBody(server, channelId, messageId, "application/json", bodyReader)
+}
+
+// NewDeclineChannelWakeRequestWithBody generates requests for DeclineChannelWake with any type of body
+func NewDeclineChannelWakeRequestWithBody(server string, channelId ChannelID, messageId string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "channel_id", channelId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "message_id", messageId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/channels/%s/messages/%s/decline-wake", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -34920,7 +35060,7 @@ type ClientWithResponsesInterface interface {
 	ListCatalogModelsWithResponse(ctx context.Context, params *ListCatalogModelsParams, reqEditors ...RequestEditorFn) (*ListCatalogModelsResponse, error)
 
 	// ListCatalogProvidersWithResponse request
-	ListCatalogProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCatalogProvidersResponse, error)
+	ListCatalogProvidersWithResponse(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*ListCatalogProvidersResponse, error)
 
 	// ListCatalogWorkerModelsWithResponse request
 	ListCatalogWorkerModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCatalogWorkerModelsResponse, error)
@@ -34952,6 +35092,11 @@ type ClientWithResponsesInterface interface {
 	CreateChannelMessageWithBodyWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
 
 	CreateChannelMessageWithResponse(ctx context.Context, channelId ChannelID, params *CreateChannelMessageParams, body CreateChannelMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateChannelMessageResponse, error)
+
+	// DeclineChannelWakeWithBodyWithResponse request with any body
+	DeclineChannelWakeWithBodyWithResponse(ctx context.Context, channelId ChannelID, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineChannelWakeResponse, error)
+
+	DeclineChannelWakeWithResponse(ctx context.Context, channelId ChannelID, messageId string, body DeclineChannelWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineChannelWakeResponse, error)
 
 	// AddChannelReactionWithBodyWithResponse request with any body
 	AddChannelReactionWithBodyWithResponse(ctx context.Context, channelId ChannelID, messageId ChannelMessageID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddChannelReactionResponse, error)
@@ -37808,6 +37953,43 @@ func (r CreateChannelMessageResponse) ContentType() string {
 	return ""
 }
 
+type DeclineChannelWakeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ChannelWakeDeclined
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+	JSON503      *ServiceUnavailable
+}
+
+// Status returns HTTPResponse.Status
+func (r DeclineChannelWakeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeclineChannelWakeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeclineChannelWakeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AddChannelReactionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -38160,6 +38342,7 @@ type ReplaceProjectExternalAgentsResponse struct {
 	JSON401      *Unauthorized
 	JSON403      *Forbidden
 	JSON404      *NotFound
+	JSON409      *Conflict
 	JSON429      *TooManyRequests
 }
 
@@ -43034,8 +43217,8 @@ func (c *ClientWithResponses) ListCatalogModelsWithResponse(ctx context.Context,
 }
 
 // ListCatalogProvidersWithResponse request returning *ListCatalogProvidersResponse
-func (c *ClientWithResponses) ListCatalogProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCatalogProvidersResponse, error) {
-	rsp, err := c.ListCatalogProviders(ctx, reqEditors...)
+func (c *ClientWithResponses) ListCatalogProvidersWithResponse(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*ListCatalogProvidersResponse, error) {
+	rsp, err := c.ListCatalogProviders(ctx, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43137,6 +43320,23 @@ func (c *ClientWithResponses) CreateChannelMessageWithResponse(ctx context.Conte
 		return nil, err
 	}
 	return ParseCreateChannelMessageResponse(rsp)
+}
+
+// DeclineChannelWakeWithBodyWithResponse request with arbitrary body returning *DeclineChannelWakeResponse
+func (c *ClientWithResponses) DeclineChannelWakeWithBodyWithResponse(ctx context.Context, channelId ChannelID, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineChannelWakeResponse, error) {
+	rsp, err := c.DeclineChannelWakeWithBody(ctx, channelId, messageId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineChannelWakeResponse(rsp)
+}
+
+func (c *ClientWithResponses) DeclineChannelWakeWithResponse(ctx context.Context, channelId ChannelID, messageId string, body DeclineChannelWakeJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineChannelWakeResponse, error) {
+	rsp, err := c.DeclineChannelWake(ctx, channelId, messageId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeclineChannelWakeResponse(rsp)
 }
 
 // AddChannelReactionWithBodyWithResponse request with arbitrary body returning *AddChannelReactionResponse
@@ -48513,6 +48713,81 @@ func ParseCreateChannelMessageResponse(rsp *http.Response) (*CreateChannelMessag
 	return response, nil
 }
 
+// ParseDeclineChannelWakeResponse parses an HTTP response from a DeclineChannelWakeWithResponse call
+func ParseDeclineChannelWakeResponse(rsp *http.Response) (*DeclineChannelWakeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeclineChannelWakeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChannelWakeDeclined
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAddChannelReactionResponse parses an HTTP response from a AddChannelReactionWithResponse call
 func ParseAddChannelReactionResponse(rsp *http.Response) (*AddChannelReactionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49129,6 +49404,13 @@ func ParseReplaceProjectExternalAgentsResponse(rsp *http.Response) (*ReplaceProj
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests

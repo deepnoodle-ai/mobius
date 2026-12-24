@@ -100,6 +100,9 @@ func registerCatalogCommands(app *cli.App) {
 
 	catalogGrp.Command("list-providers").
 		Description("List providers").
+		Flags(
+			cli.Bool("summary", "").Help("Set to true to check provider readiness without downloading the action and event catalogs. Each provider keeps its connection information and returns empty actions and events arrays."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -107,7 +110,12 @@ func registerCatalogCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			resp, err := client.ListCatalogProvidersWithResponse(ctx.Context())
+			params := &api.ListCatalogProvidersParams{}
+			if ctx.IsSet("summary") {
+				v := ctx.Bool("summary")
+				params.Summary = &v
+			}
+			resp, err := client.ListCatalogProvidersWithResponse(ctx.Context(), params)
 			if err != nil {
 				return err
 			}

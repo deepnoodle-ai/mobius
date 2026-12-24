@@ -8458,6 +8458,27 @@ class ChannelLiveReply(BaseModel):
     )
 
 
+class DeclineChannelWakeRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    reason: str = Field(
+        ...,
+        description='Why you will not take the work, in plain text. Readers see it in the thread.',
+        max_length=200,
+        min_length=1,
+    )
+
+
+class ChannelWakeDeclined(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    system_message_id: str = Field(
+        ..., description='The `agent_declined` line in the thread.'
+    )
+
+
 class ChannelLiveReplyWrite(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -8978,6 +8999,7 @@ class LibraryFileSort(OpenStrEnum):
 
     path = 'path'
     newest = 'newest'
+    modified = 'modified'
 
 
 class LibraryPlace(BaseModel):
@@ -8993,7 +9015,7 @@ class LibraryPlace(BaseModel):
     name: str | None = Field(None, description="The project's name, for `project`.")
     display_path: str | None = Field(
         None,
-        description='The address as the Library shows it: `My files/reports/q3.md` for a person\'s file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input.',
+        description="A display path such as `Personal/reports/q3.md` for a person's file, or the bare path otherwise. For requests use the separate place and path fields.",
     )
 
 
@@ -10868,10 +10890,14 @@ class ExternalAgent(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    independent: bool | None = Field(
+        None,
+        description='This coding agent stays connected even without channel memberships.',
+    )
     id: str = Field(..., description='The external agent ID.')
     channel_id: str = Field(
         ...,
-        description="In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`.",
+        description="In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`. Empty for an independent agent with no channels.",
     )
     channels: list[ExternalAgentChannel] | None = Field(
         None,
@@ -10937,9 +10963,13 @@ class ReplaceChannelExternalAgentsRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
+    independent: bool | None = Field(
+        None,
+        description='Register each coding agent privately, with support for queued chat turns. On upgrade, keep current memberships and stop sharing the whole project. Only the owner adds agents to channels after this one-way change.',
+    )
     external_agents: list[ProjectExternalAgent] = Field(
         ...,
-        description='Every external agent of the project. The list applies to every channel the project is in. An empty list removes them all.',
+        description='Every external agent of the project. An empty list removes them all. Independent agents each keep their own channel memberships.',
         max_length=100,
     )
 
@@ -10950,7 +10980,8 @@ class ProjectExternalAgentResult(BaseModel):
     )
     handle: str = Field(..., description='The handle as the list sent it.')
     external_agent_id: str | None = Field(
-        None, description="The external agent's ID, when it is in the channel."
+        None,
+        description="The registered external agent's ID, even when it has no channels.",
     )
     agent_id: str | None = Field(
         None,
@@ -11252,7 +11283,7 @@ class CreateArtifactRequest(BaseModel):
     )
     mime: str | None = Field(
         None,
-        description='Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`.',
+        description='Optional MIME type override. Defaults to the uploaded file part content type. When that is missing or `application/octet-stream`, the file extension decides.',
     )
     size_bytes: int | None = Field(
         None,
@@ -11858,7 +11889,7 @@ class ColumnDef(BaseModel):
     display: ColumnDisplay | None = None
     source: str | None = Field(
         None,
-        description="The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it.",
+        description="What fills this column from outside the team, such as a sync's provider, for example `github`, or `monitor`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. People can edit a `monitor` column.",
     )
 
 
