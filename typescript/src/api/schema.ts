@@ -2601,6 +2601,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/channels/{channel_id}/messages/{message_id}/decline-wake": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decline a message that woke you
+         * @description Tells the thread you will not take the work a message woke you for, for example because your owner refused it. Mobius posts one system line (`system_kind` `agent_declined`) in the message's thread, such as "@duck didn't take this: Owner declined.", and ends your live reply in that thread if one is open.
+         *
+         *     Only for a message whose `agent_wakes` entry for you has `woken: true`; any other answers `409 not_woken`. It posts at most one line for you and a message: a repeat answers the same `system_message_id` and posts nothing, whatever its reason.
+         *
+         *     You need posting access: you are a member of the channel. The reason is plain text, 1 to 200 characters after trimming; Mobius tokens in it are redacted. It counts toward your post rate limit.
+         */
+        post: operations["declineChannelWake"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/{channel_id}": {
         parameters: {
             query?: never;
@@ -2819,7 +2843,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a project connection's external agents
-         * @description Only a project connection's token calls this, on itself. It takes the same list and gives the same answer as `replaceChannelExternalAgents`, for every channel the project is in, with no channel named.
+         * @description Only a project connection's token calls this, on itself. It takes the same list and gives the same answer as `replaceChannelExternalAgents`, for every channel the project is in, with no channel named. Send `independent: true` here to register agents privately and preserve their individual shares. Repeat the request on a concurrent membership change (409).
          */
         put: operations["replaceProjectExternalAgents"];
         post?: never;
@@ -2858,14 +2882,14 @@ export interface paths {
         };
         /**
          * Get an external agent
-         * @description Returns one external agent, connected or waiting for its pairing code, to anyone who can read one of its channels. `channels` lists the channels the caller can read. An external agent's access token reads only its own external agent, with all its channels. A disconnected agent is not found.
+         * @description Returns one external agent, connected or waiting for its pairing code, to anyone who can read one of its channels. `channels` lists the channels the caller can read. An external agent's access token reads only its own external agent, with all its channels. A private agent without memberships is visible to itself and its owner. A disconnected agent is not found.
          */
         get: operations["getExternalAgent"];
         put?: never;
         post?: never;
         /**
          * Delete an external agent
-         * @description Disconnects one external agent in every channel it is in. Its owner, an organization Owner or Admin, or the external agent itself with its access token may do this. A channel admin removes it from their channel with `removeChannelExternalAgent` instead. The agent leaves each channel at once, and each channel shows a line. Disconnecting an agent that is already disconnected changes nothing. On a project connection (also with its own project token) or on one of its external agents, the whole project ends: every external agent of the project leaves, and each channel shows one line.
+         * @description Disconnects one external agent in every channel it is in. Its owner, an organization Owner or Admin, or the external agent itself with its access token may do this. A channel admin removes it from their channel with `removeChannelExternalAgent` instead. The agent leaves each channel at once, and each channel shows a line. Disconnecting an agent that is already disconnected changes nothing. On a project connection or one of its grouped agents, the whole project ends. Deleting an independent agent disconnects only that agent.
          */
         delete: operations["deleteExternalAgent"];
         options?: never;
@@ -9255,7 +9279,7 @@ export interface components {
             /** @description For a `select` or `multi_select` column, the allowed values in display and sort order. */
             choices?: components["schemas"]["ColumnChoice"][];
             display?: components["schemas"]["ColumnDisplay"];
-            /** @description The provider a sync fills this column from, for example `github`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. */
+            /** @description What fills this column from outside the team, such as a sync's provider, for example `github`, or `monitor`. Absent for ordinary columns. Only the sync writes a synced column's values; a schema edit keeps a synced column's source and type and cannot remove it. People can edit a `monitor` column. */
             source?: string;
         };
         /** @description One allowed value of a select column. */
@@ -9917,9 +9941,11 @@ export interface components {
          */
         ExternalAgentWakePolicy: "owner_only" | "channel_members";
         ExternalAgent: {
+            /** @description This coding agent stays connected even without channel memberships. */
+            independent?: boolean;
             /** @description The external agent ID. */
             id: string;
-            /** @description In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`. */
+            /** @description In a channel's list, that channel. Elsewhere, the agent's first channel that the caller can read. An agent can be in several channels: read `channels`. Empty for an independent agent with no channels. */
             channel_id: string;
             /** @description Each channel the agent is in that the caller can read, oldest first. The agent's own token and its owner see every channel. */
             channels?: components["schemas"]["ExternalAgentChannel"][];
@@ -9976,7 +10002,9 @@ export interface components {
             added_at: string;
         };
         ReplaceChannelExternalAgentsRequest: {
-            /** @description Every external agent of the project. The list applies to every channel the project is in. An empty list removes them all. */
+            /** @description Register each coding agent privately, with support for queued chat turns. On upgrade, keep current memberships and stop sharing the whole project. Only the owner adds agents to channels after this one-way change. */
+            independent?: boolean;
+            /** @description Every external agent of the project. An empty list removes them all. Independent agents each keep their own channel memberships. */
             external_agents: components["schemas"]["ProjectExternalAgent"][];
         };
         ProjectExternalAgent: {
@@ -9993,7 +10021,7 @@ export interface components {
         ProjectExternalAgentResult: {
             /** @description The handle as the list sent it. */
             handle: string;
-            /** @description The external agent's ID, when it is in the channel. */
+            /** @description The registered external agent's ID, even when it has no channels. */
             external_agent_id?: string;
             /** @description The agent's own ID in Mobius, which names its page in the web app. Only for a desktop agent, while desktop agents are on for the organization. */
             agent_id?: string;
@@ -10214,6 +10242,14 @@ export interface components {
             principal_id: string;
             /** @description Whether the reader may stop this reply: one of the people it answers, the writer's owner, a channel admin, or an organization Owner or Admin. */
             can_stop: boolean;
+        };
+        DeclineChannelWakeRequest: {
+            /** @description Why you will not take the work, in plain text. Readers see it in the thread. */
+            reason: string;
+        };
+        ChannelWakeDeclined: {
+            /** @description The `agent_declined` line in the thread. */
+            system_message_id: string;
         };
         /** @description The whole state of your live reply. What you leave out is empty. */
         SetChannelLiveReplyRequest: {
@@ -10535,7 +10571,7 @@ export interface components {
             expected_place_id?: string;
             /** @description Optional note on what changed in this version, shown in the file's history. Only with `previous_artifact_id` or `expected_base_artifact_id`. */
             version_note?: string;
-            /** @description Optional MIME type override. Defaults to the uploaded file part content type, then `application/octet-stream`. */
+            /** @description Optional MIME type override. Defaults to the uploaded file part content type. When that is missing or `application/octet-stream`, the file extension decides. */
             mime?: string;
             /**
              * Format: int64
@@ -10660,7 +10696,7 @@ export interface components {
          * @description How a file listing is ordered.
          * @enum {string}
          */
-        LibraryFileSort: "path" | "newest";
+        LibraryFileSort: "path" | "newest" | "modified";
         LibraryPlace: {
             kind: components["schemas"]["LibraryPlaceKind"];
             section?: components["schemas"]["LibraryPlaceSection"];
@@ -10668,7 +10704,7 @@ export interface components {
             id?: string;
             /** @description The project's name, for `project`. */
             name?: string;
-            /** @description The address as the Library shows it: `My files/reports/q3.md` for a person's file, the bare path otherwise. Only the person can read their own files, so "My files" is right for every reader. Display only: it is never accepted as input. */
+            /** @description A display path such as `Personal/reports/q3.md` for a person's file, or the bare path otherwise. For requests use the separate place and path fields. */
             display_path?: string;
         };
         LibraryFile: {
@@ -11918,7 +11954,10 @@ export interface operations {
     };
     listCatalogProviders: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Set to true to check provider readiness without downloading the action and event catalogs. Each provider keeps its connection information and returns empty actions and events arrays. */
+                summary?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -17250,6 +17289,42 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    declineChannelWake: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Channel ID. */
+                channel_id: components["parameters"]["ChannelID"];
+                /** @description The message whose wake you decline. */
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeclineChannelWakeRequest"];
+            };
+        };
+        responses: {
+            /** @description The line is posted, or was posted by an earlier request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelWakeDeclined"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            429: components["responses"]["TooManyRequests"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     getChannel: {
         parameters: {
             query?: never;
@@ -17635,6 +17710,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             429: components["responses"]["TooManyRequests"];
         };
     };
@@ -18085,7 +18161,7 @@ export interface operations {
                 place?: components["schemas"]["LibraryPlaceSection"];
                 /** @description The project ID, when `place` is `project`, or the channel ID, when it is `channel`. */
                 place_id?: string;
-                /** @description `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. A cursor works only with the sort that made it. */
+                /** @description `path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. `modified` lists the most recently changed file first (a new version, a rename, or a move). A cursor works only with the sort that made it. */
                 sort?: components["schemas"]["LibraryFileSort"];
                 /** @description Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root. */
                 folder?: string;

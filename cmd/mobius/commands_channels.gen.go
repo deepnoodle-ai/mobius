@@ -152,6 +152,44 @@ func registerChannelsCommands(app *cli.App) {
 			return printResponse(ctx, "createChannelMessage", resp.StatusCode(), resp.Body)
 		})
 
+	channelsGrp.Command("decline-wake").
+		Description("Decline a message that woke you").
+		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "message-id", Description: "The message whose wake you decline.", Required: true}).
+		Flags(
+			cli.String("reason", "").Help("[required] Why you will not take the work, in plain text. Readers see it in the thread."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.ChannelID(ctx.Arg(0))
+			p1 := ctx.Arg(1)
+			var body api.DeclineChannelWakeJSONRequestBody
+			if err := readJSONBody(ctx, &body); err != nil {
+				return err
+			}
+			if ctx.IsSet("reason") {
+				body.Reason = ctx.String("reason")
+			}
+			if body.Reason == "" {
+				return fmt.Errorf("--reason is required (or supply it via --file)")
+			}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := client.DeclineChannelWakeWithResponse(ctx.Context(), p0, p1, body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "declineChannelWake", resp.StatusCode(), resp.Body)
+		})
+
 	channelsGrp.Command("delete-live-reply").
 		Description("Delete your live reply in a thread").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
@@ -324,7 +362,8 @@ func registerChannelsCommands(app *cli.App) {
 		Description("Replace a project connection's external agents, naming one of its channels").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
-			cli.String("external-agents", "").Help("[required] Every external agent of the project. The list applies to every channel the project is in. An empty list removes them all. Accepts JSON, @file, or @-."),
+			cli.String("external-agents", "").Help("[required] Every external agent of the project. An empty list removes them all. Independent agents each keep their own channel memberships. Accepts JSON, @file, or @-."),
+			cli.Bool("independent", "").Help("Register each coding agent privately, with support for queued chat turns. On upgrade, keep current memberships and stop sharing the whole project. Only the owner adds agents to channels after this one-way change."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -344,6 +383,10 @@ func registerChannelsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "external-agents", ctx.String("external-agents"), &body.ExternalAgents); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("independent") {
+				v := ctx.Bool("independent")
+				body.Independent = &v
 			}
 			if ctx.String("file") == "" && !ctx.IsSet("external-agents") {
 				return fmt.Errorf("--external-agents is required (or supply it via --file)")

@@ -103,7 +103,8 @@ func registerExternalAgentsCommands(app *cli.App) {
 		Description("Replace a project connection's external agents").
 		AddArg(&cli.Arg{Name: "external-agent-id", Description: "External agent ID.", Required: true}).
 		Flags(
-			cli.String("external-agents", "").Help("[required] Every external agent of the project. The list applies to every channel the project is in. An empty list removes them all. Accepts JSON, @file, or @-."),
+			cli.String("external-agents", "").Help("[required] Every external agent of the project. An empty list removes them all. Independent agents each keep their own channel memberships. Accepts JSON, @file, or @-."),
+			cli.Bool("independent", "").Help("Register each coding agent privately, with support for queued chat turns. On upgrade, keep current memberships and stop sharing the whole project. Only the owner adds agents to channels after this one-way change."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -123,6 +124,10 @@ func registerExternalAgentsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "external-agents", ctx.String("external-agents"), &body.ExternalAgents); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("independent") {
+				v := ctx.Bool("independent")
+				body.Independent = &v
 			}
 			if ctx.String("file") == "" && !ctx.IsSet("external-agents") {
 				return fmt.Errorf("--external-agents is required (or supply it via --file)")

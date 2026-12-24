@@ -192,6 +192,7 @@ var overrides = map[string]Override{
 	"replaceChannelExternalAgents": {Command: "replace-external-agents"},
 	"findChannelMessages":          {Command: "find-messages"},
 	"setChannelLiveReply":          {Command: "set-live-reply"},
+	"declineChannelWake":           {Command: "decline-wake"},
 	// The body may be empty when upload_ids names a file, and Mobius writes
 	// it from the view's button for a widget_submission.
 	"createChannelMessage": {ServerCheckedFields: []string{"body"}},
