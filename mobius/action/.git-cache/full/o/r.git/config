@@ -1,9 +1,0 @@
-[core]
-	repositoryformatversion = 0
-	filemode = true
-	bare = true
-	ignorecase = true
-	precomposeunicode = true
-[remote "origin"]
-	url = file:///private/var/folders/1g/rw71wn6n61v4ngs_lk0cyqqr0000gn/T/TestImmutableCheckoutSucceedsWhenBranchFetchFails765211814/001/origin/o/r.git
-	fetch = +refs/heads/*:refs/remotes/origin/*

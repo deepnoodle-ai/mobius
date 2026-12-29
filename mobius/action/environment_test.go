@@ -339,12 +339,12 @@ func TestEnvironmentGitStatusActionTruncatesByLine(t *testing.T) {
 // read a script's whole output.
 func TestEnvironmentBashActionReturnsTheOutputItWasAskedFor(t *testing.T) {
 	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", realPath(t, t.TempDir()))
-	command := "head -c 500000 /dev/zero | tr '\\0' x"
+	command := "head -c 200000 /dev/zero | tr '\\0' x"
 	whole := executeEnvironmentAction(t, NewEnvironmentBashAction(), map[string]any{
-		"command": command, "max_output_bytes": 512 << 10,
+		"command": command, "max_output_bytes": 256 << 10,
 	})
-	if stdout, _ := whole["stdout"].(string); stdout != strings.Repeat("x", 500_000) {
-		t.Fatalf("stdout is %d bytes, want all 500000", len(stdout))
+	if stdout, _ := whole["stdout"].(string); stdout != strings.Repeat("x", 200_000) {
+		t.Fatalf("stdout is %d bytes, want all 200000", len(stdout))
 	}
 	cut := executeEnvironmentAction(t, NewEnvironmentBashAction(), map[string]any{"command": command})
 	if stdout, _ := cut["stdout"].(string); !strings.HasPrefix(stdout, "[stdout truncated:") || len(stdout) > absoluteOutputMaxBytes {
