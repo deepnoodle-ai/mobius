@@ -53,7 +53,8 @@ var (
 
 	// requestedCommandOutputMaxBytes is the most of each stream a bash call can
 	// ask for. A program may read the output, such as a workflow step that
-	// parses a script's JSON, so this guards memory, not context.
+	// parses a script's JSON, so this guards memory, not context. The worker
+	// can't tell who reads a result: Mobius Cloud cuts it for a model.
 	requestedCommandOutputMaxBytes = 1 << 20 // 1 MiB
 
 	// Per-tool defaults, applied when the caller does not request a size. Each is
