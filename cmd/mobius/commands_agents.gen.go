@@ -21,7 +21,7 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Alias("agent")
 	agentsGrp.Command("accept-turn").
 		Description("Accept a desktop turn").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("context-id", "").Help("The ID of the CLI context the turn runs in."),
@@ -35,7 +35,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.AcceptAgentTurnJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -57,11 +57,11 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("complete-turn").
 		Description("Complete a desktop turn").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("message-id", "").Help("[required] The client ID of an already-sent message that is the answer."),
-			cli.String("output-source", "").Help("Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback."),
+			cli.String("output-source", "").Help("Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback."),
 			cli.Int("revision", "").Help("[required] The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -73,7 +73,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.CompleteAgentTurnJSONRequestBody
 			fileKeys, err := readJSONBodyKeys(ctx, &body)
@@ -108,7 +108,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("copy-agent").
 		Description("Copy an assistant").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("access", "").Help("Initial access list (groups and people, each Can work or Can manage) for a group (`restricted`) copy. Never names Everyone. Mutually exclusive with `members`. Accepts JSON, @file, or @-."),
 			cli.Strings("file-ids", "").Help("Files the assistant made, to copy into the new one's folder in Company files."),
@@ -125,7 +125,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.CopyAgentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -308,7 +308,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("create-turn").
 		Description("Create a local turn for the owner's own prompt").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("context-id", "").Help("[required] The ID of the CLI context the prompt runs in (for Claude Code, its session ID). A new context gets a new ID."),
 			cli.String("follows-turn-id", "").Help("The turn whose work this turn delivers, when you know it. Mobius links the two turns in the chat. It must be a turn of this agent in the same conversation and project. Mobius ignores any other ID, and every ID when `trigger` is `operator`."),
@@ -325,7 +325,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.CreateLocalAgentTurnJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -364,7 +364,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("decline-turn").
 		Description("Decline a desktop turn").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
@@ -378,7 +378,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.DeclineAgentTurnJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -402,7 +402,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("delete").
 		Description("Delete agent").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -410,7 +410,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.DeleteAgentWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -420,7 +420,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("delete-inbox-message").
 		Description("Delete an agent inbox message").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "message-id", Description: "Identifier of the inbox email message.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -429,7 +429,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := ctx.Arg(1)
 			resp, err := client.DeleteAgentInboxMessageWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
@@ -440,7 +440,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("delete-memory-entry").
 		Description("Delete a memory entry").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "memory-key", Description: "The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable.", Required: true}).
 		Flags(
 			cli.String("user-id", "").Help("User principal ID for a private memory partition. It must identify a current human member of this organization. Omit for shared memory."),
@@ -452,7 +452,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.MemoryKeyParam(ctx.Arg(1))
 			params := &api.DeleteAgentMemoryEntryParams{}
 			if ctx.IsSet("user-id") {
@@ -468,7 +468,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("fail-turn").
 		Description("Fail a desktop turn").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
@@ -482,7 +482,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.FailAgentTurnJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -506,7 +506,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get").
 		Description("Get agent").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -514,7 +514,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.GetAgentWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -524,7 +524,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-inbox").
 		Description("Get agent inbox summary").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -532,7 +532,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.GetAgentInboxWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -542,7 +542,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-inbox-message").
 		Description("Get an agent inbox message").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "message-id", Description: "Identifier of the inbox email message.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -551,7 +551,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := ctx.Arg(1)
 			resp, err := client.GetAgentInboxMessageWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
@@ -562,7 +562,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-inbox-thread").
 		Description("Get an agent inbox thread").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "thread-key", Description: "Stable conversation thread key for the email thread.", Required: true}).
 		Flags(
 			cli.String("gate", "").Help("Select gate-accepted emails (`accepted`, default), gate-suppressed emails (`filtered`), or both (`all`)."),
@@ -575,7 +575,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := ctx.Arg(1)
 			params := &api.GetAgentInboxThreadParams{}
 			if ctx.IsSet("gate") {
@@ -595,7 +595,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-memory").
 		Description("Get agent memory").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -603,7 +603,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.GetAgentMemoryWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -613,7 +613,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-tools").
 		Description("Get agent tools").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("skill-name", "").Help("Optional assigned skill name to simulate as invoked, so the response shows the tool scope a turn would run under once that skill is loaded. Omitted means no skill action constraint is applied; the resolved set still reflects the other filters on this request (`allowed_actions`)."),
 			cli.String("allowed-actions", "").Help("Optional comma-separated canonical action names, wildcard selectors, or group references to apply as a per-invocation filter against the resolved tool set."),
@@ -625,7 +625,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			params := &api.GetAgentToolsParams{}
 			if ctx.IsSet("skill-name") {
 				v := ctx.String("skill-name")
@@ -644,7 +644,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("get-turn").
 		Description("Get a desktop agent's turn").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -653,7 +653,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			resp, err := client.GetAgentTurnWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
@@ -664,7 +664,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("hold-turn").
 		Description("Hold a desktop turn for approval").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("reason", "").Help("[required] Plain text, at most 200 characters. Do not include secrets."),
@@ -678,7 +678,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.HoldAgentTurnJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -790,7 +790,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-inbox-messages").
 		Description("List agent inbox messages").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("status", "").Help("Filter by triage status (`unread`, `read`, `archived`, or `all`). Omit to return active messages (`unread` and `read`, excluding `archived`)."),
 			cli.String("direction", "").Help("Filter by message direction (`inbound` or `outbound`)."),
@@ -808,7 +808,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			params := &api.ListAgentInboxMessagesParams{}
 			if ctx.IsSet("status") {
 				v := api.ListAgentInboxMessagesParamsStatus(ctx.String("status"))
@@ -851,7 +851,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-members").
 		Description("List agent members").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -859,7 +859,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.ListAgentMembersWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -869,7 +869,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-memory-changes").
 		Description("List agent memory changes").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("after", "").Help("Opaque cursor returned as `next_cursor` by the previous response. Omit on the first request to read retained changes oldest-first. When no retained changes exist, the empty response still returns a stable bootstrap cursor that observes future mutations."),
 			cli.Int("limit", "").Help("Maximum number of items to return"),
@@ -881,7 +881,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			params := &api.ListAgentMemoryChangesParams{}
 			if ctx.IsSet("after") {
 				v := ctx.String("after")
@@ -900,7 +900,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-memory-entries").
 		Description("List agent memory entries").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("query", "").Help("Optional search over entry keys, kinds, summaries, and content. Omit to list."),
 			cli.String("search-mode", "").Help("Search ranking mode for a non-blank `query`. Omit for backwards-compatible keyword search. Semantic and hybrid search can return `503 memory_semantic_search_unavailable` when the embedding or search-index service is unavailable; callers may retry or fall back to `keyword`. A search reads at most the 500 best keyword matches and the 500 nearest semantic matches; paging ends after them."),
@@ -915,7 +915,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			params := &api.ListAgentMemoryEntriesParams{}
 			if ctx.IsSet("query") {
 				v := ctx.String("query")
@@ -946,7 +946,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-messaging-bindings").
 		Description("List agent messaging bindings").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -954,7 +954,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.ListAgentMessagingBindingsWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -964,7 +964,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-skill-assignments").
 		Description("List agent skill assignments").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -972,7 +972,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.ListAgentSkillAssignmentsWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -982,7 +982,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("list-turns").
 		Description("List a desktop agent's turns").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("status", "").Help("Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished."),
 			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
@@ -995,7 +995,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			params := &api.ListAgentTurnsParams{}
 			if ctx.IsSet("status") {
 				v := api.DesktopTurnStatus(ctx.String("status"))
@@ -1018,7 +1018,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("promote-memory-entry").
 		Description("Promote a memory entry to the shared layer").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "memory-key", Description: "The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable.", Required: true}).
 		Flags(
 			cli.Bool("replace", "").Help("Allow overwriting a shared entry that already holds this key. Without it a collision is a `409`, so a promotion never silently rewrites what the group already knows."),
@@ -1033,7 +1033,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.MemoryKeyParam(ctx.Arg(1))
 			var body api.PromoteAgentMemoryEntryJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -1061,7 +1061,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("provision-inbox").
 		Description("Provision agent inbox").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -1069,7 +1069,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			resp, err := client.ProvisionAgentInboxWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -1079,7 +1079,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("replace-skill-assignments").
 		Description("Replace agent skill assignments").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.Strings("skill-ids", "").Help("[required] Full replace-set of skill IDs to assign to the agent, in desired order."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -1092,7 +1092,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.ReplaceAgentSkillAssignmentsJSONRequestBody
 			fileKeys, err := readJSONBodyKeys(ctx, &body)
 			if err != nil {
@@ -1117,7 +1117,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("restore-agent").
 		Description("Restore a deleted agent").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("name", "").Help("Restore under this name. Required when a live agent now uses the old name."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -1130,7 +1130,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.RestoreAgentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -1151,7 +1151,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("revert-memory-promotion").
 		Description("Reverse a promotion").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "memory-key", Description: "The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -1160,7 +1160,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.MemoryKeyParam(ctx.Arg(1))
 			resp, err := client.RevertAgentMemoryPromotionWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
@@ -1171,7 +1171,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("save-memory-entry").
 		Description("Save memory entry").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "memory-key", Description: "The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable.", Required: true}).
 		Flags(
 			cli.String("content", "").Help("[required] The content to remember."),
@@ -1191,7 +1191,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.MemoryKeyParam(ctx.Arg(1))
 			var body api.SaveAgentMemoryEntryJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -1240,7 +1240,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("save-messaging-binding").
 		Description("Save agent messaging binding").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.Bool("all-messages", "").Help("Respond to every message in bound channels, not just mentions. Must be false for microsoft_teams, where the agent answers in channels and group chats only when a person @mentions it."),
 			cli.String("compaction-policy", "").Help("Controls how a session's transcript is automatically summarized as it grows. On create the supplied fields are merged over the owning agent's default policy and the server defaults; on update they patch the session's current policy. Omitted fields keep their resolved values. Accepts JSON, @file, or @-."),
@@ -1265,7 +1265,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.SaveAgentMessagingBindingJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -1340,7 +1340,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("update").
 		Description("Update agent").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("action-selectors", "").Help("Replacement action selection, as a whole. Omit to leave the agent's current selection untouched; send an empty array to select none. Accepts JSON, @file, or @-."),
 			cli.String("color", "").Help("Replacement display color (Mantine palette key, e.g. `indigo`). Pass empty string to clear and fall back to a hash-derived color."),
@@ -1374,7 +1374,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			var body api.UpdateAgentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -1489,7 +1489,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("update-inbox-message").
 		Description("Update an agent inbox message").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "message-id", Description: "Identifier of the inbox email message.", Required: true}).
 		Flags(
 			cli.Strings("labels", "").Help("Replacement list of up to 20 short triage labels."),
@@ -1505,7 +1505,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := ctx.Arg(1)
 			var body api.UpdateAgentInboxMessageJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
@@ -1538,7 +1538,7 @@ func registerAgentsCommands(app *cli.App) {
 
 	agentsGrp.Command("upsert-turn-messages").
 		Description("Upsert a running turn's messages").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("messages", "").Help("[required] At most 50 messages and 256 KB in all. Accepts JSON, @file, or @-."),
@@ -1552,7 +1552,7 @@ func registerAgentsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.AgentPathParam(ctx.Arg(0))
 			p1 := api.AgentTurnIDParam(ctx.Arg(1))
 			var body api.UpsertAgentTurnMessagesJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {

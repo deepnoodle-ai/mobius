@@ -21,7 +21,7 @@ func registerInteractionsCommands(app *cli.App) {
 	interactionsGrp.Alias("interaction")
 	interactionsGrp.Command("cancel").
 		Description("Cancel open interaction").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "interaction-id", Description: "Interaction ID.", Required: true}).
 		Flags(
 			cli.String("reason", "").Help("Free-text reason recorded on the interaction."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -34,7 +34,7 @@ func registerInteractionsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.InteractionPathParam(ctx.Arg(0))
 			var body api.CancelInteractionJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -170,7 +170,7 @@ func registerInteractionsCommands(app *cli.App) {
 
 	interactionsGrp.Command("get").
 		Description("Get interaction").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "interaction-id", Description: "Interaction ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -178,7 +178,7 @@ func registerInteractionsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.InteractionPathParam(ctx.Arg(0))
 			resp, err := client.GetInteractionWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
@@ -255,10 +255,11 @@ func registerInteractionsCommands(app *cli.App) {
 
 	interactionsGrp.Command("respond").
 		Description("Respond to interaction").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "interaction-id", Description: "Interaction ID.", Required: true}).
 		Flags(
 			cli.String("action", "").Help("Operation to perform through the canonical response endpoint. `submit` answers the interaction."),
 			cli.String("answers", "").Help("[required] The responder's complete answer set. Required for `submit`. Every required question must be answered; there is no partial submit. Accepts JSON, @file, or @-."),
+			cli.String("coding-choice", "").Help("The `id` of the option the person picked on a coding session's permission prompt, from `context.coding_prompt.choices`. The answer's `value` must agree with the option's `decision`: `approved` for `allow`, `rejected` for `deny`."),
 			cli.String("comment", "").Help("Optional free-text comment accompanying the action. Available on every interaction kind and never gated by the spec; the responder may always attach reasoning, caveats, or follow-up notes alongside their answers. It is one note per response, not per question."),
 			cli.String("edited-text", "").Help("Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer."),
 			cli.Bool("held-card-seen", "").Help("Send true only from a view that shows the full details of the held tool calls. An approval Mobius opened for held tool calls refuses every answer without it. An external agent's permission prompt refuses an approval without it, and accepts a denial."),
@@ -272,7 +273,7 @@ func registerInteractionsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.InteractionPathParam(ctx.Arg(0))
 			var body api.RespondToInteractionJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -285,6 +286,10 @@ func registerInteractionsCommands(app *cli.App) {
 				if err := decodeFlagJSON(ctx, "answers", ctx.String("answers"), &body.Answers); err != nil {
 					return err
 				}
+			}
+			if ctx.IsSet("coding-choice") {
+				v := ctx.String("coding-choice")
+				body.CodingChoice = &v
 			}
 			if ctx.IsSet("comment") {
 				v := ctx.String("comment")

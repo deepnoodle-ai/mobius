@@ -135,6 +135,7 @@ export type {
   RotateSecretResult,
   UpdatePrincipalRequest,
   UpdateRoleRequest,
+  UpdateSkillRequest,
 } from "./api/index.js";
 export {
   WEBHOOK_EVENT_PING,

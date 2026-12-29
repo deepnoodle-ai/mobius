@@ -111,7 +111,8 @@ func registerArtifactsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			resp, err := client.GetArtifactStorageQuotaWithResponse(ctx.Context())
+			p0 := api.OrgPathParam("current")
+			resp, err := client.GetArtifactStorageQuotaWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
 			}

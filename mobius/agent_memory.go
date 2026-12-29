@@ -54,7 +54,7 @@ type MemorySyncResult struct {
 
 // GetAgentMemory returns a summary of an agent's private memory.
 func (c *Client) GetAgentMemory(ctx context.Context, agentID string) (*api.AgentMemory, error) {
-	resp, err := c.ac.GetAgentMemoryWithResponse(ctx, api.IDParam(agentID))
+	resp, err := c.ac.GetAgentMemoryWithResponse(ctx, api.AgentPathParam(agentID))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: get agent memory: %w", err)
 	}
@@ -86,7 +86,7 @@ func (c *Client) ListAgentMemoryEntries(ctx context.Context, agentID string, opt
 			params.Limit = &opts.Limit
 		}
 	}
-	resp, err := c.ac.ListAgentMemoryEntriesWithResponse(ctx, api.IDParam(agentID), params)
+	resp, err := c.ac.ListAgentMemoryEntriesWithResponse(ctx, api.AgentPathParam(agentID), params)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list agent memory entries: %w", err)
 	}
@@ -98,7 +98,7 @@ func (c *Client) ListAgentMemoryEntries(ctx context.Context, agentID string, opt
 
 // SaveAgentMemoryEntry creates or updates the memory entry stored under key.
 func (c *Client) SaveAgentMemoryEntry(ctx context.Context, agentID, key string, req api.SaveAgentMemoryEntryRequest) (*api.AgentMemoryEntry, error) {
-	resp, err := c.ac.SaveAgentMemoryEntryWithResponse(ctx, api.IDParam(agentID), api.MemoryKeyParam(key), req)
+	resp, err := c.ac.SaveAgentMemoryEntryWithResponse(ctx, api.AgentPathParam(agentID), api.MemoryKeyParam(key), req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: save agent memory entry: %w", err)
 	}
@@ -113,7 +113,7 @@ func (c *Client) SaveAgentMemoryEntry(ctx context.Context, agentID, key string, 
 
 // DeleteAgentMemoryEntry deletes the memory entry stored under key.
 func (c *Client) DeleteAgentMemoryEntry(ctx context.Context, agentID, key string) error {
-	resp, err := c.ac.DeleteAgentMemoryEntryWithResponse(ctx, api.IDParam(agentID), api.MemoryKeyParam(key), nil)
+	resp, err := c.ac.DeleteAgentMemoryEntryWithResponse(ctx, api.AgentPathParam(agentID), api.MemoryKeyParam(key), nil)
 	if err != nil {
 		return fmt.Errorf("mobius: delete agent memory entry: %w", err)
 	}
@@ -136,7 +136,7 @@ func (c *Client) ListAgentMemoryChanges(ctx context.Context, agentID string, opt
 			params.Limit = &opts.Limit
 		}
 	}
-	resp, err := c.ac.ListAgentMemoryChangesWithResponse(ctx, api.IDParam(agentID), params)
+	resp, err := c.ac.ListAgentMemoryChangesWithResponse(ctx, api.AgentPathParam(agentID), params)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list agent memory changes: %w", err)
 	}

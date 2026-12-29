@@ -57,9 +57,9 @@ test("client: skill lifecycle hits the documented routes", async () => {
         );
         return Response.json(skill(), { status: 201 });
       }
-      if (method === "PUT") {
+      if (method === "PATCH") {
         const body = JSON.parse(String(init?.body));
-        assert.ok(body.instructions, "update must send the full body");
+        assert.deepEqual(body, { instructions: "Be brief." });
         return Response.json(skill());
       }
       if (url.pathname === "/v1/skills") {
@@ -83,7 +83,7 @@ test("client: skill lifecycle hits the documented routes", async () => {
       };
       await client.createSkill(req);
       await client.getSkill("skill_1");
-      await client.updateSkill("skill_1", req);
+      await client.updateSkill("skill_1", { instructions: "Be brief." });
       await client.deleteSkill("skill_1");
     },
   );
@@ -92,7 +92,7 @@ test("client: skill lifecycle hits the documented routes", async () => {
     "GET /v1/skills",
     "POST /v1/skills",
     "GET /v1/skills/skill_1",
-    "PUT /v1/skills/skill_1",
+    "PATCH /v1/skills/skill_1",
     "DELETE /v1/skills/skill_1",
   ]);
 });
@@ -130,7 +130,7 @@ test("client: replaceAgentSkillAssignments preserves order and allows empty", as
     (method, url, init) => {
       assert.equal(
         url.pathname,
-        "/v1/agents/agent_1/skill-assignments",
+        "/v1/agents/agent_1/skills",
       );
       if (method === "GET") return Response.json({ items: [] });
       bodies.push(JSON.parse(String(init?.body)));

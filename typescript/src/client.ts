@@ -60,6 +60,7 @@ import type {
   TurnOutputSpec,
   UpdatePrincipalRequest,
   UpdateRoleRequest,
+  UpdateSkillRequest,
 } from "./api/index.js";
 import {
   DEFAULT_MAX_RETRIES,
@@ -706,7 +707,7 @@ export class Client {
   async listBillingUsageEvents(
     opts: ListBillingUsageEventsOptions = {},
   ): Promise<BillingUsageEventListResponse> {
-    const path = withQuery("/v1/billing/usage-events", {
+    const path = withQuery("/v1/orgs/current/billing/usage-events", {
       recorded_after: opts.recordedAfter,
       period_start: opts.periodStart,
       counter: opts.counter,
@@ -764,7 +765,7 @@ export class Client {
   }
 
   async listOrgPermissions(): Promise<PermissionCatalogResponse> {
-    const resp = await this.request("/v1/permissions", {
+    const resp = await this.request("/v1/catalog/permissions", {
       method: "GET",
     });
     return (await resp.json()) as PermissionCatalogResponse;
@@ -773,7 +774,7 @@ export class Client {
   async listPrincipals(
     opts: ListPrincipalsOptions = {},
   ): Promise<PrincipalListResponse> {
-    const path = withQuery("/v1/principals", {
+    const path = withQuery("/v1/orgs/current/principals", {
       kind: opts.kind,
       include_disabled: opts.includeDisabled,
       limit: opts.limit,
@@ -783,7 +784,7 @@ export class Client {
   }
 
   async createPrincipal(input: CreatePrincipalRequest): Promise<Principal> {
-    const resp = await this.request("/v1/principals", {
+    const resp = await this.request("/v1/orgs/current/principals", {
       method: "POST",
       body: input,
     });
@@ -792,7 +793,7 @@ export class Client {
 
   async getPrincipal(id: string): Promise<Principal> {
     const resp = await this.request(
-      `/v1/principals/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/principals/${encodeURIComponent(id)}`,
       { method: "GET" },
     );
     return (await resp.json()) as Principal;
@@ -803,7 +804,7 @@ export class Client {
     input: UpdatePrincipalRequest,
   ): Promise<Principal> {
     const resp = await this.request(
-      `/v1/principals/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/principals/${encodeURIComponent(id)}`,
       { method: "PATCH", body: input },
     );
     return (await resp.json()) as Principal;
@@ -811,19 +812,19 @@ export class Client {
 
   async deletePrincipal(id: string): Promise<void> {
     await this.request(
-      `/v1/principals/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/principals/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     );
   }
 
   async listRoles(opts: ListRolesOptions = {}): Promise<RoleListResponse> {
-    const path = withQuery("/v1/roles", opts);
+    const path = withQuery("/v1/orgs/current/roles", opts);
     const resp = await this.request(path, { method: "GET" });
     return (await resp.json()) as RoleListResponse;
   }
 
   async createRole(input: CreateRoleRequest): Promise<Role> {
-    const resp = await this.request("/v1/roles", {
+    const resp = await this.request("/v1/orgs/current/roles", {
       method: "POST",
       body: input,
     });
@@ -832,7 +833,7 @@ export class Client {
 
   async getRole(id: string): Promise<Role> {
     const resp = await this.request(
-      `/v1/roles/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/roles/${encodeURIComponent(id)}`,
       { method: "GET" },
     );
     return (await resp.json()) as Role;
@@ -840,7 +841,7 @@ export class Client {
 
   async updateRole(id: string, input: UpdateRoleRequest): Promise<Role> {
     const resp = await this.request(
-      `/v1/roles/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/roles/${encodeURIComponent(id)}`,
       { method: "PATCH", body: input },
     );
     return (await resp.json()) as Role;
@@ -848,7 +849,7 @@ export class Client {
 
   async deleteRole(id: string): Promise<void> {
     await this.request(
-      `/v1/roles/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/roles/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     );
   }
@@ -856,7 +857,7 @@ export class Client {
   async listRoleAssignments(
     opts: ListRoleAssignmentsOptions = {},
   ): Promise<RoleAssignmentListResponse> {
-    const path = withQuery("/v1/role-assignments", {
+    const path = withQuery("/v1/orgs/current/role-assignments", {
       principal_id: opts.principalId,
       role_id: opts.roleId,
     });
@@ -868,7 +869,7 @@ export class Client {
     input: CreateRoleAssignmentRequest,
   ): Promise<RoleAssignment> {
     const resp = await this.request(
-      "/v1/role-assignments",
+      "/v1/orgs/current/role-assignments",
       { method: "POST", body: input },
     );
     return (await resp.json()) as RoleAssignment;
@@ -876,7 +877,7 @@ export class Client {
 
   async deleteRoleAssignment(id: string): Promise<void> {
     await this.request(
-      `/v1/role-assignments/${encodeURIComponent(id)}`,
+      `/v1/orgs/current/role-assignments/${encodeURIComponent(id)}`,
       { method: "DELETE" },
     );
   }
@@ -936,14 +937,17 @@ export class Client {
   }
 
   /**
-   * Replaces an org-owned skill. The server requires the full body —
-   * including name and instructions — on every update; there is no partial
-   * patch, so read-modify-write is the caller's responsibility.
+   * Changes the fields set in input and leaves the others as they are.
+   * project_id moves the skill into a project, or out of its project when
+   * empty; the server refuses it together with any other field.
    */
-  async updateSkill(skillId: string, input: SkillRequest): Promise<Skill> {
+  async updateSkill(
+    skillId: string,
+    input: UpdateSkillRequest,
+  ): Promise<Skill> {
     const resp = await this.request(
       `/v1/skills/${encodeURIComponent(skillId)}`,
-      { method: "PUT", body: input },
+      { method: "PATCH", body: input },
     );
     return (await resp.json()) as Skill;
   }
@@ -964,7 +968,7 @@ export class Client {
     agentId: string,
   ): Promise<SkillAssignmentListResponse> {
     const resp = await this.request(
-      `/v1/agents/${encodeURIComponent(agentId)}/skill-assignments`,
+      `/v1/agents/${encodeURIComponent(agentId)}/skills`,
       { method: "GET" },
     );
     return (await resp.json()) as SkillAssignmentListResponse;
@@ -980,7 +984,7 @@ export class Client {
   ): Promise<SkillAssignmentListResponse> {
     const body: ReplaceSkillsRequest = { skill_ids: skillIds };
     const resp = await this.request(
-      `/v1/agents/${encodeURIComponent(agentId)}/skill-assignments`,
+      `/v1/agents/${encodeURIComponent(agentId)}/skills`,
       { method: "PUT", body },
     );
     return (await resp.json()) as SkillAssignmentListResponse;
@@ -996,7 +1000,7 @@ export class Client {
   async listActionInvocations(
     opts: ListActionInvocationsOptions = {},
   ): Promise<ActionInvocationListResponse> {
-    const path = withQuery("/v1/action-invocations", {
+    const path = withQuery("/v1/orgs/current/action-invocations", {
       job_id: opts.jobId,
       computer_id: opts.computerId,
       action_name: opts.actionName,

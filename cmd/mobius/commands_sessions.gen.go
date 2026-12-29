@@ -678,11 +678,11 @@ func registerSessionsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.SessionIdParam(ctx.Arg(0))
-			resp, err := client.MarkSessionReadWithResponse(ctx.Context(), p0)
+			resp, err := client.UpdateSessionReadStateWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
 			}
-			return printResponse(ctx, "markSessionRead", resp.StatusCode(), resp.Body)
+			return printResponse(ctx, "updateSessionReadState", resp.StatusCode(), resp.Body)
 		})
 
 	sessionsGrp.Command("send-input").

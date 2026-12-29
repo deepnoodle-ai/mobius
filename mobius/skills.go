@@ -99,10 +99,10 @@ func (c *Client) GetSkill(ctx context.Context, skillID string) (*api.Skill, erro
 	return resp.JSON200, nil
 }
 
-// UpdateSkill replaces an org-owned skill. The server requires the full
-// body — including Name and Instructions — on every update; there is no
-// partial patch, so read-modify-write is the caller's responsibility.
-func (c *Client) UpdateSkill(ctx context.Context, skillID string, req api.SkillRequest) (*api.Skill, error) {
+// UpdateSkill changes the fields set in req and leaves the others as they
+// are. ProjectId moves the skill into a project, or out of its project when
+// empty; the server refuses it together with any other field.
+func (c *Client) UpdateSkill(ctx context.Context, skillID string, req api.UpdateSkillRequest) (*api.Skill, error) {
 	resp, err := c.ac.UpdateSkillWithResponse(ctx, skillID, req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: update skill: %w", err)
@@ -129,7 +129,7 @@ func (c *Client) DeleteSkill(ctx context.Context, skillID string) error {
 // ListAgentSkillAssignments returns the skills assigned to an agent in
 // assignment order.
 func (c *Client) ListAgentSkillAssignments(ctx context.Context, agentID string) (*api.SkillAssignmentListResponse, error) {
-	resp, err := c.ac.ListAgentSkillAssignmentsWithResponse(ctx, api.IDParam(agentID))
+	resp, err := c.ac.ListAgentSkillAssignmentsWithResponse(ctx, api.AgentPathParam(agentID))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list agent skill assignments: %w", err)
 	}
@@ -147,7 +147,7 @@ func (c *Client) ReplaceAgentSkillAssignments(ctx context.Context, agentID strin
 		skillIDs = []string{}
 	}
 	req := api.ReplaceSkillsRequest{SkillIds: skillIDs}
-	resp, err := c.ac.ReplaceAgentSkillAssignmentsWithResponse(ctx, api.IDParam(agentID), req)
+	resp, err := c.ac.ReplaceAgentSkillAssignmentsWithResponse(ctx, api.AgentPathParam(agentID), req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: replace agent skill assignments: %w", err)
 	}

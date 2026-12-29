@@ -39,6 +39,7 @@ func registerApiKeysCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			var body api.CreateAPIKeyJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -79,7 +80,7 @@ func registerApiKeysCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "tags")
 			}
-			resp, err := client.CreateAPIKeyWithResponse(ctx.Context(), body)
+			resp, err := client.CreateAPIKeyWithResponse(ctx.Context(), p0, body)
 			if err != nil {
 				return err
 			}
@@ -88,7 +89,7 @@ func registerApiKeysCommands(app *cli.App) {
 
 	apiKeysGrp.Command("delete").
 		Description("Delete API key").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "api-key-id", Description: "API key ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -96,8 +97,9 @@ func registerApiKeysCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.DeleteAPIKeyWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.APIKeyPathParam(ctx.Arg(0))
+			resp, err := client.DeleteAPIKeyWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -117,6 +119,7 @@ func registerApiKeysCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListAPIKeysParams{}
 			if ctx.IsSet("limit") {
 				v := api.LimitParam(ctx.Int("limit"))
@@ -126,7 +129,7 @@ func registerApiKeysCommands(app *cli.App) {
 				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
 			}
-			resp, err := client.ListAPIKeysWithResponse(ctx.Context(), params)
+			resp, err := client.ListAPIKeysWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}

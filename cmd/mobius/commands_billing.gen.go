@@ -38,6 +38,7 @@ func registerBillingCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListBillingUsageEventsParams{}
 			if ctx.IsSet("period-start") {
 				v, err := parseTimeFlag("period-start", ctx.String("period-start"))
@@ -89,7 +90,7 @@ func registerBillingCommands(app *cli.App) {
 				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
 			}
-			resp, err := client.ListBillingUsageEventsWithResponse(ctx.Context(), params)
+			resp, err := client.ListBillingUsageEventsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}

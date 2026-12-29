@@ -36,7 +36,7 @@ func (c *Client) CreateEnvironmentGitCredential(ctx context.Context, environment
 		return nil, fmt.Errorf("mobius: repo_full_name is required")
 	}
 	var out EnvironmentGitCredential
-	if err := c.doJSON(ctx, http.MethodPost, "/v1/environments/"+url.PathEscape(environmentID)+"/git/credentials", req, &out); err != nil {
+	if err := c.doJSON(ctx, http.MethodPost, "/v1/computers/"+url.PathEscape(environmentID)+"/git/credentials", req, &out); err != nil {
 		return nil, err
 	}
 	return &out, nil
@@ -104,7 +104,7 @@ func (c *Client) CreateScriptCall(ctx context.Context, environmentID, leaseToken
 	ctx, cancel := context.WithTimeout(ctx, scriptCallTimeout)
 	defer cancel()
 	var out ScriptCallResult
-	path := "/v1/environments/" + url.PathEscape(environmentID) + "/script-calls"
+	path := "/v1/computers/" + url.PathEscape(environmentID) + "/script-calls"
 	headers := map[string]string{"X-Mobius-Lease-Token": leaseToken}
 	client := c.callClient
 	if client == nil {
@@ -125,7 +125,7 @@ func (c *Client) DescribeScriptAction(ctx context.Context, environmentID, leaseT
 		return nil, fmt.Errorf("mobius: environment_id and lease token are required")
 	}
 	var out ScriptActionDescription
-	path := "/v1/environments/" + url.PathEscape(environmentID) + "/script-actions/" + url.PathEscape(action)
+	path := "/v1/computers/" + url.PathEscape(environmentID) + "/script-actions/" + url.PathEscape(action)
 	headers := map[string]string{"X-Mobius-Lease-Token": leaseToken}
 	if err := c.doWithHeaders(ctx, c.httpClient, http.MethodGet, path, "", nil, headers, &out); err != nil {
 		return nil, err

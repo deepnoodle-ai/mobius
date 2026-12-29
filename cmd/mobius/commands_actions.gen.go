@@ -47,8 +47,9 @@ func registerActionsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := ctx.Arg(0)
-			resp, err := client.GetActionInvocationWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := ctx.Arg(0)
+			resp, err := client.GetActionInvocationWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -133,6 +134,7 @@ func registerActionsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListActionInvocationsParams{}
 			if ctx.IsSet("cursor") {
 				v := api.CursorParam(ctx.String("cursor"))
@@ -216,7 +218,7 @@ func registerActionsCommands(app *cli.App) {
 				v := ctx.Bool("include-system")
 				params.IncludeSystem = &v
 			}
-			resp, err := client.ListActionInvocationsWithResponse(ctx.Context(), params)
+			resp, err := client.ListActionInvocationsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}

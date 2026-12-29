@@ -108,7 +108,7 @@ func (c *Client) ListAgents(ctx context.Context, opts *ListAgentsOptions) (*api.
 
 // GetAgent returns one agent by ID.
 func (c *Client) GetAgent(ctx context.Context, agentID string) (*api.Agent, error) {
-	resp, err := c.ac.GetAgentWithResponse(ctx, api.IDParam(agentID))
+	resp, err := c.ac.GetAgentWithResponse(ctx, api.AgentPathParam(agentID))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: get agent: %w", err)
 	}
@@ -121,7 +121,7 @@ func (c *Client) GetAgent(ctx context.Context, agentID string) (*api.Agent, erro
 // UpdateAgent patches mutable agent fields. The agent's backing identity
 // (principal_id) is immutable; reassigning identity is delete-and-recreate.
 func (c *Client) UpdateAgent(ctx context.Context, agentID string, req api.UpdateAgentRequest) (*api.Agent, error) {
-	resp, err := c.ac.UpdateAgentWithResponse(ctx, api.IDParam(agentID), req)
+	resp, err := c.ac.UpdateAgentWithResponse(ctx, api.AgentPathParam(agentID), req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: update agent: %w", err)
 	}
@@ -136,7 +136,7 @@ func (c *Client) UpdateAgent(ctx context.Context, agentID string, req api.Update
 // create-or-adopt against the same ExternalRef returns 409 even with
 // AdoptExisting.
 func (c *Client) DeleteAgent(ctx context.Context, agentID string) error {
-	resp, err := c.ac.DeleteAgentWithResponse(ctx, api.IDParam(agentID))
+	resp, err := c.ac.DeleteAgentWithResponse(ctx, api.AgentPathParam(agentID))
 	if err != nil {
 		return fmt.Errorf("mobius: delete agent: %w", err)
 	}

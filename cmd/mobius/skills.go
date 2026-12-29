@@ -14,6 +14,51 @@ import (
 	"github.com/deepnoodle-ai/mobius/mobius/api"
 )
 
+// registerSkillMoveCommand adds `skills move`. The API moves a skill through
+// updateSkill, which takes project_id on its own; this command keeps the move
+// a separate act with its one flag, and accepts "" to leave a project.
+func registerSkillMoveCommand(app *cli.App) {
+	app.Group("skills").Command("move").
+		Description("Move a skill into a project, or out of one with --project-id \"\"").
+		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
+		Flags(
+			cli.String("project-id", "").Help("[required] Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller."),
+			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
+			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			// Only project_id is legal here, so any other key in --file is an
+			// error instead of an edit.
+			var move struct {
+				ProjectID *string `json:"project_id"`
+			}
+			if err := readJSONBody(ctx, &move); err != nil {
+				return err
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				move.ProjectID = &v
+			}
+			if move.ProjectID == nil {
+				return fmt.Errorf("--project-id is required (or supply it via --file)")
+			}
+			body := api.UpdateSkillRequest{ProjectId: move.ProjectID}
+			if ctx.Bool("dry-run") {
+				return printDryRun(ctx, body)
+			}
+			resp, err := mc.RawClient().UpdateSkillWithResponse(ctx.Context(), ctx.Arg(0), body)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "updateSkill", resp.StatusCode(), resp.Body)
+		})
+}
+
 // registerSkillImportCommands adds the skill import command. It is
 // hand-written (the generator skips importSkill) so it takes the skill
 // document itself as its argument — a Claude Code or Dive-style markdown
