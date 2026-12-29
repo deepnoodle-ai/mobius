@@ -47,9 +47,14 @@ const approxBytesPerToken = 4
 var (
 	// absoluteOutputMaxBytes is the hard ceiling on any single tool result at
 	// this layer (~32k tokens, ~16% of a 200k-token window). Every byte-output
-	// tool clamps to it; each tool's own default and truncation strategy operate
-	// below it.
+	// tool clamps to it, except a bash call that names its own size; each
+	// tool's own default and truncation strategy operate below it.
 	absoluteOutputMaxBytes = 32_000 * approxBytesPerToken
+
+	// requestedCommandOutputMaxBytes is the most of each stream a bash call can
+	// ask for. A program may read the output, such as a workflow step that
+	// parses a script's JSON, so this guards memory, not context.
+	requestedCommandOutputMaxBytes = 1 << 20 // 1 MiB
 
 	// Per-tool defaults, applied when the caller does not request a size. Each is
 	// a fraction of absoluteOutputMaxBytes, leaving headroom a caller can opt
@@ -217,7 +222,10 @@ func NewEnvironmentBashAction() mobius.Action {
 		if lease, ok := ctx.(environmentLeaseContext); ok && lease.LeaseToken() != "" {
 			leaseToken = lease.LeaseToken()
 		}
-		limit := resolveOutputMaxBytes(in.MaxOutputBytes, defaultCommandOutputMaxBytes)
+		limit := resolveOutputMaxBytes(0, defaultCommandOutputMaxBytes)
+		if in.MaxOutputBytes > 0 {
+			limit = min(in.MaxOutputBytes, requestedCommandOutputMaxBytes)
+		}
 		// The command's process is the root of the job's process tree, so
 		// the action socket can tell the job's processes from any other.
 		// Starting covers the gap between the start and Register, so a

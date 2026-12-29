@@ -335,21 +335,38 @@ func TestEnvironmentGitStatusActionTruncatesByLine(t *testing.T) {
 	}
 }
 
-// A caller request above the absolute cap is clamped to absoluteOutputMaxBytes,
-// which the override helper drives down so the clamp is observable.
-func TestEnvironmentBashActionClampsRequestToAbsoluteCap(t *testing.T) {
+// A bash call may ask for more than the other tools return, so a program can
+// read a script's whole output.
+func TestEnvironmentBashActionReturnsTheOutputItWasAskedFor(t *testing.T) {
 	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", realPath(t, t.TempDir()))
-	setSizeForTest(t, &absoluteOutputMaxBytes, 8)
+	command := "head -c 500000 /dev/zero | tr '\\0' x"
+	whole := executeEnvironmentAction(t, NewEnvironmentBashAction(), map[string]any{
+		"command": command, "max_output_bytes": 512 << 10,
+	})
+	if stdout, _ := whole["stdout"].(string); stdout != strings.Repeat("x", 500_000) {
+		t.Fatalf("stdout is %d bytes, want all 500000", len(stdout))
+	}
+	cut := executeEnvironmentAction(t, NewEnvironmentBashAction(), map[string]any{"command": command})
+	if stdout, _ := cut["stdout"].(string); !strings.HasPrefix(stdout, "[stdout truncated:") || len(stdout) > absoluteOutputMaxBytes {
+		t.Fatalf("a call that names no size returned %d bytes", len(stdout))
+	}
+}
+
+// A request above the most a call can ask for is clamped to it, which the
+// override helper drives down so the clamp is observable.
+func TestEnvironmentBashActionClampsRequestToItsCap(t *testing.T) {
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", realPath(t, t.TempDir()))
+	setSizeForTest(t, &requestedCommandOutputMaxBytes, 8)
 	out := executeEnvironmentAction(t, NewEnvironmentBashAction(), map[string]any{
 		"command":          "printf 'abcdefghijklmnop'", // 16 bytes
-		"max_output_bytes": 1000,                        // well above the absolute cap
+		"max_output_bytes": 1000,                        // well above the cap
 	})
 	stdout, _ := out["stdout"].(string)
 	if !strings.HasPrefix(stdout, "[stdout truncated:") {
-		t.Fatalf("request above the absolute cap should still truncate: %q", stdout)
+		t.Fatalf("request above the cap should still truncate: %q", stdout)
 	}
 	if !strings.Contains(stdout, "kept first 4 B + last 4 B") {
-		t.Fatalf("absolute cap of 8 should keep 4+4 bytes: %q", stdout)
+		t.Fatalf("a cap of 8 should keep 4+4 bytes: %q", stdout)
 	}
 }
 
