@@ -3290,7 +3290,7 @@ paths:
       x-native-app: true
       tags:
       - sessions
-      summary: Advance the caller's session read mark
+      summary: Update the caller's session read state
       description: Idempotently records that the caller opened this authorized session.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
@@ -4533,7 +4533,7 @@ paths:
       x-native-app: true
       tags:
       - routines
-      summary: Mark the caller's routine occurrences read
+      summary: Update the caller's routine read state
       description: Idempotently advances the caller's read marks for reachable completed occurrences.
       parameters:
       - $ref: '#/components/parameters/RoutineID'

@@ -1348,7 +1348,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Advance the caller's session read mark
+         * Update the caller's session read state
          * @description Idempotently records that the caller opened this authorized session.
          */
         patch: operations["updateSessionReadState"];
@@ -1964,7 +1964,7 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Mark the caller's routine occurrences read
+         * Update the caller's routine read state
          * @description Idempotently advances the caller's read marks for reachable completed occurrences.
          */
         patch: operations["updateRoutineReadState"];

@@ -653,7 +653,7 @@ func registerRoutinesCommands(app *cli.App) {
 		})
 
 	routinesGrp.Command("mark-read").
-		Description("Mark the caller's routine occurrences read").
+		Description("Update the caller's routine read state").
 		Args("routine-id").
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {

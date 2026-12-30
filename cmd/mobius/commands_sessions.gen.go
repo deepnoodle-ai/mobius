@@ -668,7 +668,7 @@ func registerSessionsCommands(app *cli.App) {
 		})
 
 	sessionsGrp.Command("mark-read").
-		Description("Advance the caller's session read mark").
+		Description("Update the caller's session read state").
 		AddArg(&cli.Arg{Name: "session-id", Description: "Identifier of the conversation session.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {

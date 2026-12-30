@@ -54,7 +54,7 @@ generated Go client or calls the API directly must change.
 
 ### Added
 
-- Synced `openapi.yaml` with `mobius-cloud` `main`: interaction specs take a
+- Synced `openapi.yaml`: interaction specs take a
   `presentation` and a `recommended` choice, and responses take `coding_choice`
   (`mobius interactions respond --coding-choice`).
 
