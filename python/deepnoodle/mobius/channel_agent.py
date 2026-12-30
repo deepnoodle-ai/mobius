@@ -534,10 +534,17 @@ class ChannelAgent:
         self.owner = self._author({"author": {"principal_id": owner}}) if owner else None
 
     async def _load_members(self, channel_id: str) -> None:
-        r = await self._call("GET", f"/v1/channels/{quote(channel_id, safe='')}/members")
-        if r.status_code == 200:
-            for m in r.json().get("items") or []:
+        params: dict[str, Any] = {"limit": _PAGE}
+        while True:
+            r = await self._call("GET", f"/v1/channels/{quote(channel_id, safe='')}/members", params=params)
+            if r.status_code != 200:
+                return
+            page = r.json()
+            for m in page.get("items") or []:
                 self._members[m["principal_id"]] = m
+            if not page.get("next_cursor"):
+                return
+            params["cursor"] = page["next_cursor"]
 
     def _author(self, raw: dict[str, Any]) -> MessageAuthor:
         a = raw.get("author") or {}

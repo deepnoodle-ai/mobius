@@ -183,7 +183,11 @@ class FakeMobius:
                 },
             )
         if path == f"/v1/channels/{CH}/members":
-            return httpx.Response(200, json={"items": MEMBERS})
+            at = int(request.url.params.get("cursor", 0))  # one member a page
+            more = at + 1 < len(MEMBERS)
+            return httpx.Response(
+                200, json={"items": MEMBERS[at : at + 1], "has_more": more, "next_cursor": str(at + 1) if more else None}
+            )
         if path == "/v1/channels/stream":
             return self._stream()
         if path == f"/v1/channels/{CH}/messages" and method == "GET":
@@ -308,6 +312,14 @@ async def h(tmp_path: Path):
 
 
 # ---------------------------------------------------------------- await model
+
+
+@pytest.mark.asyncio
+async def test_knows_every_channel_member(h: Harness) -> None:
+    """The server sends members a page at a time; a person on the last page still has a name."""
+    agent = h.agent(None)
+    await h.start(agent)
+    await until(lambda: len(agent._members) == len(MEMBERS), "every member")
 
 
 @pytest.mark.asyncio

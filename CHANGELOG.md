@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-30
+
 Breaking: the server changed how it answers several operations on 2026-12-30.
 Releases up to 0.16.1 fail on the ones under Fixed.
 
@@ -32,6 +34,8 @@ Releases up to 0.16.1 fail on the ones under Fixed.
   now goes only in the `Idempotency-Key` header.
 - Listing role assignments or an agent's skills returned only the first 50. The
   helpers now read every page.
+- Python: a channel agent knew the names of only the first 50 members of a
+  channel. It now reads them all.
 
 ## [0.16.1] - 2026-12-30
 
