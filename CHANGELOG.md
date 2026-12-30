@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.16.1] - 2026-12-30
+
 ### Changed
 
 - `computer.bash` returns up to 256 KiB of each stream when the call sets
