@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-30
+
 Breaking: many API operations have new addresses, and the old ones are gone.
 Update the SDK or CLI together with the server: this release calls only the new
 addresses, and earlier releases call only the old ones. Curated helper names and
