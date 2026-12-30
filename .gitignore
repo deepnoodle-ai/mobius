@@ -19,6 +19,9 @@ coverage.*
 *.coverprofile
 profile.cov
 
+# Bare clones that computer.git_clone keeps in a workspace
+.git-cache/
+
 # Go workspace file
 go.work
 go.work.sum

@@ -62,7 +62,8 @@ func registerPrincipalsCommands(app *cli.App) {
 		Flags(
 			cli.String("kind", "").Help("Filter principals by kind."),
 			cli.Bool("include-disabled", "").Help("Include disabled principals. By default only active ones are returned."),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -84,6 +85,10 @@ func registerPrincipalsCommands(app *cli.App) {
 			if ctx.IsSet("limit") {
 				v := api.LimitParam(ctx.Int("limit"))
 				params.Limit = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
 			}
 			resp, err := client.ListPrincipalsWithResponse(ctx.Context(), p0, params)
 			if err != nil {

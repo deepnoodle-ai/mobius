@@ -65,6 +65,16 @@ def test_worker_socket_url_uses_websocket_route() -> None:
     client.close()
 
 
+def _assignment(assignment_id: str) -> dict[str, str]:
+    return {
+        "id": assignment_id,
+        "principal_id": "principal_1",
+        "role_id": "role_1",
+        "role_name": "Admin",
+        "created_at": "2026-07-17T00:00:00Z",
+    }
+
+
 def test_org_resource_list_helpers() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
@@ -72,21 +82,36 @@ def test_org_resource_list_helpers() -> None:
             assert request.url.params["session_id"] == "sess_1"
             assert request.url.params["status"] == "pending"
             assert request.url.params["inbox"] == "true"
-            return httpx.Response(200, json={"items": [], "has_more": False})
+            return httpx.Response(200, json={"items": [], "has_more": False, "next_cursor": None})
         if path == "/v1/catalog/permissions":
             return httpx.Response(
-                200, json={"items": [], "presets": [], "action_groups": []}
+                200,
+                json={
+                    "items": [],
+                    "presets": [],
+                    "action_groups": [],
+                    "has_more": False,
+                    "next_cursor": None,
+                },
             )
         if path == "/v1/orgs/current/principals":
             assert request.url.params["kind"] == "service"
             assert request.url.params["include_disabled"] == "true"
-            return httpx.Response(200, json={"items": []})
+            return httpx.Response(200, json={"items": [], "has_more": False, "next_cursor": None})
         if path == "/v1/orgs/current/roles":
             assert request.url.params["cursor"] == "role_cursor"
-            return httpx.Response(200, json={"items": [], "has_more": False})
+            return httpx.Response(200, json={"items": [], "has_more": False, "next_cursor": None})
         if path == "/v1/orgs/current/role-assignments":
             assert request.url.params["principal_id"] == "principal_1"
-            return httpx.Response(200, json={"items": []})
+            more = "cursor" not in request.url.params
+            return httpx.Response(
+                200,
+                json={
+                    "items": [_assignment("ra_1" if more else "ra_2")],
+                    "has_more": more,
+                    "next_cursor": "c2" if more else None,
+                },
+            )
         return httpx.Response(404)
 
     client = _client_with(handler)
@@ -98,9 +123,10 @@ def test_org_resource_list_helpers() -> None:
         ListPrincipalsOptions(kind="service", include_disabled=True)
     ).items == []
     assert client.list_roles(ListRolesOptions(cursor="role_cursor")).items == []
-    assert client.list_role_assignments(
+    assignments = client.list_role_assignments(
         ListRoleAssignmentsOptions(principal_id="principal_1")
-    ).items == []
+    )
+    assert [a.id for a in assignments.items] == ["ra_1", "ra_2"]
 
 
 def test_create_session_posts_the_resolve_policy() -> None:
@@ -170,7 +196,6 @@ def test_send_session_input_new_turn_posts_input_and_returns_turn() -> None:
     assert seen["body"] == {
         "content": [{"type": "text", "text": "hi"}],
         "context": [{"name": "naming-board", "content": "Chosen: none"}],
-        "idempotency_key": "evt_1",
         "operation": {"timeout_seconds": 45},
         "output": {"schema": {"type": "object"}},
         "metadata": {"source": "app"},
@@ -222,7 +247,6 @@ def test_send_session_input_current_turn_returns_nudge_without_turn() -> None:
     assert seen["body"] == {
         "content": [{"type": "text", "text": "Use the shorter name"}],
         "delivery": "current_turn",
-        "idempotency_key": "event_2",
         "wake": True,
     }
 
@@ -370,7 +394,7 @@ def test_session_nudge_lifecycle_routes() -> None:
         if request.url.path.endswith("/nudges"):
             assert request.url.params["status"] == "pending"
             assert request.url.params["order"] == "desc"
-            return httpx.Response(200, json={"items": [queued], "has_more": False})
+            return httpx.Response(200, json={"items": [queued], "has_more": False, "next_cursor": None})
         if request.url.path.endswith("/cancel"):
             return httpx.Response(
                 200,

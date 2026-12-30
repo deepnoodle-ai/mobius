@@ -126,17 +126,26 @@ func (c *Client) DeleteSkill(ctx context.Context, skillID string) error {
 	return nil
 }
 
-// ListAgentSkillAssignments returns the skills assigned to an agent in
-// assignment order.
+// ListAgentSkillAssignments lists every skill assigned to an agent in
+// assignment order, following pages until the server reports none left.
 func (c *Client) ListAgentSkillAssignments(ctx context.Context, agentID string) (*api.SkillAssignmentListResponse, error) {
-	resp, err := c.ac.ListAgentSkillAssignmentsWithResponse(ctx, api.AgentPathParam(agentID))
-	if err != nil {
-		return nil, fmt.Errorf("mobius: list agent skill assignments: %w", err)
+	all := &api.SkillAssignmentListResponse{Items: []api.SkillAssignment{}}
+	params := &api.ListAgentSkillAssignmentsParams{}
+	for {
+		resp, err := c.ac.ListAgentSkillAssignmentsWithResponse(ctx, api.AgentPathParam(agentID), params)
+		if err != nil {
+			return nil, fmt.Errorf("mobius: list agent skill assignments: %w", err)
+		}
+		if resp.JSON200 == nil {
+			return nil, unexpectedResourceStatus("list agent skill assignments", resp.HTTPResponse, resp.Body)
+		}
+		all.Items = append(all.Items, resp.JSON200.Items...)
+		next := resp.JSON200.NextCursor
+		if next == nil || *next == "" {
+			return all, nil
+		}
+		params.Cursor = next
 	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("list agent skill assignments", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
 }
 
 // ReplaceAgentSkillAssignments replaces the agent's skill assignment set as

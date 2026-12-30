@@ -41,6 +41,8 @@ func registerProjectsCommands(app *cli.App) {
 			cli.Bool("all", "").Help("Every project in the organization. Admins only."),
 			cli.Bool("include-closed", "").Help("Also return closed projects."),
 			cli.String("type-id", "").Help("Only the projects of this type."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -62,6 +64,14 @@ func registerProjectsCommands(app *cli.App) {
 				v := ctx.String("type-id")
 				params.TypeId = &v
 			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
 			resp, err := client.ListProjectsWithResponse(ctx.Context(), params)
 			if err != nil {
 				return err
@@ -75,8 +85,8 @@ func registerProjectsCommands(app *cli.App) {
 		Flags(
 			cli.String("mode", "").Help("`words` (the default) or `meaning`."),
 			cli.String("q", "").Help("[required] The words to find. Quote words to find them together.").Required(),
-			cli.Int("limit", "").Help("The most matches to return, up to 50. Defaults to 10."),
-			cli.String("cursor", "").Help("The `next_cursor` of the previous page, with the same `q`."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -92,13 +102,13 @@ func registerProjectsCommands(app *cli.App) {
 				params.Mode = &v
 			}
 			params.Q = ctx.String("q")
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
 			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
+				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.SearchProjectWithResponse(ctx.Context(), p0, params)
 			if err != nil {

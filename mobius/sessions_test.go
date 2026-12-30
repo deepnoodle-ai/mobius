@@ -34,6 +34,7 @@ func TestListSessionsFiltersByAgentNameAndSessionKey(t *testing.T) {
 }
 
 func TestCreateSession_HighLevelClient(t *testing.T) {
+	status := http.StatusCreated // a new session
 	var body map[string]interface{}
 	h := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, r.Method, http.MethodPost)
@@ -41,6 +42,7 @@ func TestCreateSession_HighLevelClient(t *testing.T) {
 		raw, _ := io.ReadAll(r.Body)
 		assert.NoError(t, json.Unmarshal(raw, &body))
 		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
 		_, _ = io.WriteString(w, sessionJSON("sess_1"))
 	})
 	c, srv := newTestClient(t, h)
@@ -56,6 +58,11 @@ func TestCreateSession_HighLevelClient(t *testing.T) {
 	assert.Equal(t, body["agent_id"], "agent_1")
 	assert.Equal(t, body["session_key"], "app:acct_1:user_2")
 	assert.Equal(t, body["model_override"], "claude-sonnet-5")
+
+	status = http.StatusOK // a session that already existed
+	session, err = c.CreateSession(context.Background(), CreateSessionRequest{AgentId: "agent_1"})
+	assert.NoError(t, err)
+	assert.Equal(t, session.Id, "sess_1")
 
 	_, err = c.CreateSession(context.Background(), CreateSessionRequest{})
 	assert.Error(t, err)
@@ -99,7 +106,7 @@ func TestSendSessionInput_NewTurn(t *testing.T) {
 	assert.False(t, turn.Deduped())
 	_, hasDelivery := body["delivery"]
 	assert.False(t, hasDelivery)
-	assert.Equal(t, body["idempotency_key"], "evt_1")
+	assert.Nil(t, body["idempotency_key"]) // the server refuses it in the body
 	assert.Equal(t, body["operation"].(map[string]any)["timeout_seconds"], float64(45))
 	assert.Equal(t, body["output"].(map[string]any)["schema"].(map[string]any)["type"], "object")
 	assert.Equal(t, body["metadata"].(map[string]any)["source"], "app")
@@ -243,7 +250,7 @@ func TestSendSessionInput_CurrentTurn(t *testing.T) {
 	assert.Equal(t, in.Nudge.Id, "nudge_1")
 	assert.Equal(t, body["delivery"], "current_turn")
 	assert.Equal(t, body["content"].([]any)[0].(map[string]any)["text"], "Use the shorter name")
-	assert.Equal(t, body["idempotency_key"], "event_2")
+	assert.Nil(t, body["idempotency_key"]) // the server refuses it in the body
 	assert.Equal(t, body["wake"], true)
 }
 

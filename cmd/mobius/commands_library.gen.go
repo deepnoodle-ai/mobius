@@ -325,6 +325,10 @@ func registerLibraryCommands(app *cli.App) {
 	libraryGrp.Command("list-file-versions").
 		Description("List library file versions").
 		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -333,7 +337,16 @@ func registerLibraryCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.LibraryFileIdParam(ctx.Arg(0))
-			resp, err := client.ListLibraryFileVersionsWithResponse(ctx.Context(), p0)
+			params := &api.ListLibraryFileVersionsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListLibraryFileVersionsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -351,8 +364,8 @@ func registerLibraryCommands(app *cli.App) {
 			cli.Bool("no-recursive", "").Help("Turn off --recursive, which the server applies by default."),
 			cli.String("q", "").Help("Case-insensitive substring match on the file's path."),
 			cli.Bool("trashed", "").Help("List the files in the trash instead of the active ones. Each carries `trashed_at`."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -414,6 +427,8 @@ func registerLibraryCommands(app *cli.App) {
 			cli.String("place", "").Help("[required] Whose folders. `person` is always the caller's own.").Required(),
 			cli.String("place-id", "").Help("The project ID, when `place` is `project`."),
 			cli.String("parent", "").Help("Folder whose children are listed. Omit for the top level."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -431,6 +446,14 @@ func registerLibraryCommands(app *cli.App) {
 			if ctx.IsSet("parent") {
 				v := ctx.String("parent")
 				params.Parent = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListLibraryFoldersWithResponse(ctx.Context(), params)
 			if err != nil {

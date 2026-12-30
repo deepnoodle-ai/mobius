@@ -133,8 +133,8 @@ func registerArtifactsCommands(app *cli.App) {
 			cli.String("created-by", "").Help("Only files created by this principal (for example, an assistant's `principal_id`). With `latest_only=true`, this matches the creator of the returned current version."),
 			cli.String("place", "").Help("Narrows the listing to one section of the Library. `company` is the company's files, which everyone in the organization can read. `personal` is the caller's own files, which only the caller can read. `project` is a project's files, named by `project_id`, which only the people who reach the project can read. Omit it to list every section the caller can read; that never includes project files. `space` is refused; it stays listed for installed apps."),
 			cli.String("project-id", "").Help("The project ID, when `place` is `project`."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -204,6 +204,10 @@ func registerArtifactsCommands(app *cli.App) {
 	artifactsGrp.Command("list-versions").
 		Description("List artifact versions").
 		AddArg(&cli.Arg{Name: "artifact-id", Description: "ID of the artifact", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -212,7 +216,16 @@ func registerArtifactsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.ArtifactIdParam(ctx.Arg(0))
-			resp, err := client.ListArtifactVersionsWithResponse(ctx.Context(), p0)
+			params := &api.ListArtifactVersionsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListArtifactVersionsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}

@@ -141,6 +141,10 @@ func (c *Client) CreateSession(ctx context.Context, req CreateSessionRequest) (*
 	if err != nil {
 		return nil, fmt.Errorf("mobius: create session: %w", err)
 	}
+	// 201 is a new session, 200 is one that already existed.
+	if resp.JSON201 != nil {
+		return resp.JSON201, nil
+	}
 	if resp.JSON200 == nil {
 		return nil, unexpectedSessionStatus("create session", resp.StatusCode(), resp.Status(), resp.HTTPResponse, resp.Body)
 	}
@@ -167,8 +171,6 @@ func (c *Client) SendSessionInput(ctx context.Context, sessionID string, opts Se
 		runtimeContext := api.RuntimeContext(opts.Context)
 		body.Context = &runtimeContext
 	}
-	key := normalizeIdempotencyKey(opts.IdempotencyKey)
-	body.IdempotencyKey = stringPointer(key)
 	body.Operation = opts.Operation
 	body.Output = opts.Output
 	if opts.Metadata != nil {
@@ -177,7 +179,10 @@ func (c *Client) SendSessionInput(ctx context.Context, sessionID string, opts Se
 	if opts.Wake {
 		body.Wake = &opts.Wake
 	}
-	resp, err := c.ac.SendSessionInputWithResponse(ctx, api.SessionIdParam(sessionID), body, idempotencyRequestEditors(key)...)
+	params := &api.SendSessionInputParams{
+		IdempotencyKey: stringPointer(normalizeIdempotencyKey(opts.IdempotencyKey)),
+	}
+	resp, err := c.ac.SendSessionInputWithResponse(ctx, api.SessionIdParam(sessionID), params, body)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: send session input: %w", err)
 	}

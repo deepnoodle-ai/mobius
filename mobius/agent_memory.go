@@ -185,7 +185,9 @@ func (c *Client) drainAgentMemoryChanges(ctx context.Context, agentID, after str
 			return nil, "", err
 		}
 		changes = append(changes, page.Items...)
-		cursor = page.NextCursor
+		if page.NextCursor != nil {
+			cursor = *page.NextCursor
+		}
 		if !page.HasMore {
 			return changes, cursor, nil
 		}

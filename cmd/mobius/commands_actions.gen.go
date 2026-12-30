@@ -107,8 +107,8 @@ func registerActionsCommands(app *cli.App) {
 	actionsGrp.Command("list-invocations").
 		Description("List invocations").
 		Flags(
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 			cli.String("job-id", "").Help("Filter to invocations from a specific job."),
 			cli.String("project-id", "").Help("List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`."),
 			cli.Bool("org-only", "").Help("When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`."),

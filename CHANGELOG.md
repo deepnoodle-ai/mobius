@@ -10,6 +10,29 @@ the minor version.
 
 ## [Unreleased]
 
+Breaking: the server changed how it answers several operations on 2026-12-30.
+Releases up to 0.16.1 fail on the ones under Fixed.
+
+### Changed
+
+- Role names are lowercase: `admin`, `user`, `viewer`, `owner`. The server
+  refuses the capitalized names in requests. Integration categories changed the
+  same way, such as `email_and_calendar`.
+- Every list comes in pages of 50 by default and 100 at most. `next_cursor` is
+  always present and is null on the last page, so the generated Go type is a
+  pointer. List principals takes a cursor.
+- In the generated Go client, `SendSessionInput` and the newly paged lists take
+  a params argument, and `SessionInputRequest` has no `IdempotencyKey`.
+
+### Fixed
+
+- Go: `CreateSession` returned an error each time it made a new session, because
+  the server now answers 201.
+- Sending session input with an idempotency key was refused with a 400. The key
+  now goes only in the `Idempotency-Key` header.
+- Listing role assignments or an agent's skills returned only the first 50. The
+  helpers now read every page.
+
 ## [0.16.1] - 2026-12-30
 
 ### Changed

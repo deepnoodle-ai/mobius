@@ -57,10 +57,10 @@ def test_skill_lifecycle_routes() -> None:
             assert "include_system" not in request.url.params
             if "cursor" not in request.url.params:
                 return httpx.Response(
-                    200, json={"items": [_skill()], "next_cursor": "c2"}
+                    200, json={"items": [_skill()], "has_more": True, "next_cursor": "c2"}
                 )
             assert request.url.params["cursor"] == "c2"
-            return httpx.Response(200, json={"items": [_skill("skill_2")]})
+            return httpx.Response(200, json={"items": [_skill("skill_2")], "has_more": False, "next_cursor": None})
         if request.method == "POST":
             assert json.loads(request.content)["name"] == "Pull request review"
             return httpx.Response(201, json=_skill())
@@ -138,7 +138,23 @@ def test_replace_agent_skill_assignments_preserves_order() -> None:
             == "/v1/agents/agent_1/skills"
         )
         if request.method == "GET":
-            return httpx.Response(200, json={"items": []})
+            more = "cursor" not in request.url.params
+            return httpx.Response(
+                200,
+                json={
+                    "items": [
+                        {
+                            "agent_id": "agent_1",
+                            "skill_id": "skill_2" if more else "skill_1",
+                            "enabled": True,
+                            "position": 0 if more else 1,
+                            "created_at": "2026-07-17T00:00:00Z",
+                        }
+                    ],
+                    "has_more": more,
+                    "next_cursor": "c2" if more else None,
+                },
+            )
         bodies.append(json.loads(request.content))
         return httpx.Response(
             200,
@@ -158,12 +174,15 @@ def test_replace_agent_skill_assignments_preserves_order() -> None:
                         "position": 1,
                         "created_at": "2026-07-17T00:00:00Z",
                     },
-                ]
+                ],
+                "has_more": False,
+                "next_cursor": None,
             },
         )
 
     client = _client_with(handler)
-    client.list_agent_skill_assignments("agent_1")
+    assigned = client.list_agent_skill_assignments("agent_1")
+    assert [a.skill_id for a in assigned.items] == ["skill_2", "skill_1"]
     page = client.replace_agent_skill_assignments("agent_1", ["skill_2", "skill_1"])
     client.close()
 
@@ -176,7 +195,7 @@ def test_replace_agent_skill_assignments_sends_empty_set() -> None:
 
     def handler(request: httpx.Request) -> httpx.Response:
         bodies.append(json.loads(request.content))
-        return httpx.Response(200, json={"items": []})
+        return httpx.Response(200, json={"items": [], "has_more": False, "next_cursor": None})
 
     client = _client_with(handler)
     client.replace_agent_skill_assignments("agent_1", [])

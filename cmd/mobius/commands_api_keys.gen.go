@@ -26,7 +26,7 @@ func registerApiKeysCommands(app *cli.App) {
 			cli.String("expires-at", "").Help("Optional hard expiry. Omit for a non-expiring key. Accepts JSON, @file, or @-."),
 			cli.String("name", "").Help("[required] Human-readable label, unique within the organization."),
 			cli.String("principal-id", "").Help("Principal this key authenticates as. Omit to use the permanent organization principal with the requested role as a mandatory scope."),
-			cli.String("role", "").Help("Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set."),
+			cli.String("role", "").Help("Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set."),
 			cli.String("scope-role-id", "").Help("Optional role whose permissions cap this key below its principal's full grants. Only applicable when `principal_id` is set."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
@@ -109,8 +109,8 @@ func registerApiKeysCommands(app *cli.App) {
 	apiKeysGrp.Command("list").
 		Description("List API keys").
 		Flags(
-			cli.Int("limit", "").Help("Maximum number of items to return"),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
