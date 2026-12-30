@@ -68,6 +68,7 @@ from ._api.models import (
     TurnOutputSpec,
     UpdatePrincipalRequest,
     UpdateRoleRequest,
+    UpdateSkillRequest,
 )
 from .errors import AuthRevokedError, MobiusAPIError, RateLimitError
 from .retry import DEFAULT_MAX_RETRIES, RetryingTransport
@@ -463,27 +464,27 @@ class Client:
         return InteractionListResponse.model_validate(resp.json())
 
     def list_org_permissions(self) -> PermissionCatalogResponse:
-        resp = self._request("GET", "/v1/permissions")
+        resp = self._request("GET", "/v1/catalog/permissions")
         return PermissionCatalogResponse.model_validate(resp.json())
 
     def list_principals(
         self, opts: ListPrincipalsOptions | None = None
     ) -> PrincipalListResponse:
         resp = self._request(
-            "GET", "/v1/principals", params=_params(opts)
+            "GET", "/v1/orgs/current/principals", params=_params(opts)
         )
         return PrincipalListResponse.model_validate(resp.json())
 
     def create_principal(self, request: CreatePrincipalRequest) -> Principal:
         resp = self._request(
-            "POST", "/v1/principals", json=request
+            "POST", "/v1/orgs/current/principals", json=request
         )
         return Principal.model_validate(resp.json())
 
     def get_principal(self, principal_id: str) -> Principal:
         resp = self._request(
             "GET",
-            f"/v1/principals/{quote(principal_id, safe='')}",
+            f"/v1/orgs/current/principals/{quote(principal_id, safe='')}",
         )
         return Principal.model_validate(resp.json())
 
@@ -492,7 +493,7 @@ class Client:
     ) -> Principal:
         resp = self._request(
             "PATCH",
-            f"/v1/principals/{quote(principal_id, safe='')}",
+            f"/v1/orgs/current/principals/{quote(principal_id, safe='')}",
             json=request,
         )
         return Principal.model_validate(resp.json())
@@ -500,43 +501,43 @@ class Client:
     def delete_principal(self, principal_id: str) -> None:
         self._request(
             "DELETE",
-            f"/v1/principals/{quote(principal_id, safe='')}",
+            f"/v1/orgs/current/principals/{quote(principal_id, safe='')}",
         )
 
     def list_roles(self, opts: ListRolesOptions | None = None) -> RoleListResponse:
         resp = self._request(
-            "GET", "/v1/roles", params=_params(opts)
+            "GET", "/v1/orgs/current/roles", params=_params(opts)
         )
         return RoleListResponse.model_validate(resp.json())
 
     def create_role(self, request: CreateRoleRequest) -> OrgRole:
-        resp = self._request("POST", "/v1/roles", json=request)
+        resp = self._request("POST", "/v1/orgs/current/roles", json=request)
         return OrgRole.model_validate(resp.json())
 
     def get_role(self, role_id: str) -> OrgRole:
         resp = self._request(
-            "GET", f"/v1/roles/{quote(role_id, safe='')}"
+            "GET", f"/v1/orgs/current/roles/{quote(role_id, safe='')}"
         )
         return OrgRole.model_validate(resp.json())
 
     def update_role(self, role_id: str, request: UpdateRoleRequest) -> OrgRole:
         resp = self._request(
             "PATCH",
-            f"/v1/roles/{quote(role_id, safe='')}",
+            f"/v1/orgs/current/roles/{quote(role_id, safe='')}",
             json=request,
         )
         return OrgRole.model_validate(resp.json())
 
     def delete_role(self, role_id: str) -> None:
         self._request(
-            "DELETE", f"/v1/roles/{quote(role_id, safe='')}"
+            "DELETE", f"/v1/orgs/current/roles/{quote(role_id, safe='')}"
         )
 
     def list_role_assignments(
         self, opts: ListRoleAssignmentsOptions | None = None
     ) -> RoleAssignmentListResponse:
         resp = self._request(
-            "GET", "/v1/role-assignments", params=_params(opts)
+            "GET", "/v1/orgs/current/role-assignments", params=_params(opts)
         )
         return RoleAssignmentListResponse.model_validate(resp.json())
 
@@ -544,14 +545,14 @@ class Client:
         self, request: CreateRoleAssignmentRequest
     ) -> RoleAssignment:
         resp = self._request(
-            "POST", "/v1/role-assignments", json=request
+            "POST", "/v1/orgs/current/role-assignments", json=request
         )
         return RoleAssignment.model_validate(resp.json())
 
     def delete_role_assignment(self, assignment_id: str) -> None:
         self._request(
             "DELETE",
-            f"/v1/role-assignments/{quote(assignment_id, safe='')}",
+            f"/v1/orgs/current/role-assignments/{quote(assignment_id, safe='')}",
         )
 
     def create_agent(
@@ -704,7 +705,7 @@ class Client:
         """
         resp = self._request(
             "GET",
-            "/v1/action-invocations",
+            "/v1/orgs/current/action-invocations",
             params=_params(opts),
         )
         return ActionInvocationListResponse.model_validate(resp.json())
@@ -761,15 +762,14 @@ class Client:
         )
         return Skill.model_validate(resp.json())
 
-    def update_skill(self, skill_id: str, request: SkillRequest) -> Skill:
-        """Replace an org-owned skill.
+    def update_skill(self, skill_id: str, request: UpdateSkillRequest) -> Skill:
+        """Change the fields set in ``request`` and leave the others as they are.
 
-        The server requires the full body — including ``name`` and
-        ``instructions`` — on every update; there is no partial patch, so
-        read-modify-write is the caller's responsibility.
+        ``project_id`` moves the skill into a project, or out of its project
+        when empty; the server refuses it together with any other field.
         """
         resp = self._request(
-            "PUT",
+            "PATCH",
             f"/v1/skills/{quote(skill_id, safe='')}",
             json=request,
         )
@@ -790,7 +790,7 @@ class Client:
         """Return the skills assigned to an agent in assignment order."""
         resp = self._request(
             "GET",
-            f"/v1/agents/{quote(agent_id, safe='')}/skill-assignments",
+            f"/v1/agents/{quote(agent_id, safe='')}/skills",
         )
         return SkillAssignmentListResponse.model_validate(resp.json())
 
@@ -804,7 +804,7 @@ class Client:
         """
         resp = self._request(
             "PUT",
-            f"/v1/agents/{quote(agent_id, safe='')}/skill-assignments",
+            f"/v1/agents/{quote(agent_id, safe='')}/skills",
             json=ReplaceSkillsRequest(skill_ids=list(skill_ids)),
         )
         return SkillAssignmentListResponse.model_validate(resp.json())

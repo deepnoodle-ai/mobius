@@ -856,7 +856,7 @@ func TestRunGitWithCredentialSkipsGlobalCredentialHelper(t *testing.T) {
 
 	var sawToken bool
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/environments/env_test/git/credentials" {
+		if r.URL.Path == "/v1/computers/env_test/git/credentials" {
 			_, _ = w.Write([]byte(`{"username":"x-access-token","token":"tok_brokered"}`))
 			return
 		}

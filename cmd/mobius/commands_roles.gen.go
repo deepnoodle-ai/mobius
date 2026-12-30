@@ -24,7 +24,7 @@ func registerRolesCommands(app *cli.App) {
 		Flags(
 			cli.String("description", "").Help("Optional human-readable description of what this role grants."),
 			cli.String("name", "").Help("[required] Unique name within the org."),
-			cli.Strings("permissions", "").Help("[required] Permission strings to include. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected."),
+			cli.Strings("permissions", "").Help("[required] Permission strings to include. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -36,6 +36,7 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			var body api.CreateRoleJSONRequestBody
 			fileKeys, err := readJSONBodyKeys(ctx, &body)
 			if err != nil {
@@ -67,7 +68,7 @@ func registerRolesCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "tags")
 			}
-			resp, err := client.CreateRoleWithResponse(ctx.Context(), body)
+			resp, err := client.CreateRoleWithResponse(ctx.Context(), p0, body)
 			if err != nil {
 				return err
 			}
@@ -90,6 +91,7 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			var body api.CreateRoleAssignmentJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -111,7 +113,7 @@ func registerRolesCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body)
 			}
-			resp, err := client.CreateRoleAssignmentWithResponse(ctx.Context(), body)
+			resp, err := client.CreateRoleAssignmentWithResponse(ctx.Context(), p0, body)
 			if err != nil {
 				return err
 			}
@@ -120,7 +122,7 @@ func registerRolesCommands(app *cli.App) {
 
 	rolesGrp.Command("delete").
 		Description("Delete role").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "role-id", Description: "Role ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -128,8 +130,9 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.DeleteRoleWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.RolePathParam(ctx.Arg(0))
+			resp, err := client.DeleteRoleWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -138,7 +141,7 @@ func registerRolesCommands(app *cli.App) {
 
 	rolesGrp.Command("delete-assignment").
 		Description("Delete role assignment").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "role-assignment-id", Description: "Role assignment ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -146,8 +149,9 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.DeleteRoleAssignmentWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.RoleAssignmentPathParam(ctx.Arg(0))
+			resp, err := client.DeleteRoleAssignmentWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -156,7 +160,7 @@ func registerRolesCommands(app *cli.App) {
 
 	rolesGrp.Command("get").
 		Description("Get role").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "role-id", Description: "Role ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -164,8 +168,9 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.GetRoleWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.RolePathParam(ctx.Arg(0))
+			resp, err := client.GetRoleWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -185,6 +190,7 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListRolesParams{}
 			if ctx.IsSet("limit") {
 				v := api.LimitParam(ctx.Int("limit"))
@@ -194,7 +200,7 @@ func registerRolesCommands(app *cli.App) {
 				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
 			}
-			resp, err := client.ListRolesWithResponse(ctx.Context(), params)
+			resp, err := client.ListRolesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -214,6 +220,7 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListRoleAssignmentsParams{}
 			if ctx.IsSet("principal-id") {
 				v := ctx.String("principal-id")
@@ -223,7 +230,7 @@ func registerRolesCommands(app *cli.App) {
 				v := ctx.String("role-id")
 				params.RoleId = &v
 			}
-			resp, err := client.ListRoleAssignmentsWithResponse(ctx.Context(), params)
+			resp, err := client.ListRoleAssignmentsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -232,10 +239,10 @@ func registerRolesCommands(app *cli.App) {
 
 	rolesGrp.Command("update").
 		Description("Update role").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "role-id", Description: "Role ID.", Required: true}).
 		Flags(
 			cli.String("description", "").Help("Replacement description."),
-			cli.Strings("permissions", "").Help("Replaces the existing permissions array entirely. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected."),
+			cli.Strings("permissions", "").Help("Replaces the existing permissions array entirely. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -247,7 +254,8 @@ func registerRolesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.OrgPathParam("current")
+			p1 := api.RolePathParam(ctx.Arg(0))
 			var body api.UpdateRoleJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -272,7 +280,7 @@ func registerRolesCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "tags")
 			}
-			resp, err := client.UpdateRoleWithResponse(ctx.Context(), p0, body)
+			resp, err := client.UpdateRoleWithResponse(ctx.Context(), p0, p1, body)
 			if err != nil {
 				return err
 			}

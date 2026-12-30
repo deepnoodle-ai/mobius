@@ -17,7 +17,7 @@ type ClientInfo struct {
 	Methods      map[string]*Method     // keyed by Go method name (without WithResponse suffix)
 	ParamStructs map[string]*StructInfo // keyed by Go type name
 	BodyStructs  map[string]*StructInfo // keyed by JSONRequestBody alias name (e.g. "CreateAgentJSONRequestBody")
-	TypeAliases  map[string]string      // e.g. "IDParam" -> "string", "LimitParam" -> "int"
+	TypeAliases  map[string]string      // e.g. "AgentPathParam" -> "string", "LimitParam" -> "int"
 }
 
 // Method captures one *ClientWithResponses method the generator may wrap.
@@ -30,7 +30,7 @@ type Method struct {
 // Param is one positional method parameter.
 type Param struct {
 	Name string // argument name from the signature (e.g. "id", "params", "body")
-	Type string // printed type expression (e.g. "IDParam", "*ListChannelsParams", "CreateChannelJSONRequestBody")
+	Type string // printed type expression (e.g. "AgentPathParam", "*ListChannelsParams", "CreateChannelJSONRequestBody")
 }
 
 // StructInfo captures a struct type declaration.

@@ -41,10 +41,10 @@ func TestSkillLifecycleRoutes(t *testing.T) {
 			writeJSON(w, http.StatusCreated, skillJSON("skill_1", "custom"))
 		case "GET /v1/skills/skill_1":
 			writeJSON(w, http.StatusOK, skillJSON("skill_1", "custom"))
-		case "PUT /v1/skills/skill_1":
-			var req api.SkillRequest
-			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Instructions == "" {
-				t.Fatalf("update must send the full body, got %#v (%v)", req, err)
+		case "PATCH /v1/skills/skill_1":
+			var req map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil || len(req) != 1 || req["instructions"] != "Be brief." {
+				t.Fatalf("update must send only the fields set, got %#v (%v)", req, err)
 			}
 			writeJSON(w, http.StatusOK, skillJSON("skill_1", "custom"))
 		case "DELETE /v1/skills/skill_1":
@@ -76,7 +76,8 @@ func TestSkillLifecycleRoutes(t *testing.T) {
 	if _, err := c.GetSkill(ctx, "skill_1"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.UpdateSkill(ctx, "skill_1", req); err != nil {
+	instructions := "Be brief."
+	if _, err := c.UpdateSkill(ctx, "skill_1", api.UpdateSkillRequest{Instructions: &instructions}); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.DeleteSkill(ctx, "skill_1"); err != nil {
@@ -142,9 +143,9 @@ func TestReplaceAgentSkillAssignmentsPreservesOrder(t *testing.T) {
 	var got api.ReplaceSkillsRequest
 	c, _ := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
-		case "GET /v1/agents/agent_1/skill-assignments":
+		case "GET /v1/agents/agent_1/skills":
 			writeJSON(w, http.StatusOK, `{"items":[{"agent_id":"agent_1","skill_id":"skill_2","enabled":true,"position":0,"created_at":"2026-07-17T00:00:00Z"}]}`)
-		case "PUT /v1/agents/agent_1/skill-assignments":
+		case "PUT /v1/agents/agent_1/skills":
 			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 				t.Fatal(err)
 			}

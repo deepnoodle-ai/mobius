@@ -4,11 +4,14 @@
  */
 
 export interface paths {
-    "/v1/api-keys": {
+    "/v1/orgs/{org_id}/api-keys": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -28,11 +31,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/api-keys/{resource_id}": {
+    "/v1/orgs/{org_id}/api-keys/{api_key_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         get?: never;
@@ -112,11 +118,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/action-invocations": {
+    "/v1/orgs/{org_id}/action-invocations": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -134,11 +143,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/action-invocations/{job_id}": {
+    "/v1/orgs/{org_id}/action-invocations/{job_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -326,11 +338,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/billing/usage-events": {
+    "/v1/orgs/{org_id}/billing/usage-events": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -346,7 +361,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/permissions": {
+    "/v1/catalog/permissions": {
         parameters: {
             query?: never;
             header?: never;
@@ -366,11 +381,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/roles": {
+    "/v1/orgs/{org_id}/roles": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -390,11 +408,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/roles/{resource_id}": {
+    "/v1/orgs/{org_id}/roles/{role_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -418,11 +439,14 @@ export interface paths {
         patch: operations["updateRole"];
         trace?: never;
     };
-    "/v1/role-assignments": {
+    "/v1/orgs/{org_id}/role-assignments": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -442,11 +466,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/role-assignments/{resource_id}": {
+    "/v1/orgs/{org_id}/role-assignments/{role_assignment_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         get?: never;
@@ -557,7 +584,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/interactions/{resource_id}": {
+    "/v1/interactions/{interaction_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -577,7 +604,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/interactions/{resource_id}/respond": {
+    "/v1/interactions/{interaction_id}/respond": {
         parameters: {
             query?: never;
             header?: never;
@@ -599,7 +626,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/interactions/{resource_id}/cancel": {
+    "/v1/interactions/{interaction_id}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -645,7 +672,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}": {
+    "/v1/agents/{agent_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -693,7 +720,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/restore": {
+    "/v1/agents/{agent_id}/restore": {
         parameters: {
             query?: never;
             header?: never;
@@ -715,7 +742,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/members": {
+    "/v1/agents/{agent_id}/members": {
         parameters: {
             query?: never;
             header?: never;
@@ -735,7 +762,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/copy": {
+    "/v1/agents/{agent_id}/copy": {
         parameters: {
             query?: never;
             header?: never;
@@ -757,7 +784,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/inbox": {
+    "/v1/agents/{agent_id}/inbox": {
         parameters: {
             query?: never;
             header?: never;
@@ -781,7 +808,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/inbox/messages": {
+    "/v1/agents/{agent_id}/inbox/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -801,7 +828,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/inbox/messages/{message_id}": {
+    "/v1/agents/{agent_id}/inbox/messages/{message_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -829,7 +856,7 @@ export interface paths {
         patch: operations["updateAgentInboxMessage"];
         trace?: never;
     };
-    "/v1/agents/{resource_id}/inbox/threads/{thread_key}": {
+    "/v1/agents/{agent_id}/inbox/threads/{thread_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -849,7 +876,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/messaging-bindings": {
+    "/v1/agents/{agent_id}/messaging-bindings": {
         parameters: {
             query?: never;
             header?: never;
@@ -873,7 +900,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/skill-assignments": {
+    "/v1/agents/{agent_id}/skills": {
         parameters: {
             query?: never;
             header?: never;
@@ -897,7 +924,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/tools": {
+    "/v1/agents/{agent_id}/tools": {
         parameters: {
             query?: never;
             header?: never;
@@ -919,7 +946,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/memory": {
+    "/v1/agents/{agent_id}/memory": {
         parameters: {
             query?: never;
             header?: never;
@@ -939,7 +966,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/memory/entries": {
+    "/v1/agents/{agent_id}/memory/entries": {
         parameters: {
             query?: never;
             header?: never;
@@ -959,7 +986,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/memory/changes": {
+    "/v1/agents/{agent_id}/memory/changes": {
         parameters: {
             query?: never;
             header?: never;
@@ -979,7 +1006,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/memory/entries/{memory_key}": {
+    "/v1/agents/{agent_id}/memory/entries/{memory_key}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1003,7 +1030,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/memory/entries/{memory_key}/promotion": {
+    "/v1/agents/{agent_id}/memory/entries/{memory_key}/promotion": {
         parameters: {
             query?: never;
             header?: never;
@@ -1031,7 +1058,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns": {
+    "/v1/agents/{agent_id}/turns": {
         parameters: {
             query?: never;
             header?: never;
@@ -1071,7 +1098,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}": {
+    "/v1/agents/{agent_id}/turns/{turn_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -1091,7 +1118,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/accept": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1125,7 +1152,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/hold": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/hold": {
         parameters: {
             query?: never;
             header?: never;
@@ -1147,7 +1174,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/decline": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/decline": {
         parameters: {
             query?: never;
             header?: never;
@@ -1169,7 +1196,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/messages": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/messages": {
         parameters: {
             query?: never;
             header?: never;
@@ -1197,7 +1224,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/complete": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/complete": {
         parameters: {
             query?: never;
             header?: never;
@@ -1233,7 +1260,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/agents/{resource_id}/turns/{turn_id}/fail": {
+    "/v1/agents/{agent_id}/turns/{turn_id}/fail": {
         parameters: {
             query?: never;
             header?: never;
@@ -1288,7 +1315,7 @@ export interface paths {
         };
         /**
          * Get session
-         * @description Returns one durable conversation session. Reading it never marks anything read; post to read-mark for that.
+         * @description Returns one durable conversation session. Reading it never marks anything read; patch its read-state for that.
          */
         get: operations["getSession"];
         put?: never;
@@ -1307,7 +1334,7 @@ export interface paths {
         patch: operations["updateSession"];
         trace?: never;
     };
-    "/v1/sessions/{session_id}/read-mark": {
+    "/v1/sessions/{session_id}/read-state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1316,15 +1343,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Advance the caller's session read mark
-         * @description Idempotently records that the caller opened this authorized session.
-         */
-        post: operations["markSessionRead"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update the caller's session read state
+         * @description Idempotently records that the caller opened this authorized session.
+         */
+        patch: operations["updateSessionReadState"];
         trace?: never;
     };
     "/v1/sessions/{session_id}/attachments": {
@@ -1621,7 +1648,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{session_id}/event-subscriptions/{subscription_id}/unsubscribe": {
+    "/v1/sessions/{session_id}/event-subscriptions/{subscription_id}/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1641,7 +1668,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/sessions/{session_id}/event-subscriptions/stop": {
+    "/v1/sessions/{session_id}/event-subscriptions/cancel": {
         parameters: {
             query?: never;
             header?: never;
@@ -1849,16 +1876,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/routines/occurrences": {
+    "/v1/routines/{routine_id}/occurrences": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Routine ID, or `-` for any routine the caller can reach. */
+                routine_id: components["parameters"]["RoutineIDOrAny"];
+            };
             cookie?: never;
         };
         /**
          * List the occurrence ledger
-         * @description Returns durable occurrence outcomes across every routine the caller can reach, most recently scheduled first. Set routine_id to narrow it to one routine. Pagination is keyset on (scheduled_at, id): pass next_cursor back as cursor, and keep going while has_more is true. A page may hold fewer than limit rows once unreachable routines are dropped; has_more, not the row count, says whether more remain.
+         * @description Returns one routine's durable occurrence outcomes, most recently scheduled first. Use `-` as the routine_id to list them across every routine the caller can reach. Pagination is keyset on (scheduled_at, id): pass next_cursor back as cursor, and keep going while has_more is true. A page may hold fewer than limit rows once unreachable routines are dropped; has_more, not the row count, says whether more remain.
          */
         get: operations["listRoutineOccurrences"];
         put?: never;
@@ -1869,16 +1899,19 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/routines/occurrences/{occurrence_id}": {
+    "/v1/routines/{routine_id}/occurrences/{occurrence_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Routine ID, or `-` for any routine the caller can reach. */
+                routine_id: components["parameters"]["RoutineIDOrAny"];
+            };
             cookie?: never;
         };
         /**
          * Get one routine occurrence
-         * @description Returns a durable occurrence after checking reach to its routine.
+         * @description Returns a durable occurrence after checking reach to its routine. Use `-` as the routine_id when only the occurrence ID is known. An occurrence of another routine answers 404.
          */
         get: operations["getRoutineOccurrence"];
         put?: never;
@@ -1898,7 +1931,7 @@ export interface paths {
         };
         /**
          * Get a routine
-         * @description Returns one reachable routine and its current schedule and lifecycle state. Reading it never marks anything read; post to read-mark for that.
+         * @description Returns one reachable routine and its current schedule and lifecycle state. Reading it never marks anything read; patch its read-state for that.
          */
         get: operations["getRoutine"];
         put?: never;
@@ -1917,7 +1950,7 @@ export interface paths {
         patch: operations["updateRoutine"];
         trace?: never;
     };
-    "/v1/routines/{routine_id}/read-mark": {
+    "/v1/routines/{routine_id}/read-state": {
         parameters: {
             query?: never;
             header?: never;
@@ -1926,15 +1959,15 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Mark the caller's routine occurrences read
-         * @description Idempotently advances the caller's read marks for reachable completed occurrences.
-         */
-        post: operations["markRoutineRead"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update the caller's routine read state
+         * @description Idempotently advances the caller's read marks for reachable completed occurrences.
+         */
+        patch: operations["updateRoutineReadState"];
         trace?: never;
     };
     "/v1/routines/{routine_id}/changes": {
@@ -2097,7 +2130,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/routines/proposals/{proposal_id}": {
+    "/v1/me/routine-proposals/{proposal_id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -2117,7 +2150,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/routines/proposals/{proposal_id}/approve": {
+    "/v1/me/routine-proposals/{proposal_id}/approve": {
         parameters: {
             query?: never;
             header?: never;
@@ -2137,7 +2170,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/routines/proposals/{proposal_id}/dismiss": {
+    "/v1/me/routine-proposals/{proposal_id}/dismiss": {
         parameters: {
             query?: never;
             header?: never;
@@ -2213,11 +2246,7 @@ export interface paths {
          * @description Returns a single organization-owned or system skill by ID.
          */
         get: operations["getSkill"];
-        /**
-         * Update skill
-         * @description Updates the mutable skill representation. Send the full request body, including required fields `name` and `instructions`; partial payloads are rejected.
-         */
-        put: operations["updateSkill"];
+        put?: never;
         post?: never;
         /**
          * Delete skill
@@ -2227,17 +2256,20 @@ export interface paths {
         options?: never;
         head?: never;
         /**
-         * Update skill project
-         * @description Moves a skill into a project (`project_id: "prj_..."`), out of its project (`project_id: ""`, becoming private to the caller), or directly between projects.
+         * Update skill
+         * @description Changes only the fields sent. `project_id` moves the skill into a project, or out of its project when empty, and is sent on its own: a request that also edits other fields answers 400.
          */
-        patch: operations["updateSkillProject"];
+        patch: operations["updateSkill"];
         trace?: never;
     };
-    "/v1/principals": {
+    "/v1/orgs/{org_id}/principals": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -2257,11 +2289,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/principals/{resource_id}": {
+    "/v1/orgs/{org_id}/principals/{principal_id}": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -2379,7 +2414,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/tables/{table_id}/query": {
+    "/v1/tables/{table_id}/rows/query": {
         parameters: {
             query?: never;
             header?: never;
@@ -2399,7 +2434,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/tables/{table_id}/search": {
+    "/v1/tables/{table_id}/rows/search": {
         parameters: {
             query?: never;
             header?: never;
@@ -2427,7 +2462,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/tables/{table_id}/upsert": {
+    "/v1/tables/{table_id}/rows/upsert": {
         parameters: {
             query?: never;
             header?: never;
@@ -2447,7 +2482,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/tables/{table_id}/bulk": {
+    "/v1/tables/{table_id}/rows/bulk": {
         parameters: {
             query?: never;
             header?: never;
@@ -3086,11 +3121,14 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/settings/artifact-storage/quota": {
+    "/v1/orgs/{org_id}/storage-quota": {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         /**
@@ -3106,7 +3144,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/v1/artifacts/{artifact_id}/artifact-versions": {
+    "/v1/artifacts/{artifact_id}/versions": {
         parameters: {
             query?: never;
             header?: never;
@@ -3816,7 +3854,7 @@ export interface components {
             viewer_actions?: components["schemas"]["ViewerActions"];
             /** @description Number of distinct shared chats where this assistant was active in the past 7 days. Populated only for organization administrators; absent for other callers. Reveals no chat name, member, or message content. */
             active_chat_count?: number;
-            /** @description Inbox address provisioned via POST /v1/agents/{resource_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent. */
+            /** @description Inbox address provisioned via POST /v1/agents/{agent_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent. */
             email_address?: string;
             email_replies: components["schemas"]["AgentEmailReplies"];
             memory_mode?: components["schemas"]["AgentMemoryMode"];
@@ -4635,7 +4673,7 @@ export interface components {
             status: "active" | "completed" | "failed";
             /** @description Job created for this direct invocation. */
             job_id?: string;
-            /** @description Action output. Present when status is "completed". */
+            /** @description Everything the action returned, unaltered. Present when status is "completed" and the action returned a value. An output that is not a JSON object, such as a list, is under `value`. A coding agent's own tool call gets the same output shortened for its model. */
             output?: {
                 [key: string]: unknown;
             };
@@ -5565,7 +5603,7 @@ export interface components {
             name: string;
             /** @description Optional human-readable description of what this role grants. */
             description?: string;
-            /** @description Permission strings granted by this role. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected. */
+            /** @description Permission strings granted by this role. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected. */
             permissions: string[];
             /** @description True for built-in platform roles that cannot be modified or deleted. */
             system_defined: boolean;
@@ -5616,14 +5654,14 @@ export interface components {
             name: string;
             /** @description Optional human-readable description of what this role grants. */
             description?: string;
-            /** @description Permission strings to include. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected. */
+            /** @description Permission strings to include. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected. */
             permissions: string[];
             tags?: components["schemas"]["TagMap"];
         };
         UpdateRoleRequest: {
             /** @description Replacement description. */
             description?: string;
-            /** @description Replaces the existing permissions array entirely. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected. */
+            /** @description Replaces the existing permissions array entirely. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected. */
             permissions?: string[];
             tags?: components["schemas"]["TagMap"];
         };
@@ -5689,6 +5727,11 @@ export interface components {
          * @enum {string}
          */
         InteractionMode: "confirm" | "select" | "multi_select" | "input";
+        /**
+         * @description Optional layout mode for multi-question forms. `stepped` walks the responder through one question at a time; `stacked` shows all questions together. When omitted, each surface uses its own default.
+         * @enum {string}
+         */
+        InteractionPresentation: "stepped" | "stacked";
         /** @description Selectable option for `select` and `multi_select` modes. */
         InteractionOption: {
             /** @description Machine-readable value submitted when this option is chosen. */
@@ -5697,6 +5740,8 @@ export interface components {
             label: string;
             /** @description Optional additional context shown beneath the label. */
             description?: string;
+            /** @description Optional hint marking this choice as the requester's recommendation. */
+            recommended?: boolean;
         };
         /**
          * @description One question inside an interaction's form. Answers are addressed by `id`, so the id is a stable machine key the responder never sees.
@@ -5751,6 +5796,8 @@ export interface components {
         InteractionSpec: {
             /** @description The questions this interaction asks. */
             questions: components["schemas"]["InteractionQuestion"][];
+            /** @description Optional layout mode (`stepped` for one question at a time, `stacked` for all questions together). */
+            presentation?: components["schemas"]["InteractionPresentation"];
         };
         /**
          * @description One responder's answer to one question. Exactly one content field is populated, chosen by the question's mode:
@@ -5856,8 +5903,10 @@ export interface components {
             session_id: string;
             /** @description The conversation's title; empty when it has none yet. */
             title: string;
-            /** @description The assistant the conversation is with. */
+            /** @description The assistant the conversation is with. Omitted for a coding session. */
             agent_id?: string;
+            /** @description The coding session whose transcript this conversation is. Open that session in place of the chat. */
+            coding_session_id?: string;
         };
         AgentToolConsumer: {
             invocation_id: string;
@@ -5866,6 +5915,8 @@ export interface components {
             session_id?: string;
             /** @description True when Mobius opened this approval for tool calls it held because the assistant's approval mode asks before them, rather than a question the assistant asked. Its outcome resumes the held calls. */
             readonly held_call?: boolean;
+            /** @description Set when a coding session's CLI waits for its owner. `context.coding_prompt` holds the prompt. Approve it with `held_card_seen: true`, after all of its `detail` was shown; with `detail_truncated` it can only be declined. */
+            readonly coding_prompt_id?: string;
         };
         /** @description A takeover request's card. `reason` is the assistant's own words: show it as plain text, and say the assistant wrote it. */
         ComputerTakeoverRequest: {
@@ -6036,7 +6087,7 @@ export interface components {
             title: string;
             /** @description Optional longer responder-facing detail or instructions. */
             description?: string | null;
-            /** @description Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events. */
+            /** @description For a coding session, who asks: the CLI, such as "Claude Code", for its own prompt, or "Coding session" for a held tool call. Otherwise present only when the caller is a person this interaction asks who cannot use its source conversation: the name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events. */
             asker_name?: string;
             /** @description Present with asker_name. Who will read the reply, such as "Dan" or "Dan and 3 others". */
             reply_audience?: string;
@@ -6173,6 +6224,8 @@ export interface components {
             held_card_seen?: boolean;
             /** @description Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer. */
             edited_text?: string;
+            /** @description The `id` of the option the person picked on a coding session's permission prompt, from `context.coding_prompt.choices`. The answer's `value` must agree with the option's `decision`: `approved` for `allow`, `rejected` for `deny`. */
+            coding_choice?: string;
         };
         /** @description Optional payload accompanying a cancel request. The reason is recorded on the interaction and forwarded in the cancellation signal so the waiting consumer can route to a fallback. */
         CancelInteractionRequest: {
@@ -6889,10 +6942,10 @@ export interface components {
          */
         DesktopTurnStatus: "queued" | "held" | "running" | "waiting" | "completed" | "failed" | "declined" | "expired" | "cancelled";
         /**
-         * @description Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+         * @description Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. `context_shared`: the coding session's conversation turned out to have run someone else's work. Ignore a reason you do not know.
          * @enum {string}
          */
-        DesktopTurnEndReason: "declined" | "expired" | "cancelled" | "agent_failed" | "computer_offline" | "deadline" | "disconnected";
+        DesktopTurnEndReason: "declined" | "expired" | "cancelled" | "agent_failed" | "computer_offline" | "deadline" | "disconnected" | "context_shared";
         /**
          * @description What sent the turn. `channel_message`: a message that named the agent. `local`: the owner's own prompt in the agent's terminal (`createLocalAgentTurn`). `chat`: a person's message in the agent's chat in Mobius (`origin.session_id`); the person's message is already the session's first row of the turn, and the answer stays in that chat. `follow_up`: Mobius continues a conversation the agent worked in (`origin.session_id`), for the sender: a held call it waited on was decided, a question it asked was answered, or a scheduled follow-up came due. The prompt is Mobius's text. Only a bridge that declares the `follow_ups` capability is offered one. Later origins: a routine occurrence, a workflow step, and an assistant (`agent_invoke`, `assistant_ask`). Ignore a kind you do not know, or decline the turn.
          * @enum {string}
@@ -9120,7 +9173,7 @@ export interface components {
             /** @description Markdown instructions loaded when the skill is active. */
             instructions: string;
             bundle?: components["schemas"]["SkillBundle"];
-            /** @description Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it. */
+            /** @description Create the skill in this project. The caller must manage the open project. To move it later, update the skill's `project_id`. */
             project_id?: string;
             /**
              * @description Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing.
@@ -9144,9 +9197,24 @@ export interface components {
             /** @description Labels to apply to the skill. */
             tags?: components["schemas"]["TagMap"];
         };
-        PatchSkillRequest: {
-            /** @description Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller. */
-            project_id: string;
+        UpdateSkillRequest: {
+            /** @description Human-readable skill name. */
+            name?: string;
+            /** @description Markdown description of the skill's purpose. */
+            description?: string;
+            /** @description Markdown instructions loaded when the skill is active. */
+            instructions?: string;
+            bundle?: components["schemas"]["SkillBundle"];
+            /** @description Replaces the actions this skill permits after it is invoked. */
+            allowed_actions?: string[];
+            /** @description Replaces the actions that must already be effective for this skill to be invoked. */
+            required_actions?: string[];
+            /** @description Replaces the optional actions that produce warnings when absent. */
+            recommended_actions?: string[];
+            /** @description Replaces the skill's labels. */
+            tags?: components["schemas"]["TagMap"];
+            /** @description Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller. Send it alone. */
+            project_id?: string;
         };
         ImportSkillRequest: {
             /** @description Full skill document, optionally with YAML frontmatter. */
@@ -10404,7 +10472,7 @@ export interface components {
          */
         ChannelAlertReason: "mention" | "answer" | "thread" | "all";
         /**
-         * @description What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
+         * @description What changed in the channel. `channel.updated`: its settings changed, or it was unarchived. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
          * @enum {string}
          */
         ChannelChangeKind: "message.posted" | "message.edited" | "message.deleted" | "reaction.added" | "reaction.removed" | "member.joined" | "member.left" | "channel.updated" | "channel.archived" | "assistant.working";
@@ -10419,7 +10487,7 @@ export interface components {
             seq?: number;
             kind?: components["schemas"]["ChannelChangeKind"];
             message?: components["schemas"]["ChannelMessage"];
-            /** @description Who made the change, or who is typing. */
+            /** @description Who made the change, or who is typing. On `member.joined` and `member.left`, this is not always who joined or left. It is the channel admin when an admin added or removed somebody. One frame can cover several people. To learn who is in the channel now, call `listChannelMembers`. */
             actor_principal_id?: string;
             /**
              * Format: int64
@@ -11302,8 +11370,18 @@ export interface components {
         };
     };
     parameters: {
-        /** @description Resource ID. */
-        IDParam: string;
+        /** @description Agent ID. */
+        AgentPathParam: string;
+        /** @description API key ID. */
+        APIKeyPathParam: string;
+        /** @description Role ID. */
+        RolePathParam: string;
+        /** @description Role assignment ID. */
+        RoleAssignmentPathParam: string;
+        /** @description Principal ID. */
+        PrincipalPathParam: string;
+        /** @description Interaction ID. */
+        InteractionPathParam: string;
         /** @description Identifier of the conversation session. */
         SessionIdParam: string;
         /** @description Identifier of a turn within a session. */
@@ -11341,6 +11419,8 @@ export interface components {
         /** @description ID of the artifact */
         ArtifactIdParam: string;
         RoutineID: string;
+        /** @description Routine ID, or `-` for any routine the caller can reach. */
+        RoutineIDOrAny: string;
         RoutineProposalID: string;
         /** @description Table ID. */
         TableIDParam: string;
@@ -11389,7 +11469,10 @@ export interface operations {
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -11412,7 +11495,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -11468,8 +11554,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description API key ID. */
+                api_key_id: components["parameters"]["APIKeyPathParam"];
             };
             cookie?: never;
         };
@@ -11719,7 +11807,10 @@ export interface operations {
                 include_system?: boolean;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -11742,6 +11833,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
                 job_id: string;
             };
             cookie?: never;
@@ -11824,6 +11917,15 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            /** @description The action is a custom HTTP action, and the organization has neither a paid plan in good standing nor available credits. */
+            402: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
@@ -12034,7 +12136,10 @@ export interface operations {
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -12085,7 +12190,10 @@ export interface operations {
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -12107,7 +12215,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -12136,8 +12247,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Role ID. */
+                role_id: components["parameters"]["RolePathParam"];
             };
             cookie?: never;
         };
@@ -12162,8 +12275,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Role ID. */
+                role_id: components["parameters"]["RolePathParam"];
             };
             cookie?: never;
         };
@@ -12186,8 +12301,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Role ID. */
+                role_id: components["parameters"]["RolePathParam"];
             };
             cookie?: never;
         };
@@ -12222,7 +12339,10 @@ export interface operations {
                 role_id?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -12244,7 +12364,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -12274,8 +12397,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Role assignment ID. */
+                role_assignment_id: components["parameters"]["RoleAssignmentPathParam"];
             };
             cookie?: never;
         };
@@ -12570,8 +12695,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Interaction ID. */
+                interaction_id: components["parameters"]["InteractionPathParam"];
             };
             cookie?: never;
         };
@@ -12596,8 +12721,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Interaction ID. */
+                interaction_id: components["parameters"]["InteractionPathParam"];
             };
             cookie?: never;
         };
@@ -12695,8 +12820,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Interaction ID. */
+                interaction_id: components["parameters"]["InteractionPathParam"];
             };
             cookie?: never;
         };
@@ -12848,8 +12973,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -12874,8 +12999,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -12899,8 +13024,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -12969,8 +13094,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13006,8 +13131,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13032,8 +13157,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13064,8 +13189,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13090,8 +13215,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13134,8 +13259,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13161,8 +13286,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description Identifier of the inbox email message. */
                 message_id: string;
             };
@@ -13189,8 +13314,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description Identifier of the inbox email message. */
                 message_id: string;
             };
@@ -13215,8 +13340,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description Identifier of the inbox email message. */
                 message_id: string;
             };
@@ -13263,8 +13388,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description Stable conversation thread key for the email thread. */
                 thread_key: string;
             };
@@ -13292,8 +13417,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13318,8 +13443,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13363,8 +13488,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13389,8 +13514,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13433,8 +13558,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13460,8 +13585,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13497,8 +13622,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13529,8 +13654,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13565,8 +13690,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable. */
                 memory_key: components["parameters"]["MemoryKeyParam"];
             };
@@ -13620,8 +13745,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable. */
                 memory_key: components["parameters"]["MemoryKeyParam"];
             };
@@ -13647,8 +13772,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable. */
                 memory_key: components["parameters"]["MemoryKeyParam"];
             };
@@ -13686,8 +13811,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The key identifying a memory entry. Restricted to a path-safe character set (letters, numbers, and `. _ : -`) so it stays reliably addressable. */
                 memory_key: components["parameters"]["MemoryKeyParam"];
             };
@@ -13719,8 +13844,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13746,8 +13871,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
             };
             cookie?: never;
         };
@@ -13785,8 +13910,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -13844,8 +13969,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -13878,8 +14003,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -13918,8 +14043,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -13958,8 +14083,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -14053,8 +14178,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -14094,8 +14219,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Agent ID. */
+                agent_id: components["parameters"]["AgentPathParam"];
                 /** @description The ID of one of the agent's turns. */
                 turn_id: components["parameters"]["AgentTurnIDParam"];
             };
@@ -14296,7 +14421,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    markSessionRead: {
+    updateSessionReadState: {
         parameters: {
             query?: never;
             header?: never;
@@ -15238,13 +15363,11 @@ export interface operations {
     listRoutineOccurrences: {
         parameters: {
             query?: {
-                /** @description Narrow to one thread; requires routine_id. */
+                /** @description Narrow to one thread; requires a routine ID other than `-`. */
                 thread_key?: string;
-                /** @description Narrow to one routine. This is what the deleted nested route was. */
-                routine_id?: string;
                 /** @description Narrow to routines one person is the custodian of. Team-custody routines have no owner and never match. */
                 owner_id?: string;
-                /** @description List the runs of one project's routines, after the member check. Without it (and without routine_id) the ledger holds only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404. */
+                /** @description List the runs of one project's routines, after the member check. Without it, `-` lists only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404. */
                 project_id?: string;
                 /** @description Narrow to these occurrence statuses. */
                 status?: ("pending" | "admitted" | "completed" | "failed" | "blocked" | "skipped" | "missed")[];
@@ -15257,7 +15380,10 @@ export interface operations {
                 cursor?: string;
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Routine ID, or `-` for any routine the caller can reach. */
+                routine_id: components["parameters"]["RoutineIDOrAny"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -15282,6 +15408,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
+                /** @description Routine ID, or `-` for any routine the caller can reach. */
+                routine_id: components["parameters"]["RoutineIDOrAny"];
                 occurrence_id: string;
             };
             cookie?: never;
@@ -15379,7 +15507,7 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    markRoutineRead: {
+    updateRoutineReadState: {
         parameters: {
             query?: never;
             header?: never;
@@ -15912,52 +16040,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
-    updateSkill: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                /** @description Skill ID. */
-                skill_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                /**
-                 * @example {
-                 *       "name": "Pull request review",
-                 *       "description": "Review pull requests for correctness and risk.",
-                 *       "instructions": "Check the diff and leave concise findings.",
-                 *       "allowed_actions": [
-                 *         "github.create_review_comment"
-                 *       ],
-                 *       "tags": {
-                 *         "owner": "product"
-                 *       }
-                 *     }
-                 */
-                "application/json": components["schemas"]["SkillRequest"];
-            };
-        };
-        responses: {
-            /** @description OK */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Skill"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            429: components["responses"]["TooManyRequests"];
-        };
-    };
     deleteSkill: {
         parameters: {
             query?: never;
@@ -15983,7 +16065,7 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
-    updateSkillProject: {
+    updateSkill: {
         parameters: {
             query?: never;
             header?: never;
@@ -15995,7 +16077,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["PatchSkillRequest"];
+                "application/json": components["schemas"]["UpdateSkillRequest"];
             };
         };
         responses: {
@@ -16027,7 +16109,10 @@ export interface operations {
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -16050,7 +16135,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody: {
@@ -16080,8 +16168,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Principal ID. */
+                principal_id: components["parameters"]["PrincipalPathParam"];
             };
             cookie?: never;
         };
@@ -16106,8 +16196,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Principal ID. */
+                principal_id: components["parameters"]["PrincipalPathParam"];
             };
             cookie?: never;
         };
@@ -16131,8 +16223,10 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Resource ID. */
-                resource_id: components["parameters"]["IDParam"];
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+                /** @description Principal ID. */
+                principal_id: components["parameters"]["PrincipalPathParam"];
             };
             cookie?: never;
         };
@@ -18109,7 +18203,10 @@ export interface operations {
         parameters: {
             query?: never;
             header?: never;
-            path?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
             cookie?: never;
         };
         requestBody?: never;

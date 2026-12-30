@@ -30,7 +30,7 @@ test("client: listActionInvocations encodes every filter", async () => {
     (_method, url) => {
       assert.equal(
         url.pathname,
-        "/v1/action-invocations",
+        "/v1/orgs/current/action-invocations",
       );
       queries.push(Object.fromEntries(url.searchParams));
       return Response.json({ items: [], has_more: false });

@@ -19,16 +19,16 @@ func TestOrgResourceListHelpers(t *testing.T) {
 			assert.Equal(t, r.URL.Query().Get("status"), "pending")
 			assert.Equal(t, r.URL.Query().Get("inbox"), "true")
 			_, _ = io.WriteString(w, `{"items":[],"has_more":false}`)
-		case "/v1/permissions":
+		case "/v1/catalog/permissions":
 			_, _ = io.WriteString(w, `{"items":[],"presets":[],"action_groups":[]}`)
-		case "/v1/principals":
+		case "/v1/orgs/current/principals":
 			assert.Equal(t, r.URL.Query().Get("kind"), "service")
 			assert.Equal(t, r.URL.Query().Get("include_disabled"), "true")
 			_, _ = io.WriteString(w, `{"items":[]}`)
-		case "/v1/roles":
+		case "/v1/orgs/current/roles":
 			assert.Equal(t, r.URL.Query().Get("cursor"), "role_cursor")
 			_, _ = io.WriteString(w, `{"items":[],"has_more":false}`)
-		case "/v1/role-assignments":
+		case "/v1/orgs/current/role-assignments":
 			assert.Equal(t, r.URL.Query().Get("principal_id"), "principal_1")
 			_, _ = io.WriteString(w, `{"items":[]}`)
 		default:

@@ -16,6 +16,56 @@ the minor version.
   `max_output_bytes`, so a workflow's script step can read a large result
   whole. The limit was 128 KB. A call that names no size still gets 64 KB.
 
+## [0.16.0] - 2026-12-30
+
+Breaking: many API operations have new addresses, and the old ones are gone.
+Update the SDK or CLI together with the server: this release calls only the new
+addresses, and earlier releases call only the old ones. Curated helper names and
+arguments stay the same, except for updating a skill. Code that uses the
+generated Go client or calls the API directly must change.
+
+### Changed
+
+- Organization settings now live under `/v1/orgs/{org_id}`: principals, roles,
+  role assignments, API keys, action invocations, billing usage events, and the
+  storage quota (`/v1/orgs/{org_id}/storage-quota`). Send `current` as the
+  `org_id` for the organization your key belongs to. The SDK helpers and the CLI
+  send it for you, so no command takes a new argument.
+- The permission catalog is at `/v1/catalog/permissions`.
+- An agent's skills are at `/v1/agents/{agent_id}/skills` (was
+  `skill-assignments`).
+- Table row operations are under `/v1/tables/{table_id}/rows/` (`query`,
+  `search`, `upsert`, `bulk`), and artifact versions are at
+  `/v1/artifacts/{artifact_id}/versions`.
+- Routine occurrences are at `/v1/routines/{routine_id}/occurrences`, with `-`
+  for any routine, in place of the `routine_id` filter. `mobius routines
+  list-occurrences` still works without a routine, and `get-occurrence` gains an
+  optional `--routine-id`.
+- A routine proposal is at `/v1/me/routine-proposals/{proposal_id}`.
+- `markSessionRead` and `markRoutineRead` are now `updateSessionReadState` and
+  `updateRoutineReadState`: `PATCH .../read-state` in place of
+  `POST .../read-mark`. The commands are still `mark-read`.
+- Stopping a session's event subscriptions is now `cancel`, for one
+  (`.../event-subscriptions/{subscription_id}/cancel`) or all of them
+  (`.../event-subscriptions/cancel`).
+- `updateSkill` is now `PATCH` and changes only the fields you send. It also
+  moves a skill between projects, with `project_id` sent on its own, and replaces
+  `updateSkillProject`. `UpdateSkill`, `update_skill` and `updateSkill` take an
+  `UpdateSkillRequest`. `mobius skills update` no longer requires `--name` and
+  `--instructions`, and drops `--owner` and `--visibility`, which an update does
+  not accept. `mobius skills move` works as before.
+- Path parameters named `resource_id` have real names, such as `agent_id` and
+  `role_id`. In the generated Go client, `IDParam` is replaced by
+  `AgentPathParam`, `RolePathParam` and others. CLI arguments keep their
+  positions.
+- Go: the Git credential and workflow script calls use `/v1/computers/...`.
+
+### Added
+
+- Synced `openapi.yaml`: interaction specs take a
+  `presentation` and a `recommended` choice, and responses take `coding_choice`
+  (`mobius interactions respond --coding-choice`).
+
 ## [0.15.0] - 2026-12-23
 
 Breaking: `ImportSkill` in Go takes `*ImportSkillOptions` (with `Name` and

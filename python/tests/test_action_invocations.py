@@ -26,7 +26,7 @@ def test_list_encodes_every_filter() -> None:
     seen: list[dict[str, str]] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
-        assert request.url.path == "/v1/action-invocations"
+        assert request.url.path == "/v1/orgs/current/action-invocations"
         seen.append(dict(request.url.params))
         return httpx.Response(200, json={"items": [], "has_more": False})
 

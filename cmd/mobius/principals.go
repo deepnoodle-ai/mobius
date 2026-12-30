@@ -97,7 +97,7 @@ func runPrincipalCreate(ctx *cli.Context) error {
 		return printDryRun(ctx, body)
 	}
 
-	principalResp, err := client.CreatePrincipalWithResponse(ctx.Context(), body)
+	principalResp, err := client.CreatePrincipalWithResponse(ctx.Context(), currentOrg, body)
 	if err != nil {
 		return err
 	}
@@ -127,7 +127,7 @@ func runPrincipalCreate(ctx *cli.Context) error {
 		}
 		keyBody.ExpiresAt = &expiresAt
 	}
-	keyResp, err := client.CreateAPIKeyWithResponse(ctx.Context(), keyBody)
+	keyResp, err := client.CreateAPIKeyWithResponse(ctx.Context(), currentOrg, keyBody)
 	if err != nil {
 		return fmt.Errorf("principal %s was created, but key creation failed: %w", principalResp.JSON201.Id, err)
 	}
@@ -145,11 +145,15 @@ func runPrincipalCreate(ctx *cli.Context) error {
 	return printResponse(ctx, "createPrincipalWithKey", http.StatusCreated, raw)
 }
 
+// currentOrg is the org_id path value that means the caller's active
+// organization. Generated commands send the same value.
+const currentOrg api.OrgPathParam = "current"
+
 func resolveRoleName(ctx *cli.Context, client *api.ClientWithResponses, name string) (string, error) {
 	limit := api.LimitParam(100)
 	var cursor *string
 	for {
-		resp, err := client.ListRolesWithResponse(ctx.Context(), &api.ListRolesParams{
+		resp, err := client.ListRolesWithResponse(ctx.Context(), currentOrg, &api.ListRolesParams{
 			Cursor: cursor,
 			Limit:  &limit,
 		})

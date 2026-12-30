@@ -89,7 +89,9 @@ tags:
   x-displayName: Streams
   description: Streams API operations.
 paths:
-  /v1/api-keys:
+  /v1/orgs/{org_id}/api-keys:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     post:
       operationId: createAPIKey
       tags:
@@ -166,7 +168,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/api-keys/{resource_id}:
+  /v1/orgs/{org_id}/api-keys/{api_key_id}:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     delete:
       operationId: deleteAPIKey
       tags:
@@ -176,7 +180,7 @@ paths:
         receiving 401 while credential metadata remains available for audit history. Revoking
         a key whose authority includes the Owner role requires an organization Owner.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/APIKeyPathParam'
       responses:
         '204':
           description: No Content
@@ -193,6 +197,7 @@ paths:
   /v1/actions:
     post:
       operationId: createAction
+      x-native-app: true
       tags:
       - actions
       summary: Create action
@@ -271,6 +276,7 @@ paths:
   /v1/actions/{action_name}:
     patch:
       operationId: updateAction
+      x-native-app: true
       tags:
       - actions
       summary: Update action
@@ -308,6 +314,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteAction
+      x-native-app: true
       tags:
       - actions
       summary: Delete action
@@ -331,6 +338,7 @@ paths:
   /v1/actions/{action_name}/secret/rotate:
     post:
       operationId: rotateActionSecret
+      x-native-app: true
       tags:
       - actions
       summary: Rotate signing secret
@@ -356,9 +364,12 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/action-invocations:
+  /v1/orgs/{org_id}/action-invocations:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: listActionInvocations
+      x-native-app: true
       tags:
       - actions
       summary: List invocations
@@ -485,7 +496,9 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/action-invocations/{job_id}:
+  /v1/orgs/{org_id}/action-invocations/{job_id}:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: getActionInvocation
       tags:
@@ -567,6 +580,13 @@ paths:
           $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '402':
+          description: The action is a custom HTTP action, and the organization has neither
+            a paid plan in good standing nor available credits.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '403':
           $ref: '#/components/responses/Forbidden'
         '404':
@@ -600,6 +620,7 @@ paths:
     get:
       operationId: listCatalogActions
       x-external-agent: true
+      x-native-app: true
       tags:
       - catalog
       summary: List actions
@@ -630,6 +651,7 @@ paths:
     get:
       operationId: getCatalogAction
       x-external-agent: true
+      x-native-app: true
       tags:
       - catalog
       summary: Get action
@@ -763,9 +785,12 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/billing/usage-events:
+  /v1/orgs/{org_id}/billing/usage-events:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: listBillingUsageEvents
+      x-native-app: true
       tags:
       - billing
       x-public: true
@@ -858,7 +883,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/permissions:
+  /v1/catalog/permissions:
     get:
       operationId: listOrgPermissions
       tags:
@@ -880,7 +905,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/roles:
+  /v1/orgs/{org_id}/roles:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: listRoles
       tags:
@@ -929,7 +956,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/roles/{resource_id}:
+  /v1/orgs/{org_id}/roles/{role_id}:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: getRole
       tags:
@@ -938,7 +967,7 @@ paths:
       description: Returns a role by ID. Both system-defined and custom roles belonging to
         this org are accessible via this endpoint.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/RolePathParam'
       responses:
         '200':
           description: OK
@@ -960,7 +989,7 @@ paths:
       description: Updates description or permissions of a custom role. Role names are immutable.
         System-defined roles (system_defined=true) cannot be updated and return 403.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/RolePathParam'
       requestBody:
         required: true
         content:
@@ -992,7 +1021,7 @@ paths:
       description: Hard-deletes the role and all its assignments. System-defined roles cannot
         be deleted.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/RolePathParam'
       responses:
         '204':
           description: No Content
@@ -1002,7 +1031,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/role-assignments:
+  /v1/orgs/{org_id}/role-assignments:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: listRoleAssignments
       tags:
@@ -1062,7 +1093,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/role-assignments/{resource_id}:
+  /v1/orgs/{org_id}/role-assignments/{role_assignment_id}:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     delete:
       operationId: deleteRoleAssignment
       tags:
@@ -1072,7 +1105,7 @@ paths:
         are not deleted, but the principal immediately loses permissions granted only through
         this assignment.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/RoleAssignmentPathParam'
       responses:
         '204':
           description: No Content
@@ -1174,6 +1207,7 @@ paths:
     - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: getOrgContext
+      x-native-app: true
       tags:
       - organizations
       x-public: true
@@ -1197,6 +1231,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       operationId: replaceOrgContext
+      x-native-app: true
       tags:
       - organizations
       x-public: true
@@ -1367,16 +1402,17 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/interactions/{resource_id}:
+  /v1/interactions/{interaction_id}:
     get:
       operationId: getInteraction
       x-desktop-app: true
+      x-native-app: true
       tags:
       - interactions
       summary: Get interaction
       description: Returns one interaction with target, response, and completion metadata.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/InteractionPathParam'
       responses:
         '200':
           description: OK
@@ -1390,7 +1426,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/interactions/{resource_id}/respond:
+  /v1/interactions/{interaction_id}/respond:
     post:
       operationId: respondToInteraction
       x-native-app: true
@@ -1403,7 +1439,7 @@ paths:
 
         The request body is intentionally the same envelope for every kind: `action`, `value`, and `comment`. Kind-specific behavior is selected from the interaction itself, not from separate request-body shapes.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/InteractionPathParam'
       requestBody:
         required: true
         content:
@@ -1483,7 +1519,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/interactions/{resource_id}/cancel:
+  /v1/interactions/{interaction_id}/cancel:
     post:
       operationId: cancelInteraction
       x-native-app: true
@@ -1496,7 +1532,7 @@ paths:
         route to a fallback. Only humans may cancel by default — agents must request cancellation
         through an interaction.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/InteractionPathParam'
       requestBody:
         required: false
         content:
@@ -1656,7 +1692,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}:
+  /v1/agents/{agent_id}:
     get:
       operationId: getAgent
       x-native-app: true
@@ -1667,7 +1703,7 @@ paths:
         Presence is derived from recent presence records, so it may change without the agent
         record itself being updated.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -1683,13 +1719,14 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateAgent
+      x-native-app: true
       tags:
       - agents
       summary: Update agent
       description: Updates mutable agent fields. Setting `status` to `inactive` prevents the
         agent from claiming new jobs but does not terminate active presence records.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -1722,6 +1759,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteAgent
+      x-native-app: true
       tags:
       - agents
       summary: Delete agent
@@ -1730,7 +1768,7 @@ paths:
         The agent's backing machine principal is archived for attribution history. In-flight
         jobs claiming this agent are not automatically cancelled.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '204':
           description: No Content
@@ -1745,6 +1783,7 @@ paths:
   /v1/agents/deleted:
     get:
       operationId: listDeletedAgents
+      x-native-app: true
       tags:
       - agents
       summary: List deleted agents
@@ -1768,9 +1807,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/agents/{resource_id}/restore:
+  /v1/agents/{agent_id}/restore:
     post:
       operationId: restoreAgent
+      x-native-app: true
       tags:
       - agents
       summary: Restore a deleted agent
@@ -1779,7 +1819,7 @@ paths:
 
         Only organization Owners and Admins may restore, including a provider Owner or Admin acting in a managed organization. Everyone else gets 403. Restore refuses with 409 and code `agent_name_taken` when a live agent uses the name (send a new `name`), `agent_custodian_gone` when the person who held an individual assistant left, `agent_not_deleted` when the agent is live, and `blueprint_resource_protected` for a protected blueprint agent.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -1805,7 +1845,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/agents/{resource_id}/members:
+  /v1/agents/{agent_id}/members:
     get:
       operationId: listAgentMembers
       x-native-app: true
@@ -1817,7 +1857,7 @@ paths:
         list reaches, by name or through a group; `manager` marks Can manage. Change them
         with `replaceAgentAccess`. An `organization` agent has no members and returns zero.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -1831,7 +1871,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/copy:
+  /v1/agents/{agent_id}/copy:
     post:
       operationId: copyAgent
       tags:
@@ -1842,7 +1882,7 @@ paths:
 
         Whoever can edit the assistant may copy it, and the create rules decide who may make the new kind. An Admin's copy is granted the same company accounts. Never copies chats, memory, accounts in a person's own name, chat-app bindings, the inbox, or routines. The source is unchanged.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -1866,7 +1906,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/agents/{resource_id}/inbox:
+  /v1/agents/{agent_id}/inbox:
     get:
       operationId: getAgentInbox
       tags:
@@ -1875,7 +1915,7 @@ paths:
       description: Returns the agent's provisioned email inbox address (when enabled) and
         its unread message count.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -1898,7 +1938,7 @@ paths:
         from the agent ID (`{agentID}@mobiusinbox.com`) and stored on the agent record. Idempotent:
         if an inbox is already provisioned, the existing agent is returned unchanged.'
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -1914,7 +1954,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/inbox/messages:
+  /v1/agents/{agent_id}/inbox/messages:
     get:
       operationId: listAgentInboxMessages
       tags:
@@ -1924,7 +1964,7 @@ paths:
         dedicated inbox, newest first. Returns compact envelopes without full bodies; fetch
         a message or thread for full text.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: status
         in: query
         description: Filter by triage status (`unread`, `read`, `archived`, or `all`). Omit
@@ -1992,7 +2032,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/inbox/messages/{message_id}:
+  /v1/agents/{agent_id}/inbox/messages/{message_id}:
     get:
       operationId: getAgentInboxMessage
       tags:
@@ -2002,7 +2042,7 @@ paths:
         plain-text body, attachment metadata, sender authentication and security signals,
         and triage fields.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: message_id
         in: path
         required: true
@@ -2030,7 +2070,7 @@ paths:
       description: Updates mutable triage fields (`status`, `labels`, or `notes`) on one persisted
         email in the agent's inbox. Original email headers and body content are immutable.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: message_id
         in: path
         required: true
@@ -2073,7 +2113,7 @@ paths:
         Only users who can manage the agent (its owner, group managers, or org admins) may
         permanently delete messages.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: message_id
         in: path
         required: true
@@ -2089,7 +2129,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/inbox/threads/{thread_key}:
+  /v1/agents/{agent_id}/inbox/threads/{thread_key}:
     get:
       operationId: getAgentInboxThread
       tags:
@@ -2098,7 +2138,7 @@ paths:
       description: Returns all messages belonging to one email conversation thread in chronological
         order (oldest first), combining inbound emails and outbound agent replies.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: thread_key
         in: path
         required: true
@@ -2134,7 +2174,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/messaging-bindings:
+  /v1/agents/{agent_id}/messaging-bindings:
     get:
       operationId: listAgentMessagingBindings
       x-native-app: true
@@ -2143,7 +2183,7 @@ paths:
       summary: List agent messaging bindings
       description: Returns messaging provider accounts that route messages to this agent.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -2159,6 +2199,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     put:
       operationId: saveAgentMessagingBinding
+      x-native-app: true
       tags:
       - agents
       summary: Save agent messaging binding
@@ -2166,7 +2207,7 @@ paths:
         Only organization owners and admins can create, change, enable, or disable a binding;
         anyone else gets 403.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -2201,7 +2242,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/skill-assignments:
+  /v1/agents/{agent_id}/skills:
     get:
       operationId: listAgentSkillAssignments
       x-native-app: true
@@ -2210,7 +2251,7 @@ paths:
       summary: List agent skill assignments
       description: Returns the skills assigned to an agent in assignment order.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -2234,7 +2275,7 @@ paths:
         effect only once the agent invokes that skill, and never widens the set beyond the
         agent''s own action selectors.'
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -2261,7 +2302,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/tools:
+  /v1/agents/{agent_id}/tools:
     get:
       operationId: getAgentTools
       x-native-app: true
@@ -2273,7 +2314,7 @@ paths:
 
         Assigned skills do not narrow this set — a skill's `allowed_actions` constraint applies only once the agent invokes that skill at runtime. Pass `skill_name` to preview the tools the agent would be left with while that one skill is loaded.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: skill_name
         in: query
         description: Optional assigned skill name to simulate as invoked, so the response
@@ -2304,7 +2345,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/memory:
+  /v1/agents/{agent_id}/memory:
     get:
       operationId: getAgentMemory
       tags:
@@ -2315,7 +2356,7 @@ paths:
         memory; only that agent reads or writes it during runs, but org members can observe
         and edit it here.'
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       responses:
         '200':
           description: OK
@@ -2329,7 +2370,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/memory/entries:
+  /v1/agents/{agent_id}/memory/entries:
     get:
       operationId: listAgentMemoryEntries
       x-native-app: true
@@ -2342,7 +2383,7 @@ paths:
         to one kind. With no non-blank `query`, this is always a normal browse/list operation
         and `search_mode` is ignored. Returns an empty page when the agent has no memory yet.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: query
         in: query
         description: Optional search over entry keys, kinds, summaries, and content. Omit
@@ -2380,7 +2421,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
-  /v1/agents/{resource_id}/memory/changes:
+  /v1/agents/{agent_id}/memory/changes:
     get:
       operationId: listAgentMemoryChanges
       tags:
@@ -2391,7 +2432,7 @@ paths:
         the last observed mutation. If the cursor has expired, relist current entries and
         start a new feed traversal without `after`.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: after
         in: query
         description: Opaque cursor returned as `next_cursor` by the previous response. Omit
@@ -2422,7 +2463,7 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-  /v1/agents/{resource_id}/memory/entries/{memory_key}:
+  /v1/agents/{agent_id}/memory/entries/{memory_key}:
     put:
       operationId: saveAgentMemoryEntry
       tags:
@@ -2433,7 +2474,7 @@ paths:
         `user_id` must identify a current human member of the organization. Runtime user turns
         always write their private partition.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/MemoryKeyParam'
       requestBody:
         required: true
@@ -2479,7 +2520,7 @@ paths:
         partition. Omit `user_id` to target shared memory. Idempotent: succeeds even if no
         such entry exists.'
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/MemoryKeyParam'
       - $ref: '#/components/parameters/MemoryUserIDParam'
       responses:
@@ -2493,7 +2534,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/memory/entries/{memory_key}/promotion:
+  /v1/agents/{agent_id}/memory/entries/{memory_key}/promotion:
     post:
       operationId: promoteAgentMemoryEntry
       tags:
@@ -2506,7 +2547,7 @@ paths:
 
         A key already present in the shared layer is a `409` unless `replace` is set; the replacement is recorded as a versioned update.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/MemoryKeyParam'
       requestBody:
         required: true
@@ -2543,7 +2584,7 @@ paths:
         so the ledger records both directions of the act. Available to the promoter and to
         org admins. Idempotent.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/MemoryKeyParam'
       responses:
         '204':
@@ -2554,7 +2595,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/agents/{resource_id}/turns:
+  /v1/agents/{agent_id}/turns:
     get:
       operationId: listAgentTurns
       x-public: true
@@ -2569,7 +2610,7 @@ paths:
 
         Turns also arrive live as `agent.turn` frames on `/v1/channels/stream`, and every queued or held turn is sent again when the stream opens. When the agent's running or waiting turn ends, Mobius sends the oldest turn the agent can accept as a frame. After each turn ends, also list `status=queued`, in case a frame was lost. Treat an item whose `status` is `queued` as you treat a frame. Accept an item whose `status` is `held` only when its `approved_by` is a person you expect; skip a held turn with no approval, because its owner has not accepted it. Mobius sends a turn to a desktop agent only when the `desktop_agents` feature is on.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - name: status
         in: query
         description: Optional agent-facing status to list. `queued` includes held turns. Omit
@@ -2615,7 +2656,7 @@ paths:
         then open the local turn with its ID. Until then, the prompt runs
         on the computer without Mobius catalog actions.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       requestBody:
         required: true
         content:
@@ -2644,7 +2685,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}:
+  /v1/agents/{agent_id}/turns/{turn_id}:
     get:
       operationId: getAgentTurn
       x-public: true
@@ -2656,7 +2697,7 @@ paths:
         `bridge`-scope token may call it. A turn of another agent is `404 not_found`, exactly
         like a turn that does not exist.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       responses:
         '200':
@@ -2697,7 +2738,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/accept:
+  /v1/agents/{agent_id}/turns/{turn_id}/accept:
     post:
       operationId: acceptAgentTurn
       x-public: true
@@ -2722,7 +2763,7 @@ paths:
 
         Send `context_id`, the ID of the CLI context the turn runs in. Mobius uses it to refuse a local turn in a context that ran a turn from a channel (`createLocalAgentTurn`).
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: false
@@ -2747,7 +2788,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/hold:
+  /v1/agents/{agent_id}/turns/{turn_id}/hold:
     post:
       operationId: holdAgentTurn
       x-public: true
@@ -2760,7 +2801,7 @@ paths:
 
         Repeating `hold` on a held turn returns it as it stands. `409 turn_finished` means the turn has ended. `409 invalid_transition` means the turn is already running.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: true
@@ -2789,7 +2830,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/decline:
+  /v1/agents/{agent_id}/turns/{turn_id}/decline:
     post:
       operationId: declineAgentTurn
       x-public: true
@@ -2802,7 +2843,7 @@ paths:
 
         Repeating `decline` on a declined turn returns it as it stands. A decline of a turn that is running, or that ended another way, is `409 turn_finished` or `409 invalid_transition`.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: true
@@ -2831,7 +2872,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/messages:
+  /v1/agents/{agent_id}/turns/{turn_id}/messages:
     post:
       operationId: upsertAgentTurnMessages
       x-public: true
@@ -2850,7 +2891,7 @@ paths:
 
         Limits: at most 50 messages and 256 KB a request, 64 KB a message, 4 KB for a `tool_use` input or a `tool_result` content, 16 KB for a `text` block. A larger block is cut and marked. It allows 120 requests a minute for each agent (else `429 rate_limit_exceeded` with `Retry-After`). `409 turn_finished` means the turn has ended; stop sending its messages.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: true
@@ -2912,7 +2953,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/complete:
+  /v1/agents/{agent_id}/turns/{turn_id}/complete:
     post:
       operationId: completeAgentTurn
       x-public: true
@@ -2939,7 +2980,7 @@ paths:
         the turn needs output and has none. `error.details` lists the
         problems.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: true
@@ -2969,7 +3010,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/agents/{resource_id}/turns/{turn_id}/fail:
+  /v1/agents/{agent_id}/turns/{turn_id}/fail:
     post:
       operationId: failAgentTurn
       x-public: true
@@ -2982,7 +3023,7 @@ paths:
 
         Repeating `fail` with the same reason returns the turn as it stands. `409 turn_finished` means the turn has ended another way.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/AgentPathParam'
       - $ref: '#/components/parameters/AgentTurnIDParam'
       requestBody:
         required: true
@@ -3168,7 +3209,7 @@ paths:
       - sessions
       summary: Get session
       description: Returns one durable conversation session. Reading it never marks anything
-        read; post to read-mark for that.
+        read; patch its read-state for that.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
       responses:
@@ -3243,13 +3284,13 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/sessions/{session_id}/read-mark:
-    post:
-      operationId: markSessionRead
+  /v1/sessions/{session_id}/read-state:
+    patch:
+      operationId: updateSessionReadState
       x-native-app: true
       tags:
       - sessions
-      summary: Advance the caller's session read mark
+      summary: Update the caller's session read state
       description: Idempotently records that the caller opened this authorized session.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
@@ -3691,6 +3732,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     delete:
       operationId: deleteSessionTurn
+      x-native-app: true
       tags:
       - sessions
       summary: Delete the last session turn
@@ -3851,7 +3893,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/sessions/{session_id}/event-subscriptions/{subscription_id}/unsubscribe:
+  /v1/sessions/{session_id}/event-subscriptions/{subscription_id}/cancel:
     post:
       operationId: unsubscribeSessionEventSubscription
       tags:
@@ -3875,7 +3917,7 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/sessions/{session_id}/event-subscriptions/stop:
+  /v1/sessions/{session_id}/event-subscriptions/cancel:
     post:
       operationId: stopSessionEventSubscriptions
       tags:
@@ -4283,7 +4325,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/routines/occurrences:
+  /v1/routines/{routine_id}/occurrences:
+    parameters:
+    - $ref: '#/components/parameters/RoutineIDOrAny'
     get:
       operationId: listRoutineOccurrences
       x-mcp:
@@ -4294,22 +4338,17 @@ paths:
       tags:
       - routines
       summary: List the occurrence ledger
-      description: 'Returns durable occurrence outcomes across every routine the caller can
-        reach, most recently scheduled first. Set routine_id to narrow it to one routine.
-        Pagination is keyset on (scheduled_at, id): pass next_cursor back as cursor, and keep
-        going while has_more is true. A page may hold fewer than limit rows once unreachable
-        routines are dropped; has_more, not the row count, says whether more remain.'
+      description: 'Returns one routine''s durable occurrence outcomes, most recently scheduled
+        first. Use `-` as the routine_id to list them across every routine the caller can
+        reach. Pagination is keyset on (scheduled_at, id): pass next_cursor back as cursor,
+        and keep going while has_more is true. A page may hold fewer than limit rows once
+        unreachable routines are dropped; has_more, not the row count, says whether more remain.'
       parameters:
       - name: thread_key
         in: query
         schema:
           type: string
-        description: Narrow to one thread; requires routine_id.
-      - name: routine_id
-        in: query
-        schema:
-          type: string
-        description: Narrow to one routine. This is what the deleted nested route was.
+        description: Narrow to one thread; requires a routine ID other than `-`.
       - name: owner_id
         in: query
         schema:
@@ -4319,8 +4358,8 @@ paths:
       - name: project_id
         in: query
         description: List the runs of one project's routines, after the member check. Without
-          it (and without routine_id) the ledger holds only runs of routines in no project;
-          no value mixes projects. A project the caller does not reach answers 404.
+          it, `-` lists only runs of routines in no project; no value mixes projects. A project
+          the caller does not reach answers 404.
         schema:
           type: string
       - name: status
@@ -4379,7 +4418,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/routines/occurrences/{occurrence_id}:
+  /v1/routines/{routine_id}/occurrences/{occurrence_id}:
+    parameters:
+    - $ref: '#/components/parameters/RoutineIDOrAny'
     get:
       operationId: getRoutineOccurrence
       x-mcp:
@@ -4389,7 +4430,9 @@ paths:
       tags:
       - routines
       summary: Get one routine occurrence
-      description: Returns a durable occurrence after checking reach to its routine.
+      description: Returns a durable occurrence after checking reach to its routine. Use `-`
+        as the routine_id when only the occurrence ID is known. An occurrence of another routine
+        answers 404.
       parameters:
       - name: occurrence_id
         in: path
@@ -4421,7 +4464,7 @@ paths:
       - routines
       summary: Get a routine
       description: Returns one reachable routine and its current schedule and lifecycle state.
-        Reading it never marks anything read; post to read-mark for that.
+        Reading it never marks anything read; patch its read-state for that.
       parameters:
       - $ref: '#/components/parameters/RoutineID'
       responses:
@@ -4484,13 +4527,13 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/routines/{routine_id}/read-mark:
-    post:
-      operationId: markRoutineRead
+  /v1/routines/{routine_id}/read-state:
+    patch:
+      operationId: updateRoutineReadState
       x-native-app: true
       tags:
       - routines
-      summary: Mark the caller's routine occurrences read
+      summary: Update the caller's routine read state
       description: Idempotently advances the caller's read marks for reachable completed occurrences.
       parameters:
       - $ref: '#/components/parameters/RoutineID'
@@ -4772,7 +4815,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/routines/proposals/{proposal_id}:
+  /v1/me/routine-proposals/{proposal_id}:
     get:
       operationId: getRoutineProposal
       x-native-app: true
@@ -4794,7 +4837,7 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/routines/proposals/{proposal_id}/approve:
+  /v1/me/routine-proposals/{proposal_id}/approve:
     post:
       operationId: approveRoutineProposal
       x-native-app: true
@@ -4833,7 +4876,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-  /v1/routines/proposals/{proposal_id}/dismiss:
+  /v1/me/routine-proposals/{proposal_id}/dismiss:
     post:
       operationId: dismissRoutineProposal
       x-native-app: true
@@ -5034,13 +5077,15 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-    put:
+    patch:
       operationId: updateSkill
+      x-native-app: true
       tags:
       - skills
       summary: Update skill
-      description: Updates the mutable skill representation. Send the full request body, including
-        required fields `name` and `instructions`; partial payloads are rejected.
+      description: 'Changes only the fields sent. `project_id` moves the skill into a project,
+        or out of its project when empty, and is sent on its own: a request that also edits
+        other fields answers 400.'
       parameters:
       - name: skill_id
         in: path
@@ -5053,54 +5098,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/SkillRequest'
-            example:
-              name: Pull request review
-              description: Review pull requests for correctness and risk.
-              instructions: Check the diff and leave concise findings.
-              allowed_actions:
-              - github.create_review_comment
-              tags:
-                owner: product
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Skill'
-        '400':
-          $ref: '#/components/responses/BadRequest'
-        '401':
-          $ref: '#/components/responses/Unauthorized'
-        '403':
-          $ref: '#/components/responses/Forbidden'
-        '404':
-          $ref: '#/components/responses/NotFound'
-        '409':
-          $ref: '#/components/responses/Conflict'
-        '429':
-          $ref: '#/components/responses/TooManyRequests'
-    patch:
-      operationId: updateSkillProject
-      tags:
-      - skills
-      summary: Update skill project
-      description: 'Moves a skill into a project (`project_id: "prj_..."`), out of its project
-        (`project_id: ""`, becoming private to the caller), or directly between projects.'
-      parameters:
-      - name: skill_id
-        in: path
-        required: true
-        description: Skill ID.
-        schema:
-          type: string
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/PatchSkillRequest'
+              $ref: '#/components/schemas/UpdateSkillRequest'
       responses:
         '200':
           description: OK
@@ -5145,7 +5143,9 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/principals:
+  /v1/orgs/{org_id}/principals:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     post:
       operationId: createPrincipal
       tags:
@@ -5214,7 +5214,9 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
-  /v1/principals/{resource_id}:
+  /v1/orgs/{org_id}/principals/{principal_id}:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: getPrincipal
       tags:
@@ -5224,7 +5226,7 @@ paths:
         and timestamps. API keys belonging to the principal are managed through the API key
         endpoints.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/PrincipalPathParam'
       responses:
         '200':
           description: OK
@@ -5246,7 +5248,7 @@ paths:
       description: Updates mutable fields. To disable without deleting, set `state` to `disabled`.
         The `name` field is immutable after creation.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/PrincipalPathParam'
       requestBody:
         required: true
         content:
@@ -5278,7 +5280,7 @@ paths:
         an agent or active API key still references the principal; disable instead for an
         immediate kill switch.
       parameters:
-      - $ref: '#/components/parameters/IDParam'
+      - $ref: '#/components/parameters/PrincipalPathParam'
       responses:
         '204':
           description: No Content
@@ -5417,6 +5419,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateTable
+      x-native-app: true
       tags:
       - tables
       summary: Update table
@@ -5580,7 +5583,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/tables/{table_id}/query:
+  /v1/tables/{table_id}/rows/query:
     post:
       operationId: queryTableRows
       x-mcp:
@@ -5645,7 +5648,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/tables/{table_id}/search:
+  /v1/tables/{table_id}/rows/search:
     post:
       operationId: searchTableRows
       x-mcp:
@@ -5709,7 +5712,7 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/tables/{table_id}/upsert:
+  /v1/tables/{table_id}/rows/upsert:
     post:
       operationId: upsertTableRow
       x-mcp:
@@ -5783,7 +5786,7 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/tables/{table_id}/bulk:
+  /v1/tables/{table_id}/rows/bulk:
     post:
       operationId: bulkCreateTableRows
       tags:
@@ -5976,6 +5979,7 @@ paths:
         name: mobius_tables_list_views
         effect: readonly
         scope: mcp:read
+      x-native-app: true
       tags:
       - tables
       summary: List saved views
@@ -6023,6 +6027,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     post:
       operationId: createTableView
+      x-native-app: true
       tags:
       - tables
       summary: Create saved view
@@ -6091,6 +6096,7 @@ paths:
   /v1/tables/{table_id}/views/{view_id}:
     get:
       operationId: getTableView
+      x-native-app: true
       tags:
       - tables
       summary: Get saved view
@@ -6134,6 +6140,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     patch:
       operationId: updateTableView
+      x-native-app: true
       tags:
       - tables
       summary: Update saved view
@@ -6195,6 +6202,7 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
     delete:
       operationId: deleteTableView
+      x-native-app: true
       tags:
       - tables
       summary: Delete saved view
@@ -6647,6 +6655,7 @@ paths:
       x-public: true
       x-external-agent: true
       x-desktop-app: true
+      x-native-app: true
       tags:
       - channels
       summary: Create a channel upload
@@ -6695,6 +6704,7 @@ paths:
       x-public: true
       x-external-agent: true
       x-desktop-app: true
+      x-native-app: true
       tags:
       - channels
       summary: Delete a channel upload
@@ -7345,6 +7355,7 @@ paths:
           $ref: '#/components/responses/NotFound'
     delete:
       operationId: deleteArtifact
+      x-native-app: true
       tags:
       - artifacts
       summary: Delete artifact
@@ -7401,6 +7412,7 @@ paths:
   /v1/artifacts/{artifact_id}/signed-url:
     post:
       operationId: createArtifactSignedUrl
+      x-native-app: true
       tags:
       - artifacts
       summary: Create signed artifact URL
@@ -7447,9 +7459,12 @@ paths:
           $ref: '#/components/responses/Conflict'
         '429':
           $ref: '#/components/responses/TooManyRequests'
-  /v1/settings/artifact-storage/quota:
+  /v1/orgs/{org_id}/storage-quota:
+    parameters:
+    - $ref: '#/components/parameters/OrgPathParam'
     get:
       operationId: getArtifactStorageQuota
+      x-native-app: true
       tags:
       - artifacts
       summary: Get artifact storage quota
@@ -7465,9 +7480,10 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
-  /v1/artifacts/{artifact_id}/artifact-versions:
+  /v1/artifacts/{artifact_id}/versions:
     get:
       operationId: listArtifactVersions
+      x-native-app: true
       tags:
       - artifacts
       summary: List artifact versions
@@ -7618,6 +7634,7 @@ paths:
         effect: readonly
         scope: mcp:read
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Get library file
@@ -7646,6 +7663,7 @@ paths:
         effect: write
         scope: mcp:write
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Update library file
@@ -7684,6 +7702,7 @@ paths:
         exclude_params:
         - permanent
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Delete library file
@@ -7718,6 +7737,7 @@ paths:
         effect: write
         scope: mcp:write
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Restore library file
@@ -7741,6 +7761,7 @@ paths:
     get:
       operationId: listLibraryFileVersions
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: List library file versions
@@ -7769,6 +7790,7 @@ paths:
         effect: write
         scope: mcp:write
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Move library file
@@ -7895,6 +7917,7 @@ paths:
         effect: write
         scope: mcp:write
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Create library folder
@@ -7929,6 +7952,7 @@ paths:
     delete:
       operationId: deleteLibraryFolder
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Delete library folder
@@ -7976,6 +8000,7 @@ paths:
     post:
       operationId: moveLibraryFolder
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Move library folder
@@ -8010,6 +8035,7 @@ paths:
     post:
       operationId: copyLibraryFile
       x-desktop-app: true
+      x-native-app: true
       tags:
       - library
       summary: Copy library file
@@ -8043,6 +8069,7 @@ paths:
   /v1/library/folders/copy:
     post:
       operationId: copyLibraryFolder
+      x-native-app: true
       tags:
       - library
       summary: Copy library folder
@@ -8277,11 +8304,46 @@ components:
         external agent may call accept them, on its own channel and on
         itself; every other operation answers `403`.
   parameters:
-    IDParam:
-      name: resource_id
+    AgentPathParam:
+      name: agent_id
       in: path
       required: true
-      description: Resource ID.
+      description: Agent ID.
+      schema:
+        type: string
+    APIKeyPathParam:
+      name: api_key_id
+      in: path
+      required: true
+      description: API key ID.
+      schema:
+        type: string
+    RolePathParam:
+      name: role_id
+      in: path
+      required: true
+      description: Role ID.
+      schema:
+        type: string
+    RoleAssignmentPathParam:
+      name: role_assignment_id
+      in: path
+      required: true
+      description: Role assignment ID.
+      schema:
+        type: string
+    PrincipalPathParam:
+      name: principal_id
+      in: path
+      required: true
+      description: Principal ID.
+      schema:
+        type: string
+    InteractionPathParam:
+      name: interaction_id
+      in: path
+      required: true
+      description: Interaction ID.
       schema:
         type: string
     SessionIdParam:
@@ -8440,6 +8502,13 @@ components:
       name: routine_id
       in: path
       required: true
+      schema:
+        type: string
+    RoutineIDOrAny:
+      name: routine_id
+      in: path
+      required: true
+      description: Routine ID, or `-` for any routine the caller can reach.
       schema:
         type: string
     RoutineProposalID:
@@ -9361,7 +9430,7 @@ components:
             callers. Reveals no chat name, member, or message content.
         email_address:
           type: string
-          description: Inbox address provisioned via POST /v1/agents/{resource_id}/inbox (opt-in;
+          description: Inbox address provisioned via POST /v1/agents/{agent_id}/inbox (opt-in;
             not created automatically at agent creation). The field is populated only after
             a successful provisioning call. Use this address to add the agent as a member
             on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver
@@ -10662,7 +10731,10 @@ components:
         output:
           type: object
           additionalProperties: true
-          description: Action output. Present when status is "completed".
+          description: Everything the action returned, unaltered. Present when status is "completed"
+            and the action returned a value. An output that is not a JSON object, such as
+            a list, is under `value`. A coding agent's own tool call gets the same output
+            shortened for its model.
         error:
           type: string
           description: Error message. Present when status is "failed".
@@ -12666,7 +12738,8 @@ components:
           items:
             type: string
           description: Permission strings granted by this role. Source allowed values from
-            `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.
+            `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog
+            are rejected.
         system_defined:
           type: boolean
           description: True for built-in platform roles that cannot be modified or deleted.
@@ -12758,7 +12831,7 @@ components:
           type: array
           items:
             type: string
-          description: Permission strings to include. Source allowed values from `GET /v1/permissions`;
+          description: Permission strings to include. Source allowed values from `GET /v1/catalog/permissions`;
             legacy IDs or values not present in that catalog are rejected.
         tags:
           $ref: '#/components/schemas/TagMap'
@@ -12774,8 +12847,8 @@ components:
           items:
             type: string
           description: Replaces the existing permissions array entirely. Source allowed values
-            from `GET /v1/permissions`; legacy IDs or values not present in that catalog are
-            rejected.
+            from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog
+            are rejected.
         tags:
           $ref: '#/components/schemas/TagMap'
     CreateRoleAssignmentRequest:
@@ -12924,6 +12997,14 @@ components:
       description: Declarative UI/input primitive for collecting the response. This is a portable
         rendering contract, not executable code. Values are `confirm`, `select`, `multi_select`,
         and `input`.
+    InteractionPresentation:
+      type: string
+      enum:
+      - stepped
+      - stacked
+      description: Optional layout mode for multi-question forms. `stepped` walks the responder
+        through one question at a time; `stacked` shows all questions together. When omitted,
+        each surface uses its own default.
     InteractionOption:
       type: object
       required:
@@ -12941,6 +13022,9 @@ components:
         description:
           type: string
           description: Optional additional context shown beneath the label.
+        recommended:
+          type: boolean
+          description: Optional hint marking this choice as the requester's recommendation.
     InteractionQuestion:
       type: object
       required:
@@ -13053,6 +13137,10 @@ components:
           description: The questions this interaction asks.
           items:
             $ref: '#/components/schemas/InteractionQuestion'
+        presentation:
+          $ref: '#/components/schemas/InteractionPresentation'
+          description: Optional layout mode (`stepped` for one question at a time, `stacked`
+            for all questions together).
     InteractionAnswer:
       type: object
       required:
@@ -13263,7 +13351,11 @@ components:
           description: The conversation's title; empty when it has none yet.
         agent_id:
           type: string
-          description: The assistant the conversation is with.
+          description: The assistant the conversation is with. Omitted for a coding session.
+        coding_session_id:
+          type: string
+          description: The coding session whose transcript this conversation is. Open that
+            session in place of the chat.
     AgentToolConsumer:
       type: object
       additionalProperties: false
@@ -13284,6 +13376,12 @@ components:
           description: True when Mobius opened this approval for tool calls it held because
             the assistant's approval mode asks before them, rather than a question the assistant
             asked. Its outcome resumes the held calls.
+        coding_prompt_id:
+          type: string
+          readOnly: true
+          description: 'Set when a coding session''s CLI waits for its owner. `context.coding_prompt`
+            holds the prompt. Approve it with `held_card_seen: true`, after all of its `detail`
+            was shown; with `detail_truncated` it can only be declined.'
     ComputerTakeoverRequest:
       type: object
       additionalProperties: false
@@ -13672,11 +13770,13 @@ components:
           description: Optional longer responder-facing detail or instructions.
         asker_name:
           type: string
-          description: Present only when the caller is a person this interaction asks who
-            cannot use its source conversation. The name of the person the asking assistant
-            works for. Such a caller gets only id, kind, status, title, description, spec,
-            target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience,
-            and their own responses and lifecycle events.
+          description: 'For a coding session, who asks: the CLI, such as "Claude Code", for
+            its own prompt, or "Coding session" for a held tool call. Otherwise present only
+            when the caller is a person this interaction asks who cannot use its source conversation:
+            the name of the person the asking assistant works for. Such a caller gets only
+            id, kind, status, title, description, spec, target_user_ids, expires_at, created_at,
+            updated_at, asker_name, reply_audience, and their own responses and lifecycle
+            events.'
         reply_audience:
           type: string
           description: Present with asker_name. Who will read the reply, such as "Dan" or
@@ -13960,6 +14060,12 @@ components:
           description: Text that replaces the held message's text when the person approves.
             Accepted only on an approval whose held call has `editable_text` set (a shared
             inbox reply), and only with an approve answer.
+        coding_choice:
+          type: string
+          maxLength: 64
+          description: 'The `id` of the option the person picked on a coding session''s permission
+            prompt, from `context.coding_prompt.choices`. The answer''s `value` must agree
+            with the option''s `decision`: `approved` for `allow`, `rejected` for `deny`.'
     CancelInteractionRequest:
       type: object
       additionalProperties: false
@@ -15349,11 +15455,13 @@ components:
       - computer_offline
       - deadline
       - disconnected
+      - context_shared
       description: 'Why a finished turn ended without an answer. `agent_failed`: the computer
         called `fail`. `computer_offline`: the agent''s stream stayed closed past the grace
         period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`:
-        the agent was disconnected from Mobius while the turn ran. Ignore a reason you do
-        not know.'
+        the agent was disconnected from Mobius while the turn ran. `context_shared`: the coding
+        session''s conversation turned out to have run someone else''s work. Ignore a reason
+        you do not know.'
     DesktopTurnOriginKind:
       type: string
       x-open-enum: true
@@ -19731,7 +19839,7 @@ components:
         project_id:
           type: string
           description: Create the skill in this project. The caller must manage the open project.
-            It cannot change after create, and an update ignores it.
+            To move it later, update the skill's `project_id`.
         allowed_actions:
           type: array
           default: []
@@ -19771,16 +19879,48 @@ components:
         - github.create_review_comment
         tags:
           owner: product
-    PatchSkillRequest:
+    UpdateSkillRequest:
       type: object
       additionalProperties: false
-      required:
-      - project_id
       properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: Human-readable skill name.
+        description:
+          type: string
+          maxLength: 1024
+          description: Markdown description of the skill's purpose.
+        instructions:
+          type: string
+          minLength: 1
+          description: Markdown instructions loaded when the skill is active.
+        bundle:
+          $ref: '#/components/schemas/SkillBundle'
+        allowed_actions:
+          type: array
+          description: Replaces the actions this skill permits after it is invoked.
+          items:
+            type: string
+        required_actions:
+          type: array
+          description: Replaces the actions that must already be effective for this skill
+            to be invoked.
+          items:
+            type: string
+        recommended_actions:
+          type: array
+          description: Replaces the optional actions that produce warnings when absent.
+          items:
+            type: string
+        tags:
+          $ref: '#/components/schemas/TagMap'
+          description: Replaces the skill's labels.
         project_id:
           type: string
           description: Target project ID to move the skill into, or empty string to move the
-            skill out of its project so it becomes private to the caller.
+            skill out of its project so it becomes private to the caller. Send it alone.
     ImportSkillRequest:
       type: object
       additionalProperties: false
@@ -22169,9 +22309,10 @@ components:
       - channel.updated
       - channel.archived
       - assistant.working
-      description: 'What changed in the channel. `assistant.working`: an assistant, or any
-        other writer, started or stopped working in the thread of the frame''s message; read
-        the thread''s first message again for its `live_replies`.'
+      description: 'What changed in the channel. `channel.updated`: its settings changed,
+        or it was unarchived. `assistant.working`: an assistant, or any other writer, started
+        or stopped working in the thread of the frame''s message; read the thread''s first
+        message again for its `live_replies`.'
     ChannelStreamFrame:
       type: object
       additionalProperties: false
@@ -22193,7 +22334,10 @@ components:
           $ref: '#/components/schemas/ChannelMessage'
         actor_principal_id:
           type: string
-          description: Who made the change, or who is typing.
+          description: Who made the change, or who is typing. On `member.joined` and `member.left`,
+            this is not always who joined or left. It is the channel admin when an admin added
+            or removed somebody. One frame can cover several people. To learn who is in the
+            channel now, call `listChannelMembers`.
         last_read_seq:
           type: integer
           format: int64

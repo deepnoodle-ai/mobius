@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 )
@@ -15,6 +16,9 @@ func TestCreateScriptCallWaitsAndNeverRetries(t *testing.T) {
 	var calls atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		if !strings.HasPrefix(r.URL.Path, "/v1/computers/") {
+			t.Errorf("path = %q", r.URL.Path)
+		}
 		if r.Header.Get("X-Mobius-Lease-Token") != "lease_1" {
 			t.Errorf("lease header = %q", r.Header.Get("X-Mobius-Lease-Token"))
 		}

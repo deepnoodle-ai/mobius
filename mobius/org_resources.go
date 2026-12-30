@@ -8,6 +8,10 @@ import (
 	"github.com/deepnoodle-ai/mobius/mobius/api"
 )
 
+// currentOrg is the org_id path value that means the caller's active
+// organization, the one the API key belongs to.
+const currentOrg api.OrgPathParam = "current"
+
 // ListInteractionsOptions filters and paginates org interactions.
 type ListInteractionsOptions struct {
 	Status       api.InteractionStatus
@@ -64,7 +68,7 @@ func (c *Client) ListOrgPermissions(ctx context.Context) (*api.PermissionCatalog
 
 // ListPrincipals returns org machine principals.
 func (c *Client) ListPrincipals(ctx context.Context, opts *ListPrincipalsOptions) (*api.PrincipalListResponse, error) {
-	resp, err := c.ac.ListPrincipalsWithResponse(ctx, listPrincipalsParams(opts))
+	resp, err := c.ac.ListPrincipalsWithResponse(ctx, currentOrg, listPrincipalsParams(opts))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list principals: %w", err)
 	}
@@ -76,7 +80,7 @@ func (c *Client) ListPrincipals(ctx context.Context, opts *ListPrincipalsOptions
 
 // CreatePrincipal creates an org machine principal.
 func (c *Client) CreatePrincipal(ctx context.Context, req api.CreatePrincipalRequest) (*api.Principal, error) {
-	resp, err := c.ac.CreatePrincipalWithResponse(ctx, req)
+	resp, err := c.ac.CreatePrincipalWithResponse(ctx, currentOrg, req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: create principal: %w", err)
 	}
@@ -88,7 +92,7 @@ func (c *Client) CreatePrincipal(ctx context.Context, req api.CreatePrincipalReq
 
 // GetPrincipal returns an org machine principal by ID.
 func (c *Client) GetPrincipal(ctx context.Context, id string) (*api.Principal, error) {
-	resp, err := c.ac.GetPrincipalWithResponse(ctx, api.IDParam(id))
+	resp, err := c.ac.GetPrincipalWithResponse(ctx, currentOrg, api.PrincipalPathParam(id))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: get principal: %w", err)
 	}
@@ -100,7 +104,7 @@ func (c *Client) GetPrincipal(ctx context.Context, id string) (*api.Principal, e
 
 // UpdatePrincipal updates an org machine principal by ID.
 func (c *Client) UpdatePrincipal(ctx context.Context, id string, req api.UpdatePrincipalRequest) (*api.Principal, error) {
-	resp, err := c.ac.UpdatePrincipalWithResponse(ctx, api.IDParam(id), req)
+	resp, err := c.ac.UpdatePrincipalWithResponse(ctx, currentOrg, api.PrincipalPathParam(id), req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: update principal: %w", err)
 	}
@@ -112,7 +116,7 @@ func (c *Client) UpdatePrincipal(ctx context.Context, id string, req api.UpdateP
 
 // DeletePrincipal archives an org machine principal by ID.
 func (c *Client) DeletePrincipal(ctx context.Context, id string) error {
-	resp, err := c.ac.DeletePrincipalWithResponse(ctx, api.IDParam(id))
+	resp, err := c.ac.DeletePrincipalWithResponse(ctx, currentOrg, api.PrincipalPathParam(id))
 	if err != nil {
 		return fmt.Errorf("mobius: delete principal: %w", err)
 	}
@@ -124,7 +128,7 @@ func (c *Client) DeletePrincipal(ctx context.Context, id string) error {
 
 // ListRoles returns org roles.
 func (c *Client) ListRoles(ctx context.Context, opts *ListRolesOptions) (*api.RoleListResponse, error) {
-	resp, err := c.ac.ListRolesWithResponse(ctx, listRolesParams(opts))
+	resp, err := c.ac.ListRolesWithResponse(ctx, currentOrg, listRolesParams(opts))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list roles: %w", err)
 	}
@@ -136,7 +140,7 @@ func (c *Client) ListRoles(ctx context.Context, opts *ListRolesOptions) (*api.Ro
 
 // CreateRole creates an org role.
 func (c *Client) CreateRole(ctx context.Context, req api.CreateRoleRequest) (*api.Role, error) {
-	resp, err := c.ac.CreateRoleWithResponse(ctx, req)
+	resp, err := c.ac.CreateRoleWithResponse(ctx, currentOrg, req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: create role: %w", err)
 	}
@@ -148,7 +152,7 @@ func (c *Client) CreateRole(ctx context.Context, req api.CreateRoleRequest) (*ap
 
 // GetRole returns an org role by ID.
 func (c *Client) GetRole(ctx context.Context, id string) (*api.Role, error) {
-	resp, err := c.ac.GetRoleWithResponse(ctx, api.IDParam(id))
+	resp, err := c.ac.GetRoleWithResponse(ctx, currentOrg, api.RolePathParam(id))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: get role: %w", err)
 	}
@@ -160,7 +164,7 @@ func (c *Client) GetRole(ctx context.Context, id string) (*api.Role, error) {
 
 // UpdateRole updates an org role by ID.
 func (c *Client) UpdateRole(ctx context.Context, id string, req api.UpdateRoleRequest) (*api.Role, error) {
-	resp, err := c.ac.UpdateRoleWithResponse(ctx, api.IDParam(id), req)
+	resp, err := c.ac.UpdateRoleWithResponse(ctx, currentOrg, api.RolePathParam(id), req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: update role: %w", err)
 	}
@@ -172,7 +176,7 @@ func (c *Client) UpdateRole(ctx context.Context, id string, req api.UpdateRoleRe
 
 // DeleteRole deletes an org role by ID.
 func (c *Client) DeleteRole(ctx context.Context, id string) error {
-	resp, err := c.ac.DeleteRoleWithResponse(ctx, api.IDParam(id))
+	resp, err := c.ac.DeleteRoleWithResponse(ctx, currentOrg, api.RolePathParam(id))
 	if err != nil {
 		return fmt.Errorf("mobius: delete role: %w", err)
 	}
@@ -184,7 +188,7 @@ func (c *Client) DeleteRole(ctx context.Context, id string) error {
 
 // ListRoleAssignments returns org role assignments.
 func (c *Client) ListRoleAssignments(ctx context.Context, opts *ListRoleAssignmentsOptions) (*api.RoleAssignmentListResponse, error) {
-	resp, err := c.ac.ListRoleAssignmentsWithResponse(ctx, listRoleAssignmentsParams(opts))
+	resp, err := c.ac.ListRoleAssignmentsWithResponse(ctx, currentOrg, listRoleAssignmentsParams(opts))
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list role assignments: %w", err)
 	}
@@ -196,7 +200,7 @@ func (c *Client) ListRoleAssignments(ctx context.Context, opts *ListRoleAssignme
 
 // CreateRoleAssignment assigns an org role to a principal.
 func (c *Client) CreateRoleAssignment(ctx context.Context, req api.CreateRoleAssignmentRequest) (*api.RoleAssignment, error) {
-	resp, err := c.ac.CreateRoleAssignmentWithResponse(ctx, req)
+	resp, err := c.ac.CreateRoleAssignmentWithResponse(ctx, currentOrg, req)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: create role assignment: %w", err)
 	}
@@ -208,7 +212,7 @@ func (c *Client) CreateRoleAssignment(ctx context.Context, req api.CreateRoleAss
 
 // DeleteRoleAssignment deletes an org role assignment by ID.
 func (c *Client) DeleteRoleAssignment(ctx context.Context, id string) error {
-	resp, err := c.ac.DeleteRoleAssignmentWithResponse(ctx, api.IDParam(id))
+	resp, err := c.ac.DeleteRoleAssignmentWithResponse(ctx, currentOrg, api.RoleAssignmentPathParam(id))
 	if err != nil {
 		return fmt.Errorf("mobius: delete role assignment: %w", err)
 	}

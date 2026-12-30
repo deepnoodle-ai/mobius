@@ -21,7 +21,7 @@ func registerPrincipalsCommands(app *cli.App) {
 	principalsGrp.Alias("principal")
 	principalsGrp.Command("delete").
 		Description("Delete principal").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "principal-id", Description: "Principal ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -29,8 +29,9 @@ func registerPrincipalsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.DeletePrincipalWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.PrincipalPathParam(ctx.Arg(0))
+			resp, err := client.DeletePrincipalWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -39,7 +40,7 @@ func registerPrincipalsCommands(app *cli.App) {
 
 	principalsGrp.Command("get").
 		Description("Get principal").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "principal-id", Description: "Principal ID.", Required: true}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -47,8 +48,9 @@ func registerPrincipalsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
-			resp, err := client.GetPrincipalWithResponse(ctx.Context(), p0)
+			p0 := api.OrgPathParam("current")
+			p1 := api.PrincipalPathParam(ctx.Arg(0))
+			resp, err := client.GetPrincipalWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -69,6 +71,7 @@ func registerPrincipalsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
 			params := &api.ListPrincipalsParams{}
 			if ctx.IsSet("kind") {
 				v := api.PrincipalKind(ctx.String("kind"))
@@ -82,7 +85,7 @@ func registerPrincipalsCommands(app *cli.App) {
 				v := api.LimitParam(ctx.Int("limit"))
 				params.Limit = &v
 			}
-			resp, err := client.ListPrincipalsWithResponse(ctx.Context(), params)
+			resp, err := client.ListPrincipalsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -91,7 +94,7 @@ func registerPrincipalsCommands(app *cli.App) {
 
 	principalsGrp.Command("update").
 		Description("Update principal").
-		AddArg(&cli.Arg{Name: "resource-id", Description: "Resource ID.", Required: true}).
+		AddArg(&cli.Arg{Name: "principal-id", Description: "Principal ID.", Required: true}).
 		Flags(
 			cli.String("description", "").Help("Replacement description."),
 			cli.String("metadata", "").Help("Replacement metadata. Accepts JSON, @file, or @-."),
@@ -109,7 +112,8 @@ func registerPrincipalsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.IDParam(ctx.Arg(0))
+			p0 := api.OrgPathParam("current")
+			p1 := api.PrincipalPathParam(ctx.Arg(0))
 			var body api.UpdatePrincipalJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -147,7 +151,7 @@ func registerPrincipalsCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "metadata", "tags")
 			}
-			resp, err := client.UpdatePrincipalWithResponse(ctx.Context(), p0, body)
+			resp, err := client.UpdatePrincipalWithResponse(ctx.Context(), p0, p1, body)
 			if err != nil {
 				return err
 			}
