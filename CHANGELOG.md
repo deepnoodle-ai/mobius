@@ -10,6 +10,12 @@ the minor version.
 
 ## [Unreleased]
 
+### Changed
+
+- `computer.bash` returns up to 256 KiB of each stream when the call sets
+  `max_output_bytes`, so a workflow's script step can read a large result
+  whole. The limit was 128 KB. A call that names no size still gets 64 KB.
+
 ## [0.16.0] - 2026-12-30
 
 Breaking: many API operations have new addresses, and the old ones are gone.
