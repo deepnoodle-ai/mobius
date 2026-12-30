@@ -81,7 +81,7 @@ func registerChannelsCommands(app *cli.App) {
 		Description("Create a channel message").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
-			cli.String("idempotency-key", "").Help("A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message."),
+			cli.String("idempotency-key", "").Help("Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time."),
 			cli.String("body", "").Help("Markdown, up to 40,000 characters. May be empty when `upload_ids` names a file."),
 			cli.Strings("expects-reply-from", "").Help("Whose answer this post waits on, as principal IDs or handles; empty when it needs nothing back. Each is also a recipient. When one of them replies, the sender is woken with expected set."),
 			cli.Strings("mentions", "").Help("People and assistants the message mentions. A mentioned assistant must be a member of the channel; it answers in the thread. An external agent must not send this field: it names others with `@handles` in the text."),
@@ -103,7 +103,7 @@ func registerChannelsCommands(app *cli.App) {
 			p0 := api.ChannelID(ctx.Arg(0))
 			params := &api.CreateChannelMessageParams{}
 			if ctx.IsSet("idempotency-key") {
-				v := ctx.String("idempotency-key")
+				v := api.IdempotencyKey(ctx.String("idempotency-key"))
 				params.IdempotencyKey = &v
 			}
 			var body api.CreateChannelMessageJSONRequestBody
@@ -236,6 +236,8 @@ func registerChannelsCommands(app *cli.App) {
 		Flags(
 			cli.String("query", "").Help("Words to find in the message body."),
 			cli.Int("before", "").Help("The previous finder page's `next_cursor`. It is a message sequence written as a decimal string; send it as this integer."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -253,6 +255,14 @@ func registerChannelsCommands(app *cli.App) {
 			if ctx.IsSet("before") {
 				v := int64(ctx.Int("before"))
 				params.Before = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.FindChannelMessagesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
@@ -302,6 +312,10 @@ func registerChannelsCommands(app *cli.App) {
 	channelsGrp.Command("list-members").
 		Description("List channel members").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -310,7 +324,16 @@ func registerChannelsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.ChannelID(ctx.Arg(0))
-			resp, err := client.ListChannelMembersWithResponse(ctx.Context(), p0)
+			params := &api.ListChannelMembersParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListChannelMembersWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -322,9 +345,9 @@ func registerChannelsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		Flags(
 			cli.String("thread-root-id", "").Help("List the replies of this thread instead of top-level messages."),
-			cli.String("cursor", "").Help("next_cursor from the previous page, for older messages."),
 			cli.Int("after-sequence", "").Help("Return messages after this sequence number, oldest first."),
-			cli.Int("limit", "").Help("Most messages to return."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -339,16 +362,16 @@ func registerChannelsCommands(app *cli.App) {
 				v := ctx.String("thread-root-id")
 				params.ThreadRootId = &v
 			}
-			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
-				params.Cursor = &v
-			}
 			if ctx.IsSet("after-sequence") {
 				v := int64(ctx.Int("after-sequence"))
 				params.AfterSequence = &v
 			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
 			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
+				v := api.LimitParam(ctx.Int("limit"))
 				params.Limit = &v
 			}
 			resp, err := client.ListChannelMessagesWithResponse(ctx.Context(), p0, params)
@@ -426,7 +449,7 @@ func registerChannelsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).
 		AddArg(&cli.Arg{Name: "thread-root-id", Description: "The thread's first message.", Required: true}).
 		Flags(
-			cli.String("reply-id", "").Help("The `reply_id` the first write answered. Send none to start a live reply."),
+			cli.String("reply-id", "").Help("The `reply_id` the first write answered. Send none to start a live reply, or to retry a first write whose response was lost: while your live reply in the thread is open, a write with none goes to it and answers its `reply_id`."),
 			cli.Int("revision", "").Help("[required] Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1."),
 			cli.String("status", "").Help("One line for what happens now, such as \"Importing 3 of 12 files\". Empty: readers see their client's word for working."),
 			cli.String("steps", "").Help("Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`. Accepts JSON, @file, or @-."),

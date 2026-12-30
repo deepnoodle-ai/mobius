@@ -29,7 +29,7 @@ class Error(BaseModel):
     )
     code: str = Field(
         ...,
-        description="Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.",
+        description="Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, `internal_error`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `forbidden` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.",
     )
     message: str = Field(..., description='Human-readable error message')
     details: dict[str, Any] | None = Field(
@@ -491,12 +491,12 @@ class ToolApprovalMode(OpenStrEnum):
 
 class AgentRole(OpenStrEnum):
     """
-    The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+    The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`.
     """
 
-    Viewer = 'Viewer'
-    User = 'User'
-    Admin = 'Admin'
+    viewer = 'viewer'
+    user = 'user'
+    admin = 'admin'
 
 
 class ThinkingEffort(OpenStrEnum):
@@ -704,8 +704,8 @@ class AgentListResponse(BaseModel):
         ..., description='Whether more matching agents remain after this page.'
     )
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
 
 
@@ -1090,7 +1090,7 @@ class APIKey(BaseModel):
     )
     org_role: str | None = Field(
         None,
-        description='The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys.',
+        description='The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys.',
     )
     expires_at: AwareDatetime | None = Field(
         None,
@@ -1132,7 +1132,7 @@ class APIKeyCreateResult(BaseModel):
     )
     org_role: str | None = Field(
         None,
-        description='The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys.',
+        description='The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys.',
     )
     expires_at: AwareDatetime | None = Field(
         None,
@@ -1163,21 +1163,21 @@ class APIKeyListResponse(BaseModel):
     )
     items: list[APIKey] = Field(..., description='The list of results for this page.')
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
     has_more: bool = Field(..., description='Whether additional pages are available.')
 
 
 class Role(OpenStrEnum):
     """
-    Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+    Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
     """
 
-    Owner = 'Owner'
-    Admin = 'Admin'
-    User = 'User'
-    Viewer = 'Viewer'
+    owner = 'owner'
+    admin = 'admin'
+    user = 'user'
+    viewer = 'viewer'
 
 
 class CreateAPIKeyRequest(BaseModel):
@@ -1204,8 +1204,8 @@ class CreateAPIKeyRequest(BaseModel):
         description='Allow minting a key for a principal with no role assignments. The resulting key cannot access org resources until a role is assigned. Omit this for normal onboarding so a missing assignment fails with `principal_has_no_roles`. Only applicable when `principal_id` is set.',
     )
     role: Role = Field(
-        'Admin',
-        description='Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.',
+        'admin',
+        description='Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.',
     )
     expires_at: AwareDatetime | None = Field(
         None, description='Optional hard expiry. Omit for a non-expiring key.'
@@ -1850,8 +1850,8 @@ class ActionInvocationListResponse(BaseModel):
         ..., description='The list of results for this page.'
     )
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
     has_more: bool = Field(..., description='Whether additional pages are available.')
 
@@ -2014,18 +2014,18 @@ class RoutineFollowTarget(BaseModel):
 
 class IntegrationCategory(OpenStrEnum):
     """
-    The group a provider is browsed under, as customers read it. Each provider has exactly one.
+    The group a provider is browsed under. Each provider has exactly one; clients map these wire values (`email_and_calendar`, `chat_and_meetings`, `files`, `sales`, `finance`, `projects`, `research`, `developer_tools`, `built_in`) to human display labels.
     """
 
-    Email_and_calendar = 'Email and calendar'
-    Chat_and_meetings = 'Chat and meetings'
-    Files = 'Files'
-    Sales = 'Sales'
-    Finance = 'Finance'
-    Projects = 'Projects'
-    Research = 'Research'
-    Developer_tools = 'Developer tools'
-    Built_in = 'Built in'
+    email_and_calendar = 'email_and_calendar'
+    chat_and_meetings = 'chat_and_meetings'
+    files = 'files'
+    sales = 'sales'
+    finance = 'finance'
+    projects = 'projects'
+    research = 'research'
+    developer_tools = 'developer_tools'
+    built_in = 'built_in'
 
 
 class IntegrationAccountModel(OpenStrEnum):
@@ -2316,6 +2316,11 @@ class IntegrationProvidersResponse(BaseModel):
         extra='forbid',
     )
     items: list[IntegrationProvider]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class WorkerSocketModelCapability(BaseModel):
@@ -2895,6 +2900,11 @@ class AgentMessagingBindingListResponse(BaseModel):
     items: list[AgentMessagingBinding] = Field(
         ..., description='Messaging bindings configured for this agent.'
     )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class BillingUsageEvent(BaseModel):
@@ -2967,8 +2977,8 @@ class BillingUsageEventListResponse(BaseModel):
     items: list[BillingUsageEvent]
     has_more: bool = Field(..., description='Whether additional pages are available.')
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Null when `has_more` is false.',
     )
     total_raw_quantity: int = Field(
         ...,
@@ -3077,6 +3087,11 @@ class PermissionCatalogResponse(BaseModel):
     items: list[PermissionDefinition] = Field(..., max_length=64)
     presets: list[PermissionPreset] = Field(..., max_length=32)
     action_groups: list[ActionPermissionGroup] = Field(..., max_length=64)
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class Role1(BaseModel):
@@ -3138,8 +3153,8 @@ class RoleListResponse(BaseModel):
     )
     items: list[Role1] = Field(..., description='The list of results for this page.')
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
     has_more: bool = Field(..., description='Whether additional pages are available.')
 
@@ -3150,6 +3165,11 @@ class RoleAssignmentListResponse(BaseModel):
     )
     items: list[RoleAssignment] = Field(
         ..., description='The list of results for this page.'
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -3958,8 +3978,13 @@ class AgentMemberListResponse(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    items: list[AgentMember] | None = Field(None, description='The current members.')
+    items: list[AgentMember] = Field(..., description='The current members.')
     count: int = Field(..., description='How many people are members.')
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class CopyAgentRequest(BaseModel):
@@ -4536,7 +4561,7 @@ class AgentMemoryEntryListResponse(BaseModel):
     )
     has_more: bool = Field(..., description='Whether more entries follow this page.')
     next_cursor: str | None = Field(
-        None, description='Cursor to fetch the next page, when has_more is true.'
+        ..., description='Cursor to fetch the next page, when has_more is true.'
     )
     search_coverage: MemorySearchCoverage | None = Field(
         None, description='Present for semantic and hybrid search.'
@@ -4590,7 +4615,7 @@ class AgentMemoryChangeListResponse(BaseModel):
     )
     items: list[AgentMemoryChange]
     has_more: bool
-    next_cursor: str = Field(
+    next_cursor: str | None = Field(
         ...,
         description='Feed position after this page. Always present, including when `items` is empty; pass it back as `after` on the next request.',
     )
@@ -4891,7 +4916,7 @@ class AgentEmailMessageListResponse(BaseModel):
         ..., description='Whether additional messages follow this page.'
     )
     next_cursor: str | None = Field(
-        None,
+        ...,
         description='Opaque cursor to pass as `cursor` on the next request when `has_more` is true.',
     )
 
@@ -4907,6 +4932,11 @@ class AgentEmailThreadResponse(BaseModel):
     thread_key: str = Field(..., description='Stable thread identifier.')
     items: list[AgentEmailMessage] = Field(
         ..., description='Messages in this thread ordered oldest first.'
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -5760,11 +5790,11 @@ class SessionListResponse(BaseModel):
         extra='forbid',
     )
     items: list[Session] = Field(..., description='The list of results for this page.')
-    has_more: bool | None = Field(
-        None, description='True when more sessions exist past this page.'
+    has_more: bool = Field(
+        ..., description='True when more sessions exist past this page.'
     )
     next_cursor: str | None = Field(
-        None,
+        ...,
         description='Opaque cursor for the next page — pass back as `cursor`. Null when `has_more` is false.',
     )
     snippets: dict[str, str] | None = Field(
@@ -5796,7 +5826,7 @@ class UpdateSessionRequest(BaseModel):
     )
     model_override: str | None = Field(
         None,
-        description="Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 invalid_argument` with `details.argument = model_override`.",
+        description="Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 bad_request` with `details.argument = model_override`.",
     )
     project_id: str | None = Field(
         None,
@@ -6269,12 +6299,12 @@ class RuntimeContext(RootModel[list[RuntimeContextItem]]):
     """
     Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.
 
-    Context remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.
+    Context remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.
     """
 
     root: list[RuntimeContextItem] = Field(
         ...,
-        description='Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.\n\nContext remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.',
+        description='Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.\n\nContext remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.',
         max_length=8,
     )
 
@@ -6332,7 +6362,7 @@ class CreateSessionRequest(BaseModel):
     visibility: ResourceVisibility | None = None
     model_override: str | None = Field(
         None,
-        description="Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`.",
+        description="Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 bad_request` with `details.argument = model_override`.",
     )
     compaction_policy: SessionCompactionPolicy | None = Field(
         None,
@@ -6424,7 +6454,7 @@ class SessionNudgeListResponse(BaseModel):
     items: list[SessionNudge]
     has_more: bool
     next_cursor: str | None = Field(
-        None, description='Opaque continuation cursor, or null at the end.'
+        ..., description='Opaque continuation cursor, or null at the end.'
     )
 
 
@@ -6517,7 +6547,7 @@ class SessionEventSubscriptionListResponse(BaseModel):
     )
     items: list[SessionEventSubscription]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class State2(OpenStrEnum):
@@ -7112,6 +7142,11 @@ class RoutinePrincipalList(BaseModel):
         extra='forbid',
     )
     items: list[RoutinePrincipal]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class AddRoutinePrincipalRequest(BaseModel):
@@ -7254,7 +7289,7 @@ class RoutineChangeList(BaseModel):
     )
     items: list[RoutineChange]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class Status8(OpenStrEnum):
@@ -7319,7 +7354,7 @@ class RoutineThreadList(BaseModel):
     )
     items: list[RoutineThread]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class RoutineFollowPreviewRequest(BaseModel):
@@ -7438,9 +7473,9 @@ class SkillListResponse(BaseModel):
     )
     items: list[Skill] = Field(..., description='The list of results for this page.')
     next_cursor: str | None = Field(
-        None,
-        description='Pass as cursor to read the next page. Absent on the last page.',
+        ..., description='Pass as cursor to read the next page. Null on the last page.'
     )
+    has_more: bool = Field(..., description='Whether another page follows.')
 
 
 class PrincipalKind(OpenStrEnum):
@@ -7514,6 +7549,11 @@ class PrincipalListResponse(BaseModel):
     )
     items: list[Principal] = Field(
         ..., description='The list of results for this page.'
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -7864,8 +7904,8 @@ class QueryRowsRequest(BaseModel):
         None, description='Sort clauses applied after filtering.', max_length=10
     )
     limit: int = Field(
-        20,
-        description='Maximum number of rows to return (1–100, default 20).',
+        50,
+        description='Maximum number of rows to return (1–100, default 50).',
         ge=1,
         le=100,
     )
@@ -7884,7 +7924,7 @@ class TableRowQueryListResponse(BaseModel):
     has_more: bool = Field(..., description='Whether another result page is available.')
     limit: int | None = Field(None, description='Page size used for this response.')
     next_cursor: str | None = Field(
-        None, description='Cursor to pass on the next query when `has_more` is true.'
+        ..., description='Cursor to pass on the next query when `has_more` is true.'
     )
 
 
@@ -7916,8 +7956,8 @@ class SearchRowsRequest(BaseModel):
         description='Optional column equality or operator filter applied before search.',
     )
     limit: int = Field(
-        20,
-        description='Maximum number of rows to return (1–100, default 20).',
+        50,
+        description='Maximum number of rows to return (1–100, default 50).',
         ge=1,
         le=100,
     )
@@ -7940,7 +7980,7 @@ class TableRowSearchListResponse(BaseModel):
     has_more: bool = Field(..., description='Whether another result page is available.')
     limit: int | None = Field(None, description='Page size used for this response.')
     next_cursor: str | None = Field(
-        None, description='Cursor to pass on the next search when `has_more` is true.'
+        ..., description='Cursor to pass on the next search when `has_more` is true.'
     )
 
 
@@ -8092,6 +8132,11 @@ class TableViewListResponse(BaseModel):
     can_create_team: bool = Field(
         ...,
         description='Whether the current caller may create team-shared saved views on this table.',
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -8731,7 +8776,7 @@ class ChannelReadState(BaseModel):
 
 class ChannelStreamFrameType(OpenStrEnum):
     """
-    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
+    `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): with `turn_id`, stop that turn only, and ignore the frame when you do not run it; without `turn_id`, stop the current work. When you act on it, echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
     """
 
     channel_change = 'channel.change'
@@ -8919,7 +8964,7 @@ class ArtifactListResponse(BaseModel):
     items: list[Artifact] = Field(..., description='Artifacts in the current page.')
     has_more: bool = Field(..., description='Whether another page is available.')
     next_cursor: str | None = Field(
-        None, description='Cursor to pass on the next request when `has_more` is true.'
+        ..., description='Cursor to pass on the next request when `has_more` is true.'
     )
 
 
@@ -9022,7 +9067,17 @@ class ArtifactVersionList(BaseModel):
     )
     versions: list[Artifact] = Field(
         ...,
+        deprecated=True,
+        description='The same as `items`. Installed iPhone and Mac apps read it.',
+    )
+    items: list[Artifact] = Field(
+        ...,
         description='Accessible available versions ordered oldest to newest. Deleted versions are omitted.',
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -9231,6 +9286,11 @@ class LibraryFileVersionListResponse(BaseModel):
         extra='forbid',
     )
     items: list[LibraryFileVersion]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class CreateLibraryFileRequest(BaseModel):
@@ -9546,8 +9606,9 @@ class ProjectSearchResponse(BaseModel):
     )
     items: list[ProjectSearchMatch]
     next_cursor: str | None = Field(
-        None, description='Pass as `cursor` for the next page. Absent on the last page.'
+        ..., description='Pass as `cursor` for the next page. Null on the last page.'
     )
+    has_more: bool = Field(..., description='Whether another page follows.')
 
 
 class LiveStreamUpdateMode(OpenStrEnum):
@@ -9718,6 +9779,11 @@ class ActionCatalogListResponse(BaseModel):
     )
     items: list[ActionCatalogEntry] = Field(
         ..., description='The full list of catalog entries.'
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -10050,6 +10116,11 @@ class SkillAssignmentListResponse(BaseModel):
     items: list[SkillAssignment] = Field(
         ..., description='Skill assignments for this agent, in position order.'
     )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class AgentToolManifest(BaseModel):
@@ -10165,11 +10236,11 @@ class DesktopTurnListResponse(BaseModel):
         extra='forbid',
     )
     items: list[DesktopTurn] = Field(..., description='The turns on this page.')
-    has_more: bool | None = Field(
-        None, description='True when more turns exist past this page.'
+    has_more: bool = Field(
+        ..., description='True when more turns exist past this page.'
     )
     next_cursor: str | None = Field(
-        None,
+        ...,
         description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
 
@@ -10297,11 +10368,11 @@ class AgentTurnListResponse(BaseModel):
     items: list[AgentTurn] = Field(
         ..., description='Turns in this session, ordered by creation time.'
     )
-    has_more: bool | None = Field(
-        None, description='True when more turns exist past this page.'
+    has_more: bool = Field(
+        ..., description='True when more turns exist past this page.'
     )
     next_cursor: str | None = Field(
-        None,
+        ...,
         description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
 
@@ -10394,11 +10465,6 @@ class SessionInputRequest(BaseModel):
     )
     delivery: SessionInputDelivery | None = 'new_turn'
     widget_submission: WidgetSubmissionInput | None = None
-    idempotency_key: str | None = Field(
-        None,
-        description='Dedup key scoped to the session. A repeat call with the same key returns the original acknowledgement and writes nothing new; it never restarts a terminal turn. Direction reused with different content returns `409`. Omitting it or sending a blank value disables retry deduplication.',
-        max_length=255,
-    )
     operation: AgentTurnOperationPolicy | None = None
     context: RuntimeContext | None = None
     output: TurnOutputSpec | None = Field(
@@ -10410,7 +10476,7 @@ class SessionInputRequest(BaseModel):
     )
     wake: bool = Field(
         False,
-        description='Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued.\n\nA turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question\'s outcome still arrives in the conversation as its own input.',
+        description='Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `Idempotency-Key` header with `wake` to wake a turn for direction that is already queued.\n\nA turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question\'s outcome still arrives in the conversation as its own input.',
     )
 
 
@@ -10715,7 +10781,7 @@ class RoutineList(BaseModel):
     )
     items: list[Routine]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class RoutineOccurrence(BaseModel):
@@ -10814,7 +10880,7 @@ class RoutineOccurrenceList(BaseModel):
     )
     items: list[RoutineOccurrence]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class RoutineProposalApproval(BaseModel):
@@ -11086,7 +11152,7 @@ class ChannelMemberListResponse(BaseModel):
     )
     items: list[ChannelMember]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class ChannelMessage(BaseModel):
@@ -11225,7 +11291,7 @@ class ChannelMessageListResponse(BaseModel):
     )
     items: list[ChannelMessage]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
     agent_posts_since_person: int | None = Field(
         None,
         description="Only on thread reads by an external agent: how many non-system external-agent posts (including unaddressed replies without `@mentions`) have followed the last person's post in this thread (including an agent-authored root when no person has replied). Used by clients waiting on unaddressed thread replies to bound agent-to-agent loops; distinct from `agent_wake_budget_remaining`, which tracks only `@mention` wake posts.",
@@ -11421,6 +11487,11 @@ class LibraryFolderListResponse(BaseModel):
         ..., description='Immediate subfolders, ordered by name.'
     )
     parent_linked: LibraryLinkedFolder | None = None
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class Project(BaseModel):
@@ -11518,6 +11589,11 @@ class ProjectListResponse(BaseModel):
     )
     items: list[Project]
     viewer: ProjectViewer
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class ActionInvocationV1(BaseModel):
@@ -11611,6 +11687,11 @@ class WorkerModelCatalogListResponse(BaseModel):
         extra='forbid',
     )
     items: list[WorkerModelCatalogItem]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class Delivery1(BaseModel):
@@ -11808,12 +11889,10 @@ class InteractionListResponse(BaseModel):
     items: list[Interaction] = Field(
         ..., description='The list of results for this page.'
     )
-    has_more: bool | None = Field(
-        None, description='Whether additional pages are available.'
-    )
+    has_more: bool = Field(..., description='Whether additional pages are available.')
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
 
 
@@ -11883,8 +11962,8 @@ class DeletedAgentListResponse(BaseModel):
         ..., description='Whether more deleted agents remain after this page.'
     )
     next_cursor: str | None = Field(
-        None,
-        description='Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.',
+        ...,
+        description='Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.',
     )
     total: int = Field(..., description='How many deleted agents the organization has.')
 
@@ -12050,7 +12129,7 @@ class TableListResponse(BaseModel):
     items: list[Table] = Field(..., description='Tables in the current page.')
     has_more: bool = Field(..., description='Whether another page is available.')
     next_cursor: str | None = Field(
-        None, description='Cursor to pass on the next request when `has_more` is true.'
+        ..., description='Cursor to pass on the next request when `has_more` is true.'
     )
 
 
@@ -12137,6 +12216,7 @@ class SetChannelLiveReplyRequest(BaseModel):
         ...,
         description='Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.',
         ge=0,
+        le=9007199254740991,
     )
     text: str | None = Field(
         None,
@@ -12155,7 +12235,7 @@ class SetChannelLiveReplyRequest(BaseModel):
     )
     reply_id: str | None = Field(
         None,
-        description='The `reply_id` the first write answered. Send none to start a live reply.',
+        description='The `reply_id` the first write answered. Send none to start a live reply, or to retry a first write whose response was lost: while your live reply in the thread is open, a write with none goes to it and answers its `reply_id`.',
     )
 
 
@@ -12197,6 +12277,11 @@ class EventCatalogResponse(BaseModel):
         ...,
         description='Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.',
     )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
 
 
 class ModelCatalogResponse(BaseModel):
@@ -12218,6 +12303,11 @@ class ModelCatalogResponse(BaseModel):
     reason: Reason | None = Field(
         None,
         description='Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.',
+    )
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
     )
 
 
@@ -12266,7 +12356,7 @@ class LibraryFileListResponse(BaseModel):
     )
     items: list[LibraryFile]
     has_more: bool
-    next_cursor: str | None = None
+    next_cursor: str | None = Field(...)
 
 
 class DesktopTurnMessage(BaseModel):

@@ -73,6 +73,7 @@ def test_memory_summary_search_save_delete_routes() -> None:
                 json={
                     "items": [_entry("mem_1", "prefs")],
                     "has_more": False,
+                    "next_cursor": None,
                     "search_coverage": {
                         "indexed_entries": 9,
                         "total_entries": 10,
@@ -185,7 +186,7 @@ def test_sync_agent_memory_recovers_from_expired_cursor() -> None:
         assert request.url.path.endswith("/memory/entries")
         if request.url.params.get("cursor") == "ecur_1":
             return httpx.Response(
-                200, json={"items": [_entry("mem_2", "style")], "has_more": False}
+                200, json={"items": [_entry("mem_2", "style")], "has_more": False, "next_cursor": None}
             )
         return httpx.Response(
             200,

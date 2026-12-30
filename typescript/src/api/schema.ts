@@ -865,7 +865,7 @@ export interface paths {
         };
         /**
          * Get an agent inbox thread
-         * @description Returns all messages belonging to one email conversation thread in chronological order (oldest first), combining inbound emails and outbound agent replies.
+         * @description One page of an email thread, inbound emails and the agent's replies together, oldest first. The first page holds the newest messages, and each next page holds the ones before those.
          */
         get: operations["getAgentInboxThread"];
         put?: never;
@@ -1509,7 +1509,7 @@ export interface paths {
          *     block must be `text`, and the turn-only fields (`operation`,
          *     `context`, `output`) are refused.
          *
-         *     The response is always `202 Accepted` with JSON. When it reports `delivery: new_turn`, follow the turn on `GET .../transcript/stream?cursor=<resume_cursor>`; the turn keeps running if the caller disconnects. A repeated call with the same `idempotency_key` returns the original acknowledgement without writing new input. Requires the `mobius.resource.use` permission (or the agent's own backing principal).
+         *     The response is always `202 Accepted` with JSON. When it reports `delivery: new_turn`, follow the turn on `GET .../transcript/stream?cursor=<resume_cursor>`; the turn keeps running if the caller disconnects. A repeated call with the same `Idempotency-Key` header returns the original acknowledgement without writing new input. Requires the `mobius.resource.use` permission (or the agent's own backing principal).
          */
         post: operations["sendSessionInput"];
         delete?: never;
@@ -2616,6 +2616,8 @@ export interface paths {
          * Set your live reply in a thread
          * @description Shows your work in a thread while you do it: text, a status line, and steps, which every reader of the channel sees live. Send the whole state each time, with a `revision`; a write whose revision is not higher than the last one changes nothing. You have at most one live reply in a thread. The first write starts it and answers its `reply_id`; send that back with each later write.
          *
+         *     If the response to the first write is lost, send the write again with the same `revision` and no `reply_id`. If your live reply is open, the response has its `reply_id` and nothing changes. A higher `revision` with no `reply_id` updates the open live reply; it does not start a second one. If none is open, because the first write never arrived or the live reply has ended, the write starts one.
+         *
          *     Your next post in the thread (`createChannelMessage` with `thread_root_id`) takes the live reply's place. `deleteChannelLiveReply` removes it. A live reply with no write for 10 minutes disappears.
          *
          *     You need posting access: you are a member of the channel, and `thread_root_id` is a top-level message of it, your own included. Mobius tokens in the text, status, and steps are redacted.
@@ -2737,7 +2739,7 @@ export interface paths {
          * Create a channel message
          * @description Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads `@handles` out of the text for connected external agents (`agent_wakes`) and, on an external agent's post, for active human members of the channel (`mentions` and `notified_people`), rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither. An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`) and lifts a Stop on it.
          *
-         *     To retry safely after a lost connection, send an `Idempotency-Key`, and send the same key and body again. The message is posted once and nobody is notified twice. A repeat answers 200 with the message as it is now, edited or deleted included; a repeat sent while the first request runs waits for it. The same key with another body, thread, or channel is `409 idempotency_key_reused`. A repeat has no `notified_people` and no `unresolved_mentions`, because Mobius does not store them. A request that was refused does not use up its key. `503 idempotency_unavailable` means that nothing was posted, because the server cannot use keys at the moment: send the same request later.
+         *     To retry safely after a lost connection, send an `Idempotency-Key`, and send the same key and body again. The message is posted once and nobody is notified twice. A repeat answers 200 with the message as it is now, edited or deleted included; a repeat sent while the first request runs waits for it. The same key with another body, thread, or channel is `409 idempotency_key_reused`. A repeat has no `notified_people` and no `unresolved_mentions`, because Mobius does not store them. A request that was refused does not use up its key. `503 service_unavailable` means that nothing was posted, because the server cannot use keys at the moment: send the same request later.
          */
         post: operations["createChannelMessage"];
         delete?: never;
@@ -2953,7 +2955,7 @@ export interface paths {
          *     `tool` or `input`. Nothing changed. Settle the open request, or
          *     send the status without `prompt`. Do not send the same body
          *     again.
-         *     - `503 prompts_unavailable`: this server has no store for prompts,
+         *     - `503 service_unavailable`: this server has no store for prompts,
          *     and the status was not stored. Send the status without `prompt`,
          *     and answer the call on the machine.
          *
@@ -3484,7 +3486,7 @@ export interface components {
         ErrorResponse: {
             /** @description Error detail. */
             error: {
-                /** @description Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family. */
+                /** @description Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, `internal_error`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `forbidden` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family. */
                 code: string;
                 /** @description Human-readable error message */
                 message: string;
@@ -3739,10 +3741,10 @@ export interface components {
          */
         ToolApprovalMode: "never" | "destructive" | "writes";
         /**
-         * @description The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+         * @description The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`.
          * @enum {string}
          */
-        AgentRole: "Viewer" | "User" | "Admin";
+        AgentRole: "viewer" | "user" | "admin";
         /**
          * @description Reasoning-effort level for a turn, lowest (`low`) to highest (`max`). Higher effort spends more tokens on reasoning, improving quality on hard tasks at the cost of latency and credits. Levels above what the resolved model supports are clamped down. Set on an agent it is the default; set on a session it overrides the agent default. `inherit` (or omitting the field) defers to the layer below — the agent default for a session, or the provider's own default when nothing sets a level.
          * @enum {string}
@@ -3880,8 +3882,8 @@ export interface components {
             items: components["schemas"]["Agent"][];
             /** @description Whether more matching agents remain after this page. */
             has_more: boolean;
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
         };
         /**
          * @description Durable conversation session status: `active`, `archived`, or `deleted`.
@@ -4130,7 +4132,7 @@ export interface components {
             principal_id: string;
             /** @description Optional role whose permissions cap this key below its principal's full grants. */
             scope_role_id?: string;
-            /** @description The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys. */
+            /** @description The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys. */
             org_role?: string;
             /**
              * Format: date-time
@@ -4181,7 +4183,7 @@ export interface components {
             principal_id: string;
             /** @description Optional role whose permissions cap this key below its principal's full grants. */
             scope_role_id?: string;
-            /** @description The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys. */
+            /** @description The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys. */
             org_role?: string;
             /**
              * Format: date-time
@@ -4229,8 +4231,8 @@ export interface components {
         APIKeyListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["APIKey"][];
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
             /** @description Whether additional pages are available. */
             has_more: boolean;
         };
@@ -4257,11 +4259,11 @@ export interface components {
              */
             allow_unassigned_principal?: boolean;
             /**
-             * @description Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
-             * @default Admin
+             * @description Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+             * @default admin
              * @enum {string}
              */
-            role?: "Owner" | "Admin" | "User" | "Viewer";
+            role?: "owner" | "admin" | "user" | "viewer";
             /**
              * Format: date-time
              * @description Optional hard expiry. Omit for a non-expiring key.
@@ -4650,6 +4652,10 @@ export interface components {
         ActionCatalogListResponse: {
             /** @description The full list of catalog entries. */
             items: components["schemas"]["ActionCatalogEntry"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Request body for user-driven action invocation. */
         InvokeActionRequest: {
@@ -4794,8 +4800,8 @@ export interface components {
         ActionInvocationListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["ActionInvocationEntry"][];
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
             /** @description Whether additional pages are available. */
             has_more: boolean;
         };
@@ -4805,6 +4811,10 @@ export interface components {
             items: components["schemas"]["EventCatalogSource"][];
             /** @description Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one. */
             reserved_prefixes: components["schemas"]["EventCatalogReservedPrefix"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description One event source rooted at a top-level dotted prefix. Integration sources are open-set (any `<prefix>.<resource>.<event>` matches); `event_types` lists the currently-active, documented members. */
         EventCatalogSource: {
@@ -4892,6 +4902,10 @@ export interface components {
              * @enum {string}
              */
             reason?: "platform_funding_denied" | "credentials_unavailable";
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Available model choices for one provider. */
         ModelProviderGroup: {
@@ -4963,6 +4977,10 @@ export interface components {
         /** @description Local LLM models advertised by online org workers. */
         WorkerModelCatalogListResponse: {
             items: components["schemas"]["WorkerModelCatalogItem"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description One exact local model route available through online workers. */
         WorkerModelCatalogItem: {
@@ -4995,10 +5013,10 @@ export interface components {
             default_for?: string[];
         };
         /**
-         * @description The group a provider is browsed under, as customers read it. Each provider has exactly one.
+         * @description The group a provider is browsed under. Each provider has exactly one; clients map these wire values (`email_and_calendar`, `chat_and_meetings`, `files`, `sales`, `finance`, `projects`, `research`, `developer_tools`, `built_in`) to human display labels.
          * @enum {string}
          */
-        IntegrationCategory: "Email and calendar" | "Chat and meetings" | "Files" | "Sales" | "Finance" | "Projects" | "Research" | "Developer tools" | "Built in";
+        IntegrationCategory: "email_and_calendar" | "chat_and_meetings" | "files" | "sales" | "finance" | "projects" | "research" | "developer_tools" | "built_in";
         /**
          * @description What one connection to a provider represents.
          *
@@ -5148,6 +5166,10 @@ export interface components {
         /** @description Integration providers and capabilities available to an org. */
         IntegrationProvidersResponse: {
             items: components["schemas"]["IntegrationProvider"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         WorkerSocketModelCapability: {
             /** @description LLM provider identifier, such as `ollama`. */
@@ -5478,6 +5500,10 @@ export interface components {
         AgentMessagingBindingListResponse: {
             /** @description Messaging bindings configured for this agent. */
             items: components["schemas"]["AgentMessagingBinding"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         BillingUsageEvent: {
             id: string;
@@ -5537,8 +5563,8 @@ export interface components {
             items: components["schemas"]["BillingUsageEvent"][];
             /** @description Whether additional pages are available. */
             has_more: boolean;
-            /** @description Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Null when `has_more` is false. */
+            next_cursor: string | null;
             /**
              * Format: int64
              * @description Total raw quantity for the complete filtered result set before cursor pagination; not a page-local sum.
@@ -5594,6 +5620,10 @@ export interface components {
             items: components["schemas"]["PermissionDefinition"][];
             presets: components["schemas"]["PermissionPreset"][];
             action_groups: components["schemas"]["ActionPermissionGroup"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Named bundle of permissions assignable to human or machine principals. Roles let admins grant agent, org, and integration capabilities consistently without editing every user individually. */
         Role: {
@@ -5640,14 +5670,18 @@ export interface components {
         RoleListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["Role"][];
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
             /** @description Whether additional pages are available. */
             has_more: boolean;
         };
         RoleAssignmentListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["RoleAssignment"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         CreateRoleRequest: {
             /** @description Unique name within the org. */
@@ -6169,9 +6203,9 @@ export interface components {
             /** @description The list of results for this page. */
             items: components["schemas"]["Interaction"][];
             /** @description Whether additional pages are available. */
-            has_more?: boolean;
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            has_more: boolean;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
         };
         /** @description Creates an interaction. `consumer` names what is waiting on its resolution; when omitted, completion records the response and nothing else acts on it. */
         CreateInteractionRequest: {
@@ -6255,9 +6289,13 @@ export interface components {
         };
         AgentMemberListResponse: {
             /** @description The current members. */
-            items?: components["schemas"]["AgentMember"][];
+            items: components["schemas"]["AgentMember"][];
             /** @description How many people are members. */
             count: number;
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         CopyAgentRequest: {
             name: string;
@@ -6294,8 +6332,8 @@ export interface components {
             items: components["schemas"]["DeletedAgent"][];
             /** @description Whether more deleted agents remain after this page. */
             has_more: boolean;
-            /** @description Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false. */
-            next_cursor?: string;
+            /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
+            next_cursor: string | null;
             /** @description How many deleted agents the organization has. */
             total: number;
         };
@@ -6435,6 +6473,10 @@ export interface components {
         SkillAssignmentListResponse: {
             /** @description Skill assignments for this agent, in position order. */
             items: components["schemas"]["SkillAssignment"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Skill metadata included in a resolved agent tool manifest. Full instructions are loaded at runtime through the invoke_skill tool. */
         SkillManifestEntry: {
@@ -6680,7 +6722,7 @@ export interface components {
             /** @description Whether more entries follow this page. */
             has_more: boolean;
             /** @description Cursor to fetch the next page, when has_more is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
             /** @description Present for semantic and hybrid search. */
             search_coverage?: components["schemas"]["MemorySearchCoverage"];
         };
@@ -6710,7 +6752,7 @@ export interface components {
             items: components["schemas"]["AgentMemoryChange"][];
             has_more: boolean;
             /** @description Feed position after this page. Always present, including when `items` is empty; pass it back as `after` on the next request. */
-            next_cursor: string;
+            next_cursor: string | null;
         };
         /** @description Content and partition for a memory entry. The key comes from the path. */
         SaveAgentMemoryEntryRequest: {
@@ -6919,7 +6961,7 @@ export interface components {
             /** @description Whether additional messages follow this page. */
             has_more: boolean;
             /** @description Opaque cursor to pass as `cursor` on the next request when `has_more` is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         /** @description Chronological list of messages belonging to one email conversation thread. */
         AgentEmailThreadResponse: {
@@ -6927,6 +6969,10 @@ export interface components {
             thread_key: string;
             /** @description Messages in this thread ordered oldest first. */
             items: components["schemas"]["AgentEmailMessage"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Partial update to mutable triage fields on one stored agent email message. */
         UpdateAgentEmailMessageRequest: {
@@ -7093,9 +7139,9 @@ export interface components {
             /** @description The turns on this page. */
             items: components["schemas"]["DesktopTurn"][];
             /** @description True when more turns exist past this page. */
-            has_more?: boolean;
+            has_more: boolean;
             /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /**
          * @description What started a local turn. `operator`, the default: the owner typed a prompt. `background_result`: work that an earlier turn left running finished, and the CLI started a run with the result. `agent_message`: another agent's message started the run. `scheduled_task`: the CLI's own schedule started it. Mobius accepts other lowercase names of up to 64 characters.
@@ -7654,17 +7700,17 @@ export interface components {
             /** @description Turns in this session, ordered by creation time. */
             items: components["schemas"]["AgentTurn"][];
             /** @description True when more turns exist past this page. */
-            has_more?: boolean;
+            has_more: boolean;
             /** @description Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false. */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         SessionListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["Session"][];
             /** @description True when more sessions exist past this page. */
-            has_more?: boolean;
+            has_more: boolean;
             /** @description Opaque cursor for the next page — pass back as `cursor`. Null when `has_more` is false. */
-            next_cursor?: string | null;
+            next_cursor: string | null;
             /** @description Present when `q` is set. Maps a listed session id to a short piece of message text around a matched word, from the newest message that contains one. A session whose title alone matches has no entry. */
             snippets?: {
                 [key: string]: string;
@@ -7680,7 +7726,7 @@ export interface components {
             compaction_policy?: components["schemas"]["SessionCompactionPolicy"];
             /** @description Reasoning-effort override for this session. Send a level to override, or `inherit` to clear it and fall back to the agent default. Omit to leave the current value unchanged. */
             thinking_effort?: components["schemas"]["ThinkingEffort"];
-            /** @description Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 invalid_argument` with `details.argument = model_override`. */
+            /** @description Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 bad_request` with `details.argument = model_override`. */
             model_override?: string;
             /** @description Deprecated: chats do not move into or out of projects. Sending `project_id` on `updateSession` is refused with `409 conflict`. */
             project_id?: string;
@@ -8146,7 +8192,7 @@ export interface components {
         /**
          * @description Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.
          *
-         *     Context remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.
+         *     Context remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.
          */
         RuntimeContext: components["schemas"]["RuntimeContextItem"][];
         /** @description Attaches a structured-output contract to a turn. When present, Mobius exposes a reserved submit tool whose input schema is the schema below, validates the submission server-side, and a turn that never produces a schema-valid object fails with `error_type: output_schema_unsatisfied` instead of completing. Read the validated value from the completed turn's `output`. This is a per-turn contract, not agent identity, so it works with stored agents and may differ between turns of one session. */
@@ -8173,7 +8219,7 @@ export interface components {
             title?: string;
             owner?: components["schemas"]["ResourceOwner"];
             visibility?: components["schemas"]["ResourceVisibility"];
-            /** @description Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`. */
+            /** @description Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 bad_request` with `details.argument = model_override`. */
             model_override?: string;
             /** @description Per-session compaction overrides applied when the session is first created. Merged over the agent's default policy and server defaults. Ignored when an existing session is resolved. */
             compaction_policy?: components["schemas"]["SessionCompactionPolicy"];
@@ -8194,8 +8240,6 @@ export interface components {
             }[];
             delivery?: components["schemas"]["SessionInputDelivery"];
             widget_submission?: components["schemas"]["WidgetSubmissionInput"];
-            /** @description Dedup key scoped to the session. A repeat call with the same key returns the original acknowledgement and writes nothing new; it never restarts a terminal turn. Direction reused with different content returns `409`. Omitting it or sending a blank value disables retry deduplication. */
-            idempotency_key?: string;
             operation?: components["schemas"]["AgentTurnOperationPolicy"];
             context?: components["schemas"]["RuntimeContext"];
             /** @description Optional structured-output contract for this turn. Read the validated value from the completed turn's `output`. Only with `delivery: new_turn`. */
@@ -8205,7 +8249,7 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
-             * @description Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued.
+             * @description Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `Idempotency-Key` header with `wake` to wake a turn for direction that is already queued.
              *
              *     A turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question's outcome still arrives in the conversation as its own input.
              * @default false
@@ -8285,7 +8329,7 @@ export interface components {
             items: components["schemas"]["SessionNudge"][];
             has_more: boolean;
             /** @description Opaque continuation cursor, or null at the end. */
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** @description One OR branch. All populated fields in this object match together. */
         SessionEventSubscriptionFilter: {
@@ -8348,7 +8392,7 @@ export interface components {
         SessionEventSubscriptionListResponse: {
             items: components["schemas"]["SessionEventSubscription"][];
             has_more: boolean;
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /** @description Markdown-extraction state for an Office upload that requested conversion. */
         ArtifactConversionSummary: {
@@ -8743,6 +8787,10 @@ export interface components {
         };
         RoutinePrincipalList: {
             items: components["schemas"]["RoutinePrincipal"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         AddRoutinePrincipalRequest: {
             /** @description Confirm access to existing and future routine results and the selected manager powers. Required when inviting another person to private work. */
@@ -8971,7 +9019,7 @@ export interface components {
         RoutineList: {
             items: components["schemas"]["Routine"][];
             has_more: boolean;
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         /** @description One run of a routine, and the durable record of it. Status, outcome, error, credits, and timing all live here, so a run whose transcript is gone is still a complete row. */
         RoutineOccurrence: {
@@ -9071,12 +9119,12 @@ export interface components {
         RoutineChangeList: {
             items: components["schemas"]["RoutineChange"][];
             has_more: boolean;
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         RoutineOccurrenceList: {
             items: components["schemas"]["RoutineOccurrence"][];
             has_more: boolean;
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         RoutineProposal: {
             id: string;
@@ -9141,7 +9189,7 @@ export interface components {
         RoutineThreadList: {
             items: components["schemas"]["RoutineThread"][];
             has_more: boolean;
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         RoutineFollowPreviewRequest: {
             integration_event_id: string;
@@ -9229,8 +9277,10 @@ export interface components {
         SkillListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["Skill"][];
-            /** @description Pass as cursor to read the next page. Absent on the last page. */
-            next_cursor?: string;
+            /** @description Pass as cursor to read the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description Whether another page follows. */
+            has_more: boolean;
         };
         /**
          * @description Machine principal kind. `service` is the standalone user-facing API client identity. `agent` and `system` are internal backing identities for agent execution and platform-internal work. (Human principals are managed as organization members, not on this surface.)
@@ -9279,6 +9329,10 @@ export interface components {
         PrincipalListResponse: {
             /** @description The list of results for this page. */
             items: components["schemas"]["Principal"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         CreatePrincipalRequest: {
             /** @description Human-readable name for this principal. Immutable after creation. */
@@ -9537,7 +9591,7 @@ export interface components {
             /** @description Whether another page is available. */
             has_more: boolean;
             /** @description Cursor to pass on the next request when `has_more` is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         /** @description Point-in-time storage and indexing statistics for one table. */
         TableStats: {
@@ -9707,8 +9761,8 @@ export interface components {
                 order?: "asc" | "desc";
             }[];
             /**
-             * @description Maximum number of rows to return (1–100, default 20).
-             * @default 20
+             * @description Maximum number of rows to return (1–100, default 50).
+             * @default 50
              */
             limit?: number;
             /** @description Opaque cursor from a prior response. */
@@ -9723,7 +9777,7 @@ export interface components {
             /** @description Page size used for this response. */
             limit?: number;
             /** @description Cursor to pass on the next query when `has_more` is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         SearchRowsRequest: {
             /** @description Search query. In keyword and hybrid mode it uses the keyword syntax: words are all required, `"quoted words"` are a phrase, `OR` between two terms accepts either, and `-term` excludes. Punctuation splits words. See the operation description. */
@@ -9739,8 +9793,8 @@ export interface components {
                 [key: string]: unknown;
             };
             /**
-             * @description Maximum number of rows to return (1–100, default 20).
-             * @default 20
+             * @description Maximum number of rows to return (1–100, default 50).
+             * @default 50
              */
             limit?: number;
             /** @description Opaque cursor from a prior search response. */
@@ -9755,7 +9809,7 @@ export interface components {
             /** @description Page size used for this response. */
             limit?: number;
             /** @description Cursor to pass on the next search when `has_more` is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         BulkInsertRowsRequest: {
             /** @description Row data objects to validate and insert. */
@@ -9845,6 +9899,10 @@ export interface components {
             can_create_personal: boolean;
             /** @description Whether the current caller may create team-shared saved views on this table. */
             can_create_team: boolean;
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description Request body to create a saved filter and sort view on a table. */
         CreateTableViewRequest: {
@@ -10168,7 +10226,7 @@ export interface components {
         ChannelMemberListResponse: {
             items: components["schemas"]["ChannelMember"][];
             has_more: boolean;
-            next_cursor?: string | null;
+            next_cursor: string | null;
         };
         /**
          * @description What kind of principal wrote a message or holds a membership. An `external_agent` is an agent that a person runs outside Mobius, connected to the channel.
@@ -10332,7 +10390,7 @@ export interface components {
             status?: string;
             /** @description Every step so far, oldest first. Each `id` is 1 to 64 characters and unique in the list; each `label` is one line of 1 to 200 characters; each `state` is `running`, `done`, `failed`, or `stopped`. */
             steps?: components["schemas"]["ChannelLiveReplyStep"][];
-            /** @description The `reply_id` the first write answered. Send none to start a live reply. */
+            /** @description The `reply_id` the first write answered. Send none to start a live reply, or to retry a first write whose response was lost: while your live reply in the thread is open, a write with none goes to it and answers its `reply_id`. */
             reply_id?: string;
         };
         ChannelLiveReplyWrite: {
@@ -10356,7 +10414,7 @@ export interface components {
             root?: components["schemas"]["ChannelMessage"];
             items: components["schemas"]["ChannelMessage"][];
             has_more: boolean;
-            next_cursor?: string | null;
+            next_cursor: string | null;
             /** @description Only on thread reads by an external agent: how many non-system external-agent posts (including unaddressed replies without `@mentions`) have followed the last person's post in this thread (including an agent-authored root when no person has replied). Used by clients waiting on unaddressed thread replies to bound agent-to-agent loops; distinct from `agent_wake_budget_remaining`, which tracks only `@mention` wake posts. */
             agent_posts_since_person?: number;
         };
@@ -10462,7 +10520,7 @@ export interface components {
             unread_thread_mention_count?: number;
         };
         /**
-         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
+         * @description `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): with `turn_id`, stop that turn only, and ignore the frame when you do not run it; without `turn_id`, stop the current work. When you act on it, echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
          * @enum {string}
          */
         ChannelStreamFrameType: "channel.change" | "channel.typing" | "channel.read" | "channel.thread_read" | "channel.membership" | "channel.resync" | "stream.ready" | "stream.end" | "external_agent.status" | "agent.interrupt" | "agent.answer" | "external_agent.channels" | "channel.alert" | "live_reply.stop" | "agent.turn";
@@ -10619,7 +10677,7 @@ export interface components {
             /** @description Whether another page is available. */
             has_more: boolean;
             /** @description Cursor to pass on the next request when `has_more` is true. */
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         CreateArtifactRequest: {
             /**
@@ -10745,8 +10803,17 @@ export interface components {
             file_id?: string;
             /** @description The version the file serves: a restored earlier version, or else the newest listed one. Absent when no listed version is current. */
             current_id?: string;
-            /** @description Accessible available versions ordered oldest to newest. Deleted versions are omitted. */
+            /**
+             * @deprecated
+             * @description The same as `items`. Installed iPhone and Mac apps read it.
+             */
             versions: components["schemas"]["Artifact"][];
+            /** @description Accessible available versions ordered oldest to newest. Deleted versions are omitted. */
+            items: components["schemas"]["Artifact"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /**
          * @description Which section of the Library a file is in: `team`, `person`, `project`, or `channel`, a channel's files, which only the people who can read the channel see. `space` is never returned and every request that names it is refused; it stays listed for installed apps. Treat a section you do not know as a place you cannot open.
@@ -10922,7 +10989,7 @@ export interface components {
         LibraryFileListResponse: {
             items: components["schemas"]["LibraryFile"][];
             has_more: boolean;
-            next_cursor?: string;
+            next_cursor: string | null;
         };
         LibraryFileVersion: {
             artifact_id: string;
@@ -10944,6 +11011,10 @@ export interface components {
         };
         LibraryFileVersionListResponse: {
             items: components["schemas"]["LibraryFileVersion"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         CreateLibraryFileRequest: {
             /** @description Any version of the artifact to file. Its whole lineage is filed. */
@@ -11029,6 +11100,10 @@ export interface components {
             /** @description Immediate subfolders, ordered by name. */
             items: components["schemas"]["LibraryFolder"][];
             parent_linked?: components["schemas"]["LibraryLinkedFolder"];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /**
          * @example {
@@ -11201,6 +11276,10 @@ export interface components {
         ProjectListResponse: {
             items: components["schemas"]["Project"][];
             viewer: components["schemas"]["ProjectViewer"];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
         };
         /** @description What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work. */
         ProjectViewer: {
@@ -11249,8 +11328,10 @@ export interface components {
         };
         ProjectSearchResponse: {
             items: components["schemas"]["ProjectSearchMatch"][];
-            /** @description Pass as `cursor` for the next page. Absent on the last page. */
-            next_cursor?: string;
+            /** @description Pass as `cursor` for the next page. Null on the last page. */
+            next_cursor: string | null;
+            /** @description Whether another page follows. */
+            has_more: boolean;
         };
         /**
          * @description How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
@@ -11388,9 +11469,9 @@ export interface components {
         TurnIdParam: string;
         /** @description Action name as registered in the catalog. */
         ActionNameParam: string;
-        /** @description Cursor for pagination (opaque string from previous response) */
+        /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
         CursorParam: string;
-        /** @description Maximum number of items to return */
+        /** @description The most items to return in one page. A value above 100 gives 100. */
         LimitParam: number;
         /** @description Continuation cursor for sequence-ordered lists. Only include rows whose monotonic per-resource sequence is strictly greater than this value. Pass the `next_sequence` from the previous response to fetch the next page. */
         AfterSequenceParam: number;
@@ -11398,6 +11479,8 @@ export interface components {
         BeforeSequenceParam: number;
         /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
         OrderParam: "asc" | "desc";
+        /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+        IdempotencyKey: string;
         /** @description Organization ID. */
         OrgIDParam: string;
         /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
@@ -11463,9 +11546,9 @@ export interface operations {
     listAPIKeys: {
         parameters: {
             query?: {
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
@@ -11767,9 +11850,9 @@ export interface operations {
     listActionInvocations: {
         parameters: {
             query?: {
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Filter to invocations from a specific job. */
                 job_id?: string;
@@ -12130,9 +12213,9 @@ export interface operations {
                 charged_only?: boolean;
                 /** @description Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out. */
                 project_id?: string;
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
@@ -12184,9 +12267,9 @@ export interface operations {
     listRoles: {
         parameters: {
             query?: {
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
@@ -12230,6 +12313,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created role (`/v1/orgs/{org_id}/roles/{role_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -12337,6 +12422,10 @@ export interface operations {
                 principal_id?: string;
                 /** @description Filter to assignments for a specific role. */
                 role_id?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -12576,9 +12665,9 @@ export interface operations {
                 responded_by_me?: boolean;
                 /** @description Keeps only interactions the user responded to at or after this time. Requires responded_by_me=true; sent without it, the request fails with 400. */
                 responded_since?: string;
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -12642,6 +12731,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created interaction (`/v1/interactions/{interaction_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -12866,9 +12957,9 @@ export interface operations {
                 project_id?: string;
                 /** @description For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`. */
                 grant_connection_id?: string;
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -12928,6 +13019,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created agent (`/v1/agents/{agent_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -13064,9 +13157,9 @@ export interface operations {
     listDeletedAgents: {
         parameters: {
             query?: {
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -13128,7 +13221,12 @@ export interface operations {
     };
     listAgentMembers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Agent ID. */
@@ -13171,6 +13269,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the copied agent (`/v1/agents/{agent_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -13252,10 +13352,10 @@ export interface operations {
                 label?: string;
                 /** @description Optional keyword search matched across subject, sender, plain-text body, and triage notes. */
                 query?: string;
-                /** @description Maximum number of messages to return (1–50, default 20). */
-                limit?: number;
-                /** @description Opaque pagination cursor returned as `next_cursor` from the previous page. */
-                cursor?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -13383,8 +13483,10 @@ export interface operations {
             query?: {
                 /** @description Select gate-accepted emails (`accepted`, default), gate-suppressed emails (`filtered`), or both (`all`). */
                 gate?: components["schemas"]["AgentEmailGateFilter"];
-                /** @description Maximum number of thread messages to return (1–100, default 50). */
-                limit?: number;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -13414,7 +13516,12 @@ export interface operations {
     };
     listAgentMessagingBindings: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Agent ID. */
@@ -13485,7 +13592,12 @@ export interface operations {
     };
     listAgentSkillAssignments: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Agent ID. */
@@ -13615,9 +13727,9 @@ export interface operations {
                 search_mode?: components["schemas"]["MemorySearchMode"];
                 /** @description Optional filter to a single memory kind. */
                 kind?: components["schemas"]["MemoryKind"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -13649,7 +13761,7 @@ export interface operations {
             query?: {
                 /** @description Opaque cursor returned as `next_cursor` by the previous response. Omit on the first request to read retained changes oldest-first. When no retained changes exist, the empty response still returns a stable bootstrap cursor that observes future mutations. */
                 after?: string;
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -13837,9 +13949,9 @@ export interface operations {
             query?: {
                 /** @description Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished. */
                 status?: components["schemas"]["DesktopTurnStatus"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -13891,6 +14003,8 @@ export interface operations {
             /** @description The local turn, running */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created turn (`/v1/agents/{agent_id}/turns/{turn_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -14281,9 +14395,9 @@ export interface operations {
                 per_agent_limit?: number;
                 /** @description Keep only conversations that contain every word of this text somewhere in the title or in the person's or the assistant's message text. Tool calls and tool results are not searched. Case and accents are ignored, and a word of 3 or more characters also matches longer words that start with it. Uses the table search syntax: `OR` between two words accepts either, and a leading `-` excludes a word. Quoted words must all appear, in any order. A search with no word to find is a 400. The trimmed text must be 2 to 200 characters. Cannot be combined with `per_agent_limit`. With `q`, `limit` is capped at 20, and a search that runs too long is a 503 with code `search_timeout`. */
                 q?: string;
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -14321,9 +14435,20 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK */
+            /** @description Existing session resolved */
             200: {
                 headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            /** @description Session created */
+            201: {
+                headers: {
+                    /** @description Canonical URL of the created session (`/v1/sessions/{session_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -14449,8 +14574,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Optional retry key, scoped to this session and caller. An identical retry returns the original attachment. Reusing the key with different file bytes, filename, or MIME hint is rejected with a conflict. */
-                "Idempotency-Key"?: string;
+                /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Identifier of the conversation session. */
@@ -14504,7 +14629,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Artifact storage is unavailable (`artifact_storage_unavailable`). */
+            /** @description Artifact storage is unavailable (`service_unavailable`). */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -14559,7 +14684,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                "Idempotency-Key"?: string;
+                /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Identifier of the conversation session. */
@@ -14681,7 +14807,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
-            /** @description Artifact storage is unavailable (`artifact_storage_unavailable`). */
+            /** @description Artifact storage is unavailable (`service_unavailable`). */
             503: {
                 headers: {
                     [name: string]: unknown;
@@ -14701,7 +14827,7 @@ export interface operations {
                 before_sequence?: components["parameters"]["BeforeSequenceParam"];
                 /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
                 order?: components["parameters"]["OrderParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Set to `context` to include caller-supplied runtime context rows whose model-visible names begin with `app-`. Platform-owned runtime context remains hidden. */
                 include?: components["parameters"]["ContextIncludeParam"];
@@ -14734,7 +14860,10 @@ export interface operations {
     sendSessionInput: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
             path: {
                 /** @description Identifier of the conversation session. */
                 session_id: components["parameters"]["SessionIdParam"];
@@ -14781,9 +14910,9 @@ export interface operations {
                 ids?: string[];
                 /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
                 order?: components["parameters"]["OrderParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -14880,9 +15009,9 @@ export interface operations {
                 status?: components["schemas"]["SessionNudgeStatus"][];
                 /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
                 order?: components["parameters"]["OrderParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -14973,9 +15102,9 @@ export interface operations {
                 status?: components["schemas"]["SessionEventSubscriptionStatus"][];
                 /** @description Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from. */
                 order?: components["parameters"]["OrderParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -15089,7 +15218,7 @@ export interface operations {
                 cursor?: string;
                 /** @description Opaque fixed-cut continuation returned as next_page_token. */
                 page_token?: string;
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -15212,10 +15341,12 @@ export interface operations {
     listRoutineThreads: {
         parameters: {
             query?: {
-                limit?: number;
-                cursor?: string;
                 /** @description When true, returns only threads at their turn limit. They skip new events until a manager resumes them. */
                 paused?: boolean;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -15308,9 +15439,10 @@ export interface operations {
                 project_id?: string;
                 /** @description Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named. */
                 status?: components["schemas"]["RoutineStatus"][];
-                limit?: number;
-                /** @description next_cursor from the previous page. */
-                cursor?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path?: never;
@@ -15348,6 +15480,8 @@ export interface operations {
             /** @description Routine created. */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created routine (`/v1/routines/{routine_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15375,9 +15509,10 @@ export interface operations {
                 since?: string;
                 /** @description Only occurrences scheduled before this time. */
                 until?: string;
-                limit?: number;
-                /** @description next_cursor from the previous page. */
-                cursor?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -15465,14 +15600,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Routine cancelled. */
-            200: {
+            /** @description Routine deleted */
+            204: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": components["schemas"]["Routine"];
-                };
+                content?: never;
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
@@ -15533,9 +15666,10 @@ export interface operations {
     listRoutineChanges: {
         parameters: {
             query?: {
-                limit?: number;
-                /** @description next_cursor from the previous page. */
-                cursor?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -15682,7 +15816,12 @@ export interface operations {
     };
     listRoutinePrincipals: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 routine_id: components["parameters"]["RoutineID"];
@@ -15815,6 +15954,8 @@ export interface operations {
             /** @description Routine created. */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created routine (`/v1/routines/{routine_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15855,9 +15996,9 @@ export interface operations {
     listSkills: {
         parameters: {
             query?: {
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
                 /** @description List this project's skills instead of the organization's. */
                 project_id?: string;
@@ -15912,6 +16053,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created skill (`/v1/skills/{skill_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -15974,6 +16117,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the imported skill (`/v1/skills/{skill_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16105,8 +16250,10 @@ export interface operations {
                 kind?: components["schemas"]["PrincipalKind"];
                 /** @description Include disabled principals. By default only active ones are returned. */
                 include_disabled?: boolean;
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
             };
             header?: never;
             path: {
@@ -16150,6 +16297,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created principal (`/v1/orgs/{org_id}/principals/{principal_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16254,9 +16403,9 @@ export interface operations {
     listTables: {
         parameters: {
             query?: {
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
                 name?: components["parameters"]["TableNameQueryParam"];
@@ -16322,6 +16471,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created table (`/v1/tables/{table_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16548,6 +16699,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created row (`/v1/tables/{table_id}/rows/{row_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16761,6 +16914,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created row (`/v1/tables/{table_id}/rows/{row_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -16987,7 +17142,12 @@ export interface operations {
     };
     listTableViews: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Table ID. */
@@ -17086,6 +17246,8 @@ export interface operations {
             /** @description Created */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created view (`/v1/tables/{table_id}/views/{view_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -17338,7 +17500,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The live reply took the write, or already had a higher revision. */
+            /** @description The live reply took the write, or already had this revision or a higher one. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -17447,7 +17609,12 @@ export interface operations {
     };
     listChannelMembers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Channel ID. */
@@ -17478,6 +17645,10 @@ export interface operations {
                 query?: string;
                 /** @description The previous finder page's `next_cursor`. It is a message sequence written as a decimal string; send it as this integer. */
                 before?: number;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -17508,12 +17679,12 @@ export interface operations {
             query?: {
                 /** @description List the replies of this thread instead of top-level messages. */
                 thread_root_id?: string;
-                /** @description next_cursor from the previous page, for older messages. */
-                cursor?: string;
                 /** @description Return messages after this sequence number, oldest first. */
                 after_sequence?: number;
-                /** @description Most messages to return. */
-                limit?: number;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {
@@ -17543,8 +17714,8 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message. */
-                "Idempotency-Key"?: string;
+                /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path: {
                 /** @description Channel ID. */
@@ -18002,9 +18173,9 @@ export interface operations {
                 place?: components["parameters"]["LibraryPlaceParam"];
                 /** @description The project ID, when `place` is `project`. */
                 project_id?: components["parameters"]["LibraryProjectParam"];
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -18032,8 +18203,8 @@ export interface operations {
             header?: {
                 /** @description Active job lease token for worker-produced artifacts. */
                 "X-Mobius-Lease-Token"?: string;
-                /** @description Optional durable retry key, unique within the authenticated principal's org scope. */
-                "Idempotency-Key"?: string;
+                /** @description Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
             };
             path?: never;
             cookie?: never;
@@ -18056,6 +18227,8 @@ export interface operations {
             /** @description Artifact uploaded */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created artifact (`/v1/artifacts/{artifact_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -18226,7 +18399,12 @@ export interface operations {
     };
     listArtifactVersions: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description ID of the artifact */
@@ -18268,9 +18446,9 @@ export interface operations {
                 q?: string;
                 /** @description List the files in the trash instead of the active ones. Each carries `trashed_at`. */
                 trashed?: boolean;
-                /** @description Cursor for pagination (opaque string from previous response) */
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
                 cursor?: components["parameters"]["CursorParam"];
-                /** @description Maximum number of items to return */
+                /** @description The most items to return in one page. A value above 100 gives 100. */
                 limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
@@ -18308,6 +18486,8 @@ export interface operations {
             /** @description Filed */
             201: {
                 headers: {
+                    /** @description Canonical URL of the created library file (`/v1/library/files/{file_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -18431,7 +18611,12 @@ export interface operations {
     };
     listLibraryFileVersions: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
             header?: never;
             path: {
                 /** @description Library file ID (`file_...`), which is not an artifact ID. */
@@ -18526,6 +18711,10 @@ export interface operations {
                 place_id?: components["parameters"]["LibraryFolderPlaceIdParam"];
                 /** @description Folder whose children are listed. Omit for the top level. */
                 parent?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path?: never;
@@ -18664,6 +18853,8 @@ export interface operations {
             /** @description The copy */
             201: {
                 headers: {
+                    /** @description Canonical URL of the copied library file (`/v1/library/files/{file_id}`). */
+                    Location?: string;
                     [name: string]: unknown;
                 };
                 content: {
@@ -18714,6 +18905,10 @@ export interface operations {
                 include_closed?: boolean;
                 /** @description Only the projects of this type. */
                 type_id?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path?: never;
@@ -18768,10 +18963,10 @@ export interface operations {
                 mode?: "words" | "meaning";
                 /** @description The words to find. Quote words to find them together. */
                 q: string;
-                /** @description The most matches to return, up to 50. Defaults to 10. */
-                limit?: number;
-                /** @description The `next_cursor` of the previous page, with the same `q`. */
-                cursor?: string;
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
             };
             header?: never;
             path: {

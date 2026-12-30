@@ -28,8 +28,8 @@ func registerBillingCommands(app *cli.App) {
 			cli.String("api-key-id", "").Help("Filter to usage recorded for one API key."),
 			cli.Bool("charged-only", "").Help("Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage."),
 			cli.String("project-id", "").Help("Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out."),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {

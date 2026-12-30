@@ -23,10 +23,11 @@ type ListInteractionsOptions struct {
 	Limit        int
 }
 
-// ListPrincipalsOptions filters org machine principals.
+// ListPrincipalsOptions filters and paginates org machine principals.
 type ListPrincipalsOptions struct {
 	Kind            api.PrincipalKind
 	IncludeDisabled bool
+	Cursor          string
 	Limit           int
 }
 
@@ -66,7 +67,7 @@ func (c *Client) ListOrgPermissions(ctx context.Context) (*api.PermissionCatalog
 	return resp.JSON200, nil
 }
 
-// ListPrincipals returns org machine principals.
+// ListPrincipals returns a page of org machine principals.
 func (c *Client) ListPrincipals(ctx context.Context, opts *ListPrincipalsOptions) (*api.PrincipalListResponse, error) {
 	resp, err := c.ac.ListPrincipalsWithResponse(ctx, currentOrg, listPrincipalsParams(opts))
 	if err != nil {
@@ -186,16 +187,26 @@ func (c *Client) DeleteRole(ctx context.Context, id string) error {
 	return nil
 }
 
-// ListRoleAssignments returns org role assignments.
+// ListRoleAssignments lists every org role assignment that matches opts,
+// following pages until the server reports none left. opts may be nil.
 func (c *Client) ListRoleAssignments(ctx context.Context, opts *ListRoleAssignmentsOptions) (*api.RoleAssignmentListResponse, error) {
-	resp, err := c.ac.ListRoleAssignmentsWithResponse(ctx, currentOrg, listRoleAssignmentsParams(opts))
-	if err != nil {
-		return nil, fmt.Errorf("mobius: list role assignments: %w", err)
+	all := &api.RoleAssignmentListResponse{Items: []api.RoleAssignment{}}
+	params := listRoleAssignmentsParams(opts)
+	for {
+		resp, err := c.ac.ListRoleAssignmentsWithResponse(ctx, currentOrg, params)
+		if err != nil {
+			return nil, fmt.Errorf("mobius: list role assignments: %w", err)
+		}
+		if resp.JSON200 == nil {
+			return nil, unexpectedResourceStatus("list role assignments", resp.HTTPResponse, resp.Body)
+		}
+		all.Items = append(all.Items, resp.JSON200.Items...)
+		next := resp.JSON200.NextCursor
+		if next == nil || *next == "" {
+			return all, nil
+		}
+		params.Cursor = next
 	}
-	if resp.JSON200 == nil {
-		return nil, unexpectedResourceStatus("list role assignments", resp.HTTPResponse, resp.Body)
-	}
-	return resp.JSON200, nil
 }
 
 // CreateRoleAssignment assigns an org role to a principal.
@@ -261,6 +272,9 @@ func listPrincipalsParams(opts *ListPrincipalsOptions) *api.ListPrincipalsParams
 	}
 	if opts.IncludeDisabled {
 		params.IncludeDisabled = &opts.IncludeDisabled
+	}
+	if opts.Cursor != "" {
+		params.Cursor = &opts.Cursor
 	}
 	if opts.Limit > 0 {
 		params.Limit = &opts.Limit

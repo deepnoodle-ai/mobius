@@ -24,13 +24,19 @@ func TestOrgResourceListHelpers(t *testing.T) {
 		case "/v1/orgs/current/principals":
 			assert.Equal(t, r.URL.Query().Get("kind"), "service")
 			assert.Equal(t, r.URL.Query().Get("include_disabled"), "true")
+			assert.Equal(t, r.URL.Query().Get("cursor"), "principal_cursor")
 			_, _ = io.WriteString(w, `{"items":[]}`)
 		case "/v1/orgs/current/roles":
 			assert.Equal(t, r.URL.Query().Get("cursor"), "role_cursor")
 			_, _ = io.WriteString(w, `{"items":[],"has_more":false}`)
 		case "/v1/orgs/current/role-assignments":
 			assert.Equal(t, r.URL.Query().Get("principal_id"), "principal_1")
-			_, _ = io.WriteString(w, `{"items":[]}`)
+			if r.URL.Query().Get("cursor") == "" {
+				_, _ = io.WriteString(w, `{"items":[{"id":"ra_1"}],"has_more":true,"next_cursor":"c2"}`)
+				return
+			}
+			assert.Equal(t, r.URL.Query().Get("cursor"), "c2")
+			_, _ = io.WriteString(w, `{"items":[{"id":"ra_2"}],"has_more":false,"next_cursor":null}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -54,6 +60,7 @@ func TestOrgResourceListHelpers(t *testing.T) {
 	principals, err := c.ListPrincipals(ctx, &ListPrincipalsOptions{
 		Kind:            api.PrincipalKind("service"),
 		IncludeDisabled: true,
+		Cursor:          "principal_cursor",
 	})
 	assert.NoError(t, err)
 	assert.Equal(t, len(principals.Items), 0)
@@ -64,5 +71,5 @@ func TestOrgResourceListHelpers(t *testing.T) {
 
 	assignments, err := c.ListRoleAssignments(ctx, &ListRoleAssignmentsOptions{PrincipalID: "principal_1"})
 	assert.NoError(t, err)
-	assert.Equal(t, len(assignments.Items), 0)
+	assert.Equal(t, len(assignments.Items), 2)
 }

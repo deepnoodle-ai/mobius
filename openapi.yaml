@@ -944,6 +944,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created role (`/v1/orgs/{org_id}/roles/{role_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1051,6 +1056,8 @@ paths:
         description: Filter to assignments for a specific role.
         schema:
           type: string
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -1298,6 +1305,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created interaction (`/v1/interactions/{interaction_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1590,6 +1602,11 @@ paths:
                 $ref: '#/components/schemas/Agent'
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created agent (`/v1/agents/{agent_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -1858,6 +1875,8 @@ paths:
         with `replaceAgentAccess`. An `organization` agent has no members and returns zero.
       parameters:
       - $ref: '#/components/parameters/AgentPathParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -1892,6 +1911,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the copied agent (`/v1/agents/{agent_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -2003,20 +2027,8 @@ paths:
           and triage notes.
         schema:
           type: string
-      - name: limit
-        in: query
-        description: Maximum number of messages to return (1–50, default 20).
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-          default: 20
-      - name: cursor
-        in: query
-        description: Opaque pagination cursor returned as `next_cursor` from the previous
-          page.
-        schema:
-          type: string
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -2135,8 +2147,9 @@ paths:
       tags:
       - agents
       summary: Get an agent inbox thread
-      description: Returns all messages belonging to one email conversation thread in chronological
-        order (oldest first), combining inbound emails and outbound agent replies.
+      description: One page of an email thread, inbound emails and the agent's replies together,
+        oldest first. The first page holds the newest messages, and each next page holds the
+        ones before those.
       parameters:
       - $ref: '#/components/parameters/AgentPathParam'
       - name: thread_key
@@ -2151,14 +2164,8 @@ paths:
           (`filtered`), or both (`all`).
         schema:
           $ref: '#/components/schemas/AgentEmailGateFilter'
-      - name: limit
-        in: query
-        description: Maximum number of thread messages to return (1–100, default 50).
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 100
-          default: 50
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -2184,6 +2191,8 @@ paths:
       description: Returns messaging provider accounts that route messages to this agent.
       parameters:
       - $ref: '#/components/parameters/AgentPathParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -2252,6 +2261,8 @@ paths:
       description: Returns the skills assigned to an agent in assignment order.
       parameters:
       - $ref: '#/components/parameters/AgentPathParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -2669,6 +2680,11 @@ paths:
       responses:
         '201':
           description: The local turn, running
+          headers:
+            Location:
+              description: Canonical URL of the created turn (`/v1/agents/{agent_id}/turns/{turn_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3188,7 +3204,18 @@ paths:
               $ref: '#/components/schemas/CreateSessionRequest'
       responses:
         '200':
-          description: OK
+          description: Existing session resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Session'
+        '201':
+          description: Session created
+          headers:
+            Location:
+              description: Canonical URL of the created session (`/v1/sessions/{session_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -3316,15 +3343,7 @@ paths:
         Accepts PDF up to 100 MiB and 2,000 pages for inspection, DOCX, XLSX, or PPTX (up to 5 MiB), Markdown or plain text (up to 100 KiB), and PNG, JPEG, WebP, or GIF images (up to 5 MiB). Mobius detects the media type from the bytes and does not trust the multipart MIME declaration. PDFs over 5 MiB are delivered through their bounded inspection rather than as binary model input. PDFs over 30 MiB are stored in the Library and inspected before the turn so the assistant can search and read them. Cloud Run clients must use the staged PDF chunk and complete endpoints for files over 30 MiB because this multipart route uses HTTP/1. A message can contain up to 100 MiB of attachments. The feature must be enabled for the organization.
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
-      - name: Idempotency-Key
-        in: header
-        required: false
-        schema:
-          type: string
-          maxLength: 255
-        description: Optional retry key, scoped to this session and caller. An identical retry
-          returns the original attachment. Reusing the key with different file bytes, filename,
-          or MIME hint is rejected with a conflict.
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3366,7 +3385,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Artifact storage is unavailable (`artifact_storage_unavailable`).
+          description: Artifact storage is unavailable (`service_unavailable`).
           content:
             application/json:
               schema:
@@ -3438,12 +3457,7 @@ paths:
         schema:
           type: string
           format: uuid
-      - name: Idempotency-Key
-        in: header
-        required: false
-        schema:
-          type: string
-          maxLength: 255
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -3550,7 +3564,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
-          description: Artifact storage is unavailable (`artifact_storage_unavailable`).
+          description: Artifact storage is unavailable (`service_unavailable`).
           content:
             application/json:
               schema:
@@ -3617,9 +3631,10 @@ paths:
         block must be `text`, and the turn-only fields (`operation`,
         `context`, `output`) are refused.
 
-        The response is always `202 Accepted` with JSON. When it reports `delivery: new_turn`, follow the turn on `GET .../transcript/stream?cursor=<resume_cursor>`; the turn keeps running if the caller disconnects. A repeated call with the same `idempotency_key` returns the original acknowledgement without writing new input. Requires the `mobius.resource.use` permission (or the agent's own backing principal).
+        The response is always `202 Accepted` with JSON. When it reports `delivery: new_turn`, follow the turn on `GET .../transcript/stream?cursor=<resume_cursor>`; the turn keeps running if the caller disconnects. A repeated call with the same `Idempotency-Key` header returns the original acknowledgement without writing new input. Requires the `mobius.resource.use` permission (or the agent's own backing principal).
       parameters:
       - $ref: '#/components/parameters/SessionIdParam'
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -4124,23 +4139,14 @@ paths:
         activity.
       parameters:
       - $ref: '#/components/parameters/RoutineID'
-      - name: limit
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
-      - name: cursor
-        in: query
-        schema:
-          type: string
       - name: paused
         in: query
         description: When true, returns only threads at their turn limit. They skip new events
           until a manager resumes them.
         schema:
           type: boolean
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Threads ordered by last activity.
@@ -4272,18 +4278,8 @@ paths:
         description: Narrow to these routine statuses. Omit for routines that can still run
           (active and paused); finished (completed) and stopped (cancelled) routines are listed
           only when named.
-      - name: limit
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
-      - name: cursor
-        in: query
-        schema:
-          type: string
-        description: next_cursor from the previous page.
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Reachable routines.
@@ -4313,6 +4309,11 @@ paths:
       responses:
         '201':
           description: Routine created.
+          headers:
+            Location:
+              description: Canonical URL of the created routine (`/v1/routines/{routine_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -4391,18 +4392,8 @@ paths:
           type: string
           format: date-time
         description: Only occurrences scheduled before this time.
-      - name: limit
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
-      - name: cursor
-        in: query
-        schema:
-          type: string
-        description: next_cursor from the previous page.
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Occurrences.
@@ -4517,12 +4508,8 @@ paths:
       parameters:
       - $ref: '#/components/parameters/RoutineID'
       responses:
-        '200':
-          description: Routine cancelled.
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Routine'
+        '204':
+          description: Routine deleted
         '401':
           $ref: '#/components/responses/Unauthorized'
         '404':
@@ -4560,18 +4547,8 @@ paths:
         Private authored values are withheld from the audit representation. Ordinary administrators cannot read another person's private routine or its history without a confirmed invitation.
       parameters:
       - $ref: '#/components/parameters/RoutineID'
-      - name: limit
-        in: query
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
-      - name: cursor
-        in: query
-        schema:
-          type: string
-        description: next_cursor from the previous page.
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Changes.
@@ -4731,6 +4708,8 @@ paths:
         than once.'
       parameters:
       - $ref: '#/components/parameters/RoutineID'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Roster.
@@ -4864,6 +4843,11 @@ paths:
                 $ref: '#/components/schemas/Routine'
         '201':
           description: Routine created.
+          headers:
+            Location:
+              description: Canonical URL of the created routine (`/v1/routines/{routine_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -4953,6 +4937,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created skill (`/v1/skills/{skill_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5014,6 +5003,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the imported skill (`/v1/skills/{skill_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5163,6 +5157,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created principal (`/v1/orgs/{org_id}/principals/{principal_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5201,6 +5200,7 @@ paths:
           type: boolean
           default: false
       - $ref: '#/components/parameters/LimitParam'
+      - $ref: '#/components/parameters/CursorParam'
       responses:
         '200':
           description: OK
@@ -5355,6 +5355,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created table (`/v1/tables/{table_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5559,6 +5564,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created row (`/v1/tables/{table_id}/rows/{row_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5758,6 +5768,11 @@ paths:
                 created: false
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created row (`/v1/tables/{table_id}/rows/{row_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -5989,6 +6004,8 @@ paths:
         or audience boundaries.'
       parameters:
       - $ref: '#/components/parameters/TableIDParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -6057,6 +6074,11 @@ paths:
       responses:
         '201':
           description: Created
+          headers:
+            Location:
+              description: Canonical URL of the created view (`/v1/tables/{table_id}/views/{view_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -6300,6 +6322,8 @@ paths:
       description: |-
         Shows your work in a thread while you do it: text, a status line, and steps, which every reader of the channel sees live. Send the whole state each time, with a `revision`; a write whose revision is not higher than the last one changes nothing. You have at most one live reply in a thread. The first write starts it and answers its `reply_id`; send that back with each later write.
 
+        If the response to the first write is lost, send the write again with the same `revision` and no `reply_id`. If your live reply is open, the response has its `reply_id` and nothing changes. A higher `revision` with no `reply_id` updates the open live reply; it does not start a second one. If none is open, because the first write never arrived or the live reply has ended, the write starts one.
+
         Your next post in the thread (`createChannelMessage` with `thread_root_id`) takes the live reply's place. `deleteChannelLiveReply` removes it. A live reply with no write for 10 minutes disappears.
 
         You need posting access: you are a member of the channel, and `thread_root_id` is a top-level message of it, your own included. Mobius tokens in the text, status, and steps are redacted.
@@ -6323,7 +6347,8 @@ paths:
               $ref: '#/components/schemas/SetChannelLiveReplyRequest'
       responses:
         '200':
-          description: The live reply took the write, or already had a higher revision.
+          description: The live reply took the write, or already had this revision or a higher
+            one.
           content:
             application/json:
               schema:
@@ -6469,6 +6494,8 @@ paths:
         Private channels answer 404 to non-members.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: The members.
@@ -6513,6 +6540,8 @@ paths:
           type: integer
           format: int64
           minimum: 1
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: A page of matches or active thread roots.
@@ -6553,11 +6582,6 @@ paths:
         description: List the replies of this thread instead of top-level messages.
         schema:
           type: string
-      - name: cursor
-        in: query
-        description: next_cursor from the previous page, for older messages.
-        schema:
-          type: string
       - name: after_sequence
         in: query
         description: Return messages after this sequence number, oldest first.
@@ -6565,14 +6589,8 @@ paths:
           type: integer
           format: int64
           minimum: 0
-      - name: limit
-        in: query
-        description: Most messages to return.
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 200
-          default: 50
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: One page of messages.
@@ -6604,18 +6622,10 @@ paths:
       description: |-
         Posts a Markdown message, or a thread reply with `thread_root_id`. Only members post. `mentions` lists the people and assistants the composer mentioned. An external agent's post with `mentions` is a 400. The server reads `@handles` out of the text for connected external agents (`agent_wakes`) and, on an external agent's post, for active human members of the channel (`mentions` and `notified_people`), rate-limited per agent. `unresolved_mentions` lists the `@handles` that matched neither. An external agent's reply in a thread takes the place of its live reply there (`setChannelLiveReply`) and lifts a Stop on it.
 
-        To retry safely after a lost connection, send an `Idempotency-Key`, and send the same key and body again. The message is posted once and nobody is notified twice. A repeat answers 200 with the message as it is now, edited or deleted included; a repeat sent while the first request runs waits for it. The same key with another body, thread, or channel is `409 idempotency_key_reused`. A repeat has no `notified_people` and no `unresolved_mentions`, because Mobius does not store them. A request that was refused does not use up its key. `503 idempotency_unavailable` means that nothing was posted, because the server cannot use keys at the moment: send the same request later.
+        To retry safely after a lost connection, send an `Idempotency-Key`, and send the same key and body again. The message is posted once and nobody is notified twice. A repeat answers 200 with the message as it is now, edited or deleted included; a repeat sent while the first request runs waits for it. The same key with another body, thread, or channel is `409 idempotency_key_reused`. A repeat has no `notified_people` and no `unresolved_mentions`, because Mobius does not store them. A request that was refused does not use up its key. `503 service_unavailable` means that nothing was posted, because the server cannot use keys at the moment: send the same request later.
       parameters:
       - $ref: '#/components/parameters/ChannelID'
-      - name: Idempotency-Key
-        in: header
-        required: false
-        description: A key you make once per message, such as a UUID, and send again with
-          each retry. It belongs to you in this organization and lasts as long as the message.
-        schema:
-          type: string
-          minLength: 1
-          maxLength: 255
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7044,7 +7054,7 @@ paths:
         `tool` or `input`. Nothing changed. Settle the open request, or
         send the status without `prompt`. Do not send the same body
         again.
-        - `503 prompts_unavailable`: this server has no store for prompts,
+        - `503 service_unavailable`: this server has no store for prompts,
         and the status was not stored. Send the status without `prompt`,
         and answer the call on the machine.
 
@@ -7282,14 +7292,7 @@ paths:
         schema:
           type: string
         description: Active job lease token for worker-produced artifacts.
-      - name: Idempotency-Key
-        in: header
-        required: false
-        schema:
-          type: string
-          maxLength: 255
-        description: Optional durable retry key, unique within the authenticated principal's
-          org scope.
+      - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
@@ -7305,6 +7308,11 @@ paths:
                 $ref: '#/components/schemas/Artifact'
         '201':
           description: Artifact uploaded
+          headers:
+            Location:
+              description: Canonical URL of the created artifact (`/v1/artifacts/{artifact_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -7491,6 +7499,8 @@ paths:
         first. Each version keeps its exact ID.
       parameters:
       - $ref: '#/components/parameters/ArtifactIdParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: Artifact lineage
@@ -7614,6 +7624,11 @@ paths:
       responses:
         '201':
           description: Filed
+          headers:
+            Location:
+              description: Canonical URL of the created library file (`/v1/library/files/{file_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -7771,6 +7786,8 @@ paths:
         position in the list.
       parameters:
       - $ref: '#/components/parameters/LibraryFileIdParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -7897,6 +7914,8 @@ paths:
           type: string
           maxLength: 256
         description: Folder whose children are listed. Omit for the top level.
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: OK
@@ -8054,6 +8073,11 @@ paths:
       responses:
         '201':
           description: The copy
+          headers:
+            Location:
+              description: Canonical URL of the copied library file (`/v1/library/files/{file_id}`).
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -8128,6 +8152,8 @@ paths:
         description: Only the projects of this type.
         schema:
           type: string
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: The projects.
@@ -8203,20 +8229,8 @@ paths:
           type: string
           minLength: 1
           maxLength: 500
-      - name: limit
-        in: query
-        required: false
-        description: The most matches to return, up to 50. Defaults to 10.
-        schema:
-          type: integer
-          minimum: 1
-          maximum: 50
-      - name: cursor
-        in: query
-        required: false
-        description: The `next_cursor` of the previous page, with the same `q`.
-        schema:
-          type: string
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
       responses:
         '200':
           description: The matches.
@@ -8370,16 +8384,16 @@ components:
     CursorParam:
       name: cursor
       in: query
-      description: Cursor for pagination (opaque string from previous response)
+      description: The `next_cursor` of the previous page. Leave it out for the first page.
       schema:
         type: string
     LimitParam:
       name: limit
       in: query
-      description: Maximum number of items to return
+      description: The most items to return in one page. A value above 100 gives 100.
       schema:
         type: integer
-        default: 20
+        default: 50
         minimum: 1
         maximum: 100
     AfterSequenceParam:
@@ -8416,6 +8430,16 @@ components:
         - asc
         - desc
         default: asc
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      description: Stable caller-generated retry key. Repeating a request with the same key
+        returns the original result instead of performing the write a second time.
+      schema:
+        type: string
+        minLength: 1
+        maxLength: 255
     OrgIDParam:
       name: org_id
       in: path
@@ -8712,8 +8736,8 @@ components:
               type: string
               description: 'Stable, machine-readable error code in lower_snake_case. The cross-cutting
                 codes clients can rely on across endpoints are: `bad_request` (malformed input
-                / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`,
-                `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`.
+                / failed validation), `unauthorized`, `forbidden`, `not_found`, `conflict`
+                / `already_exists`, `rate_limit_exceeded`, `internal_error`, and `service_unavailable`.
                 A request that matches no API route returns 404 with `route_not_found`, distinct
                 from the `not_found` an operation returns for a missing resource. When the
                 request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope`
@@ -8725,7 +8749,7 @@ components:
                 scope use `session_key_scope_required`; supplying both agent ID and name uses
                 `session_agent_ref_conflict`. API-key creation for a principal with no role
                 assignments uses `principal_has_no_roles`. Authenticated callers missing a
-                permission receive `permission_denied` with the required permission in `details`.
+                permission receive `forbidden` with the required permission in `details`.
                 Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized
                 code should be handled by its HTTP status family.'
             message:
@@ -9201,15 +9225,15 @@ components:
       type: string
       x-open-enum: true
       enum:
-      - Viewer
-      - User
-      - Admin
+      - viewer
+      - user
+      - admin
       description: 'The assistant''s own role in shared work: channels, group chats, and team
         or project routines, workflows, and tasks. Work for one person uses that person''s
-        role instead. The values are the organization''s person roles: `Viewer` only reads,
-        `User` is a regular member, and `Admin` makes admin changes. In a project, a role
+        role instead. The values are the organization''s person roles: `viewer` only reads,
+        `user` is a regular member, and `admin` makes admin changes. In a project, a role
         means what it means for a person with that role there. New and existing assistants
-        are `User`. Treat a value you do not know as `User`.'
+        are `user`. Treat a value you do not know as `user`.'
     ThinkingEffort:
       type: string
       enum:
@@ -9478,6 +9502,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -9489,8 +9514,9 @@ components:
           description: Whether more matching agents remain after this page.
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
     SessionStatus:
       type: string
       enum:
@@ -9920,7 +9946,7 @@ components:
         org_role:
           type: string
           description: The system role this key acts as, when it is not bound to a specific
-            principal (e.g. `Admin`). Absent for principal-bound keys.
+            principal (e.g. `admin`). Absent for principal-bound keys.
         expires_at:
           type: string
           format: date-time
@@ -9982,7 +10008,7 @@ components:
         org_role:
           type: string
           description: The system role this key acts as, when it is not bound to a specific
-            principal (e.g. `Admin`). Absent for principal-bound keys.
+            principal (e.g. `admin`). Absent for principal-bound keys.
         expires_at:
           type: string
           format: date-time
@@ -10022,6 +10048,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -10030,8 +10057,9 @@ components:
             $ref: '#/components/schemas/APIKey'
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
         has_more:
           type: boolean
           description: Whether additional pages are available.
@@ -10078,17 +10106,17 @@ components:
         role:
           type: string
           enum:
-          - Owner
-          - Admin
-          - User
-          - Viewer
-          default: Admin
+          - owner
+          - admin
+          - user
+          - viewer
+          default: admin
           description: Mandatory scope role when `principal_id` is omitted. The permanent
             organization principal holds Owner, and this credential scope can only narrow
-            it. Defaults to `Admin`. `Owner` grants full control (including billing and org
-            deletion); `Admin` covers organization administration and every team resource,
-            plus billing reads; `User` can use reachable resources, add its own team resources,
-            and change the ones it made; `Viewer` is read-only. `Worker` is not selectable
+            it. Defaults to `admin`. `owner` grants full control (including billing and org
+            deletion); `admin` covers organization administration and every team resource,
+            plus billing reads; `user` can use reachable resources, add its own team resources,
+            and change the ones it made; `viewer` is read-only. `worker` is not selectable
             here — org-level keys are barred from the job endpoints, so it would be inert.
             For a narrower cap, such as use-only automation, bind the key to a principal and
             set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
@@ -10674,6 +10702,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       description: Unpaginated action catalog. This endpoint returns the complete set of available
         custom and platform actions so clients can build pickers without paging across a small
         catalog.
@@ -10683,6 +10713,13 @@ components:
           description: The full list of catalog entries.
           items:
             $ref: '#/components/schemas/ActionCatalogEntry'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     InvokeActionRequest:
       type: object
       additionalProperties: false
@@ -10926,6 +10963,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -10934,8 +10972,9 @@ components:
             $ref: '#/components/schemas/ActionInvocationEntry'
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
         has_more:
           type: boolean
           description: Whether additional pages are available.
@@ -10945,6 +10984,8 @@ components:
       required:
       - items
       - reserved_prefixes
+      - has_more
+      - next_cursor
       description: The triggerable event catalog available to an org.
       properties:
         items:
@@ -10959,6 +11000,13 @@ components:
             prefix from a wholly unknown one.
           items:
             $ref: '#/components/schemas/EventCatalogReservedPrefix'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     EventCatalogSource:
       type: object
       additionalProperties: false
@@ -11117,6 +11165,8 @@ components:
       required:
       - default_model
       - items
+      - has_more
+      - next_cursor
       properties:
         default_model:
           type: string
@@ -11138,6 +11188,13 @@ components:
             than because no catalog exists. `platform_funding_denied` means Mobius-managed
             provider credentials are gated by billing or plan state; `credentials_unavailable`
             means no usable provider credentials were available.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     ModelProviderGroup:
       type: object
       additionalProperties: false
@@ -11265,12 +11322,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       description: Local LLM models advertised by online org workers.
       properties:
         items:
           type: array
           items:
             $ref: '#/components/schemas/WorkerModelCatalogItem'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     WorkerModelCatalogItem:
       type: object
       additionalProperties: false
@@ -11341,18 +11407,20 @@ components:
             follows this target.
     IntegrationCategory:
       type: string
-      description: The group a provider is browsed under, as customers read it. Each provider
-        has exactly one.
+      description: The group a provider is browsed under. Each provider has exactly one; clients
+        map these wire values (`email_and_calendar`, `chat_and_meetings`, `files`, `sales`,
+        `finance`, `projects`, `research`, `developer_tools`, `built_in`) to human display
+        labels.
       enum:
-      - Email and calendar
-      - Chat and meetings
-      - Files
-      - Sales
-      - Finance
-      - Projects
-      - Research
-      - Developer tools
-      - Built in
+      - email_and_calendar
+      - chat_and_meetings
+      - files
+      - sales
+      - finance
+      - projects
+      - research
+      - developer_tools
+      - built_in
     IntegrationAccountModel:
       type: string
       enum:
@@ -11686,12 +11754,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       description: Integration providers and capabilities available to an org.
       properties:
         items:
           type: array
           items:
             $ref: '#/components/schemas/IntegrationProvider'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     WorkerSocketModelCapability:
       type: object
       additionalProperties: false
@@ -12430,12 +12507,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           description: Messaging bindings configured for this agent.
           items:
             $ref: '#/components/schemas/AgentMessagingBinding'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     BillingUsageEvent:
       type: object
       additionalProperties: false
@@ -12547,6 +12633,7 @@ components:
       - total_raw_quantity
       - total_credit_cost
       - total_credit_cost_milli
+      - next_cursor
       properties:
         items:
           type: array
@@ -12557,8 +12644,9 @@ components:
           description: Whether additional pages are available.
         next_cursor:
           type: string
+          nullable: true
           description: Opaque cursor to pass as `cursor` on the next request with the same
-            ordering mode. Absent when `has_more` is false.
+            ordering mode. Null when `has_more` is false.
         total_raw_quantity:
           type: integer
           format: int64
@@ -12694,6 +12782,8 @@ components:
       - items
       - presets
       - action_groups
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -12710,6 +12800,13 @@ components:
           maxItems: 64
           items:
             $ref: '#/components/schemas/ActionPermissionGroup'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     Role:
       type: object
       additionalProperties: false
@@ -12790,6 +12887,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -12798,8 +12896,9 @@ components:
             $ref: '#/components/schemas/Role'
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
         has_more:
           type: boolean
           description: Whether additional pages are available.
@@ -12808,12 +12907,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           description: The list of results for this page.
           items:
             $ref: '#/components/schemas/RoleAssignment'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     CreateRoleRequest:
       type: object
       additionalProperties: false
@@ -13943,6 +14051,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -13954,8 +14064,9 @@ components:
           description: Whether additional pages are available.
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
     CreateInteractionRequest:
       type: object
       additionalProperties: false
@@ -14117,7 +14228,10 @@ components:
       type: object
       additionalProperties: false
       required:
+      - items
       - count
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -14127,6 +14241,13 @@ components:
         count:
           type: integer
           description: How many people are members.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     CopyAgentRequest:
       type: object
       additionalProperties: false
@@ -14215,6 +14336,7 @@ components:
       - items
       - has_more
       - total
+      - next_cursor
       properties:
         items:
           type: array
@@ -14226,8 +14348,9 @@ components:
           description: Whether more deleted agents remain after this page.
         next_cursor:
           type: string
-          description: Opaque cursor to pass as `cursor` on the next request. Absent when
-            `has_more` is false.
+          nullable: true
+          description: Opaque cursor to pass as `cursor` on the next request. Null when `has_more`
+            is false.
         total:
           type: integer
           description: How many deleted agents the organization has.
@@ -14475,12 +14598,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           description: Skill assignments for this agent, in position order.
           items:
             $ref: '#/components/schemas/SkillAssignment'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     SkillManifestEntry:
       type: object
       additionalProperties: false
@@ -14948,6 +15080,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -14959,6 +15092,7 @@ components:
           description: Whether more entries follow this page.
         next_cursor:
           type: string
+          nullable: true
           description: Cursor to fetch the next page, when has_more is true.
         search_coverage:
           $ref: '#/components/schemas/MemorySearchCoverage'
@@ -15036,6 +15170,7 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
           description: Feed position after this page. Always present, including when `items`
             is empty; pass it back as `after` on the next request.
     SaveAgentMemoryEntryRequest:
@@ -15376,6 +15511,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -15387,6 +15523,7 @@ components:
           description: Whether additional messages follow this page.
         next_cursor:
           type: string
+          nullable: true
           description: Opaque cursor to pass as `cursor` on the next request when `has_more`
             is true.
     AgentEmailThreadResponse:
@@ -15396,6 +15533,8 @@ components:
       required:
       - thread_key
       - items
+      - has_more
+      - next_cursor
       properties:
         thread_key:
           type: string
@@ -15405,6 +15544,13 @@ components:
           items:
             $ref: '#/components/schemas/AgentEmailMessage'
           description: Messages in this thread ordered oldest first.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     UpdateAgentEmailMessageRequest:
       type: object
       additionalProperties: false
@@ -15738,6 +15884,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       description: A page of a desktop agent's turns, oldest first.
       properties:
         items:
@@ -16719,6 +16867,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -16738,6 +16888,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -16785,7 +16937,7 @@ components:
           description: Model later turns in this session run on. The history is kept and each
             reply records the model that produced it. Send an empty string to go back to the
             agent's own model. Omit to leave it unchanged. Worker-routed agents return `400
-            invalid_argument` with `details.argument = model_override`.
+            bad_request` with `details.argument = model_override`.
         project_id:
           type: string
           description: 'Deprecated: chats do not move into or out of projects. Sending `project_id`
@@ -17729,7 +17881,7 @@ components:
       description: |-
         Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.
 
-        Context remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.
+        Context remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.
       items:
         $ref: '#/components/schemas/RuntimeContextItem'
     TurnOutputSpec:
@@ -17793,7 +17945,7 @@ components:
           type: string
           description: Model to use for a newly created session. Overrides the stored agent's
             model. Ignored when an existing session is resolved. Creating a session for a
-            worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`.
+            worker-routed agent returns `400 bad_request` with `details.argument = model_override`.
         compaction_policy:
           $ref: '#/components/schemas/SessionCompactionPolicy'
           description: Per-session compaction overrides applied when the session is first
@@ -17835,13 +17987,6 @@ components:
           $ref: '#/components/schemas/SessionInputDelivery'
         widget_submission:
           $ref: '#/components/schemas/WidgetSubmissionInput'
-        idempotency_key:
-          type: string
-          maxLength: 255
-          description: Dedup key scoped to the session. A repeat call with the same key returns
-            the original acknowledgement and writes nothing new; it never restarts a terminal
-            turn. Direction reused with different content returns `409`. Omitting it or sending
-            a blank value disables retry deduplication.
         operation:
           $ref: '#/components/schemas/AgentTurnOperationPolicy'
         context:
@@ -17858,7 +18003,7 @@ components:
           type: boolean
           default: false
           description: |-
-            Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued.
+            Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `Idempotency-Key` header with `wake` to wake a turn for direction that is already queued.
 
             A turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question's outcome still arrives in the conversation as its own input.
     SessionInputAck:
@@ -18003,6 +18148,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -18148,6 +18294,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -18921,11 +19068,20 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           items:
             $ref: '#/components/schemas/RoutinePrincipal'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     AddRoutinePrincipalRequest:
       type: object
       additionalProperties: false
@@ -19410,6 +19566,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -19419,6 +19576,7 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
     RoutineOccurrence:
       type: object
       additionalProperties: false
@@ -19614,6 +19772,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -19623,12 +19782,14 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
     RoutineOccurrenceList:
       type: object
       additionalProperties: false
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -19638,6 +19799,7 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
     RoutineProposal:
       type: object
       additionalProperties: false
@@ -19780,6 +19942,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -19789,6 +19952,7 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
     RoutineFollowPreviewRequest:
       type: object
       additionalProperties: false
@@ -19944,6 +20108,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -19952,7 +20118,11 @@ components:
             $ref: '#/components/schemas/Skill'
         next_cursor:
           type: string
-          description: Pass as cursor to read the next page. Absent on the last page.
+          nullable: true
+          description: Pass as cursor to read the next page. Null on the last page.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
     PrincipalKind:
       type: string
       enum:
@@ -20036,12 +20206,21 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           description: The list of results for this page.
           items:
             $ref: '#/components/schemas/Principal'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     CreatePrincipalRequest:
       type: object
       additionalProperties: false
@@ -20458,6 +20637,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       description: Cursor-paginated list of tables.
       properties:
         items:
@@ -20470,6 +20650,7 @@ components:
           description: Whether another page is available.
         next_cursor:
           type: string
+          nullable: true
           description: Cursor to pass on the next request when `has_more` is true.
       example:
         items:
@@ -20715,8 +20896,8 @@ components:
           type: integer
           minimum: 1
           maximum: 100
-          default: 20
-          description: Maximum number of rows to return (1–100, default 20).
+          default: 50
+          description: Maximum number of rows to return (1–100, default 50).
         cursor:
           type: string
           description: Opaque cursor from a prior response.
@@ -20726,6 +20907,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       description: Cursor-paginated table row query result.
       properties:
         items:
@@ -20741,6 +20923,7 @@ components:
           description: Page size used for this response.
         next_cursor:
           type: string
+          nullable: true
           description: Cursor to pass on the next query when `has_more` is true.
     SearchRowsRequest:
       type: object
@@ -20773,8 +20956,8 @@ components:
           type: integer
           minimum: 1
           maximum: 100
-          default: 20
-          description: Maximum number of rows to return (1–100, default 20).
+          default: 50
+          description: Maximum number of rows to return (1–100, default 50).
         cursor:
           type: string
           description: Opaque cursor from a prior search response.
@@ -20784,6 +20967,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       description: Cursor-paginated table row search result.
       properties:
         items:
@@ -20799,6 +20983,7 @@ components:
           description: Page size used for this response.
         next_cursor:
           type: string
+          nullable: true
           description: Cursor to pass on the next search when `has_more` is true.
     BulkInsertRowsRequest:
       type: object
@@ -20950,6 +21135,8 @@ components:
       - items
       - can_create_personal
       - can_create_team
+      - has_more
+      - next_cursor
       description: Saved views visible to the current caller on one table.
       properties:
         items:
@@ -20965,6 +21152,13 @@ components:
           type: boolean
           description: Whether the current caller may create team-shared saved views on this
             table.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     CreateTableViewRequest:
       type: object
       required:
@@ -21594,6 +21788,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -21950,6 +22145,7 @@ components:
           type: integer
           format: int64
           minimum: 0
+          maximum: 9007199254740991
           description: 'Orders your writes: the higher revision wins, and a write that is
             not higher changes nothing, so a retry is safe. At most 2^53-1.'
         text:
@@ -21971,8 +22167,9 @@ components:
             $ref: '#/components/schemas/ChannelLiveReplyStep'
         reply_id:
           type: string
-          description: The `reply_id` the first write answered. Send none to start a live
-            reply.
+          description: 'The `reply_id` the first write answered. Send none to start a live
+            reply, or to retry a first write whose response was lost: while your live reply
+            in the thread is open, a write with none goes to it and answers its `reply_id`.'
     ChannelLiveReplyWrite:
       type: object
       additionalProperties: false
@@ -22015,6 +22212,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         root:
           description: The original message when listing a thread.
@@ -22267,23 +22465,24 @@ components:
         `external_agent.status`: an external agent in the channel reported a new state, came
         online, or went offline (`external_agent_id`, `online`, and `state` when it reported
         one, with `background_count` and `background_since` while it has background work);
-        a person''s stream only. `agent.interrupt` (an external agent''s stream only): end
-        the current turn, then echo `control_id` in the next status. `agent.answer` (an external
-        agent''s stream only): the owner''s answer to the agent''s open prompt `call_id`;
-        `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt''s answer carries
-        `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external
-        agent''s stream only): the channels the agent is in changed, and the stream now carries
-        the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person''s
-        stream only): a new message you should hear about, with `channel_id`, `seq`, `message`,
-        and `alert_reason`. It is live only: it is not in the change log and a reconnect never
-        replays it. `live_reply.stop` (an external agent''s stream only): a person stopped
-        your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id`
-        is who. Stop that work. Mobius already posted the text readers had. It is live only.
-        `agent.turn` (the stream of an external agent that declared the `turns` capability
-        only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it.
-        It is sent when the turn is queued and when the agent''s previous turn ends. It is
-        live only: list `status=queued` turns at each stream open and after each turn ends,
-        and accept the oldest you take. Ignore a frame type you do not know.'
+        a person''s stream only. `agent.interrupt` (an external agent''s stream only): with
+        `turn_id`, stop that turn only, and ignore the frame when you do not run it; without
+        `turn_id`, stop the current work. When you act on it, echo `control_id` in the next
+        status. `agent.answer` (an external agent''s stream only): the owner''s answer to
+        the agent''s open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion`
+        prompt''s answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels`
+        (an external agent''s stream only): the channels the agent is in changed, and the
+        stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert`
+        (a person''s stream only): a new message you should hear about, with `channel_id`,
+        `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log
+        and a reconnect never replays it. `live_reply.stop` (an external agent''s stream only):
+        a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`;
+        `actor_principal_id` is who. Stop that work. Mobius already posted the text readers
+        had. It is live only. `agent.turn` (the stream of an external agent that declared
+        the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn`
+        returns it. It is sent when the turn is queued and when the agent''s previous turn
+        ends. It is live only: list `status=queued` turns at each stream open and after each
+        turn ends, and accept the oldest you take. Ignore a frame type you do not know.'
     ChannelAlertReason:
       type: string
       x-open-enum: true
@@ -22547,6 +22746,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       additionalProperties: false
       properties:
         items:
@@ -22559,6 +22759,7 @@ components:
           description: Whether another page is available.
         next_cursor:
           type: string
+          nullable: true
           description: Cursor to pass on the next request when `has_more` is true.
       example:
         items:
@@ -22740,8 +22941,11 @@ components:
     ArtifactVersionList:
       type: object
       required:
-      - root_id
       - versions
+      - root_id
+      - items
+      - has_more
+      - next_cursor
       additionalProperties: false
       properties:
         root_id:
@@ -22755,11 +22959,24 @@ components:
           description: 'The version the file serves: a restored earlier version, or else the
             newest listed one. Absent when no listed version is current.'
         versions:
+          deprecated: true
+          description: The same as `items`. Installed iPhone and Mac apps read it.
+          type: array
+          items:
+            $ref: '#/components/schemas/Artifact'
+        items:
           type: array
           description: Accessible available versions ordered oldest to newest. Deleted versions
             are omitted.
           items:
             $ref: '#/components/schemas/Artifact'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     LibraryPlaceSection:
       type: string
       x-open-enum: true
@@ -23077,6 +23294,7 @@ components:
       required:
       - items
       - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -23086,6 +23304,7 @@ components:
           type: boolean
         next_cursor:
           type: string
+          nullable: true
     LibraryFileVersion:
       type: object
       additionalProperties: false
@@ -23124,11 +23343,20 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
           items:
             $ref: '#/components/schemas/LibraryFileVersion'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     CreateLibraryFileRequest:
       type: object
       additionalProperties: false
@@ -23253,6 +23481,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -23261,6 +23491,13 @@ components:
             $ref: '#/components/schemas/LibraryFolder'
         parent_linked:
           $ref: '#/components/schemas/LibraryLinkedFolder'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
       example:
         items:
         - path: invoices
@@ -23581,6 +23818,8 @@ components:
       required:
       - items
       - viewer
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -23588,6 +23827,13 @@ components:
             $ref: '#/components/schemas/Project'
         viewer:
           $ref: '#/components/schemas/ProjectViewer'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     ProjectViewer:
       type: object
       additionalProperties: false
@@ -23679,6 +23925,8 @@ components:
       additionalProperties: false
       required:
       - items
+      - has_more
+      - next_cursor
       properties:
         items:
           type: array
@@ -23686,7 +23934,11 @@ components:
             $ref: '#/components/schemas/ProjectSearchMatch'
         next_cursor:
           type: string
-          description: Pass as `cursor` for the next page. Absent on the last page.
+          nullable: true
+          description: Pass as `cursor` for the next page. Null on the last page.
+        has_more:
+          type: boolean
+          description: Whether another page follows.
     LiveStreamUpdateMode:
       type: string
       enum:

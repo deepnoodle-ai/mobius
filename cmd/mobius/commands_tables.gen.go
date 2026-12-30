@@ -362,8 +362,8 @@ func registerTablesCommands(app *cli.App) {
 	tablesGrp.Command("list").
 		Description("List tables").
 		Flags(
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 			cli.String("name", "").Help("Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations."),
 			cli.String("project-id", "").Help("List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature."),
 		).
@@ -401,6 +401,10 @@ func registerTablesCommands(app *cli.App) {
 	tablesGrp.Command("list-views").
 		Description("List saved views").
 		AddArg(&cli.Arg{Name: "table-id", Description: "Table ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -409,7 +413,16 @@ func registerTablesCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.TableIDParam(ctx.Arg(0))
-			resp, err := client.ListTableViewsWithResponse(ctx.Context(), p0)
+			params := &api.ListTableViewsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListTableViewsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -422,7 +435,7 @@ func registerTablesCommands(app *cli.App) {
 		Flags(
 			cli.String("cursor", "").Help("Opaque cursor from a prior response."),
 			cli.String("filter", "").Help("Column equality or operator filter Accepts JSON, @file, or @-."),
-			cli.Int("limit", "").Help("Maximum number of rows to return (1–100, default 20)."),
+			cli.Int("limit", "").Help("Maximum number of rows to return (1–100, default 50)."),
 			cli.String("sort", "").Help("Sort clauses applied after filtering. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -473,7 +486,7 @@ func registerTablesCommands(app *cli.App) {
 		Flags(
 			cli.String("cursor", "").Help("Opaque cursor from a prior search response."),
 			cli.String("filter", "").Help("Optional column equality or operator filter applied before search. Accepts JSON, @file, or @-."),
-			cli.Int("limit", "").Help("Maximum number of rows to return (1–100, default 20)."),
+			cli.Int("limit", "").Help("Maximum number of rows to return (1–100, default 50)."),
 			cli.String("mode", "").Help("Search mode. `keyword` matches words with the keyword syntax, `semantic` uses similarity over indexed row text, and `hybrid` combines both and drops rows that hold an excluded term."),
 			cli.String("query", "").Help("[required] Search query. In keyword and hybrid mode it uses the keyword syntax: words are all required, `\"quoted words\"` are a phrase, `OR` between two terms accepts either, and `-term` excludes. Punctuation splits words. See the operation description."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),

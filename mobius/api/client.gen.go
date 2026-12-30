@@ -706,9 +706,9 @@ func (e AgentModelRouteMode) Valid() bool {
 
 // Defines values for AgentRole.
 const (
-	AgentRoleAdmin  AgentRole = "Admin"
-	AgentRoleUser   AgentRole = "User"
-	AgentRoleViewer AgentRole = "Viewer"
+	AgentRoleAdmin  AgentRole = "admin"
+	AgentRoleUser   AgentRole = "user"
+	AgentRoleViewer AgentRole = "viewer"
 )
 
 // Valid indicates whether the value is a known member of the AgentRole enum.
@@ -1777,10 +1777,10 @@ func (e ContextIncludeParam) Valid() bool {
 
 // Defines values for CreateAPIKeyRequestRole.
 const (
-	CreateAPIKeyRequestRoleAdmin  CreateAPIKeyRequestRole = "Admin"
-	CreateAPIKeyRequestRoleOwner  CreateAPIKeyRequestRole = "Owner"
-	CreateAPIKeyRequestRoleUser   CreateAPIKeyRequestRole = "User"
-	CreateAPIKeyRequestRoleViewer CreateAPIKeyRequestRole = "Viewer"
+	CreateAPIKeyRequestRoleAdmin  CreateAPIKeyRequestRole = "admin"
+	CreateAPIKeyRequestRoleOwner  CreateAPIKeyRequestRole = "owner"
+	CreateAPIKeyRequestRoleUser   CreateAPIKeyRequestRole = "user"
+	CreateAPIKeyRequestRoleViewer CreateAPIKeyRequestRole = "viewer"
 )
 
 // Valid indicates whether the value is a known member of the CreateAPIKeyRequestRole enum.
@@ -2455,15 +2455,15 @@ func (e IntegrationAccountModel) Valid() bool {
 
 // Defines values for IntegrationCategory.
 const (
-	IntegrationCategoryBuiltIn          IntegrationCategory = "Built in"
-	IntegrationCategoryChatAndMeetings  IntegrationCategory = "Chat and meetings"
-	IntegrationCategoryDeveloperTools   IntegrationCategory = "Developer tools"
-	IntegrationCategoryEmailAndCalendar IntegrationCategory = "Email and calendar"
-	IntegrationCategoryFiles            IntegrationCategory = "Files"
-	IntegrationCategoryFinance          IntegrationCategory = "Finance"
-	IntegrationCategoryProjects         IntegrationCategory = "Projects"
-	IntegrationCategoryResearch         IntegrationCategory = "Research"
-	IntegrationCategorySales            IntegrationCategory = "Sales"
+	IntegrationCategoryBuiltIn          IntegrationCategory = "built_in"
+	IntegrationCategoryChatAndMeetings  IntegrationCategory = "chat_and_meetings"
+	IntegrationCategoryDeveloperTools   IntegrationCategory = "developer_tools"
+	IntegrationCategoryEmailAndCalendar IntegrationCategory = "email_and_calendar"
+	IntegrationCategoryFiles            IntegrationCategory = "files"
+	IntegrationCategoryFinance          IntegrationCategory = "finance"
+	IntegrationCategoryProjects         IntegrationCategory = "projects"
+	IntegrationCategoryResearch         IntegrationCategory = "research"
+	IntegrationCategorySales            IntegrationCategory = "sales"
 )
 
 // Valid indicates whether the value is a known member of the IntegrationCategory enum.
@@ -5515,7 +5515,7 @@ type APIKey struct {
 	// Name Human-readable label, unique within the organization.
 	Name string `json:"name"`
 
-	// OrgRole The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys.
+	// OrgRole The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys.
 	OrgRole *string `json:"org_role,omitempty"`
 
 	// PrincipalId Principal this key authenticates as.
@@ -5554,7 +5554,7 @@ type APIKeyCreateResult struct {
 	// Name Human-readable name for the key.
 	Name string `json:"name"`
 
-	// OrgRole The system role this key acts as, when it is not bound to a specific principal (e.g. `Admin`). Absent for principal-bound keys.
+	// OrgRole The system role this key acts as, when it is not bound to a specific principal (e.g. `admin`). Absent for principal-bound keys.
 	OrgRole *string `json:"org_role,omitempty"`
 
 	// PrincipalId Principal this key authenticates as.
@@ -5578,8 +5578,8 @@ type APIKeyListResponse struct {
 	// Items The list of results for this page.
 	Items []APIKey `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AcceptDesktopTurnRequest Optional details of where the computer runs the turn.
@@ -5855,8 +5855,14 @@ type ActionCatalogEntryWorkflowStep string
 
 // ActionCatalogListResponse Unpaginated action catalog. This endpoint returns the complete set of available custom and platform actions so clients can build pickers without paging across a small catalog.
 type ActionCatalogListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items The full list of catalog entries.
 	Items []ActionCatalogEntry `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // ActionEndpointKind Backing kind for a custom action. `http` actions POST to a registered endpoint. `worker` actions dispatch jobs to connected workers that advertise the registered action name.
@@ -6023,8 +6029,8 @@ type ActionInvocationListResponse struct {
 	// Items The list of results for this page.
 	Items []ActionInvocationEntry `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // ActionInvocationResult Unified invocation result for any action kind.
@@ -6165,7 +6171,7 @@ type Agent struct {
 	// ProjectName The name of the project in `project_id`, when the list that returned this agent resolved it.
 	ProjectName *string `json:"project_name,omitempty"`
 
-	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`.
 	Role *AgentRole `json:"role,omitempty"`
 
 	// Status Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
@@ -6407,7 +6413,7 @@ type AgentEmailMessageListResponse struct {
 	Items []AgentEmailMessageSummary `json:"items"`
 
 	// NextCursor Opaque cursor to pass as `cursor` on the next request when `has_more` is true.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentEmailMessageSummary Compact envelope view of one persisted email in an agent's inbox (omits full bodies).
@@ -6481,8 +6487,14 @@ type AgentEmailStatus string
 
 // AgentEmailThreadResponse Chronological list of messages belonging to one email conversation thread.
 type AgentEmailThreadResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Messages in this thread ordered oldest first.
 	Items []AgentEmailMessage `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 
 	// ThreadKey Stable thread identifier.
 	ThreadKey string `json:"thread_key"`
@@ -6496,8 +6508,8 @@ type AgentListResponse struct {
 	// Items The list of results for this page.
 	Items []Agent `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentManifestWarning Non-fatal warning produced while resolving an agent tool manifest.
@@ -6547,8 +6559,14 @@ type AgentMemberListResponse struct {
 	// Count How many people are members.
 	Count int `json:"count"`
 
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items The current members.
-	Items *[]AgentMember `json:"items,omitempty"`
+	Items []AgentMember `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentMemory Summary across an agent's shared and user-private memory partitions: how many entries it holds, a breakdown by kind, and when it last changed.
@@ -6592,7 +6610,7 @@ type AgentMemoryChangeListResponse struct {
 	Items   []AgentMemoryChange `json:"items"`
 
 	// NextCursor Feed position after this page. Always present, including when `items` is empty; pass it back as `after` on the next request.
-	NextCursor string `json:"next_cursor"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentMemoryChangeOperation defines model for AgentMemoryChangeOperation.
@@ -6649,7 +6667,7 @@ type AgentMemoryEntryListResponse struct {
 	Items []AgentMemoryEntry `json:"items"`
 
 	// NextCursor Cursor to fetch the next page, when has_more is true.
-	NextCursor     *string               `json:"next_cursor,omitempty"`
+	NextCursor     *string               `json:"next_cursor"`
 	SearchCoverage *MemorySearchCoverage `json:"search_coverage,omitempty"`
 }
 
@@ -6709,8 +6727,14 @@ type AgentMessagingBinding struct {
 
 // AgentMessagingBindingListResponse defines model for AgentMessagingBindingListResponse.
 type AgentMessagingBindingListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Messaging bindings configured for this agent.
 	Items []AgentMessagingBinding `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentMessagingBindingRequest defines model for AgentMessagingBindingRequest.
@@ -6782,7 +6806,7 @@ type AgentModelRoute struct {
 // AgentModelRouteMode Model-call route mode: `managed` or `worker`.
 type AgentModelRouteMode string
 
-// AgentRole The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+// AgentRole The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`.
 type AgentRole string
 
 // AgentStatus Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
@@ -6918,13 +6942,13 @@ type AgentTurnKind string
 // AgentTurnListResponse defines model for AgentTurnListResponse.
 type AgentTurnListResponse struct {
 	// HasMore True when more turns exist past this page.
-	HasMore *bool `json:"has_more,omitempty"`
+	HasMore bool `json:"has_more"`
 
 	// Items Turns in this session, ordered by creation time.
 	Items []AgentTurn `json:"items"`
 
 	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // AgentTurnOperationPolicy Operational policy for this newly admitted turn only. It is not saved on the session. Its timeout takes precedence over the agent default and must be at least one second.
@@ -7099,7 +7123,7 @@ type ArtifactListResponse struct {
 	Items []Artifact `json:"items"`
 
 	// NextCursor Cursor to pass on the next request when `has_more` is true.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // ArtifactQuotaUsage Current artifact storage usage and quota snapshot.
@@ -7226,9 +7250,19 @@ type ArtifactVersionList struct {
 
 	// FileId The Library file this lineage is filed as. Absent when the lineage is not filed.
 	FileId *string `json:"file_id,omitempty"`
-	RootId string  `json:"root_id"`
 
-	// Versions Accessible available versions ordered oldest to newest. Deleted versions are omitted.
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
+	// Items Accessible available versions ordered oldest to newest. Deleted versions are omitted.
+	Items []Artifact `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
+	RootId     string  `json:"root_id"`
+
+	// Versions The same as `items`. Installed iPhone and Mac apps read it.
+	// Deprecated: this property has been marked as deprecated upstream, but no `x-deprecated-reason` was set
 	Versions []Artifact `json:"versions"`
 }
 
@@ -7347,8 +7381,8 @@ type BillingUsageEventListResponse struct {
 	HasMore bool                `json:"has_more"`
 	Items   []BillingUsageEvent `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request with the same ordering mode. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 
 	// TotalCreditCost Rounded credit total for the complete filtered result set before cursor pagination; not a page-local sum.
 	TotalCreditCost float64 `json:"total_credit_cost"`
@@ -7711,7 +7745,7 @@ type ChannelMember struct {
 type ChannelMemberListResponse struct {
 	HasMore    bool            `json:"has_more"`
 	Items      []ChannelMember `json:"items"`
-	NextCursor *string         `json:"next_cursor,omitempty"`
+	NextCursor *string         `json:"next_cursor"`
 }
 
 // ChannelMessage defines model for ChannelMessage.
@@ -7830,7 +7864,7 @@ type ChannelMessageListResponse struct {
 	AgentPostsSincePerson *int             `json:"agent_posts_since_person,omitempty"`
 	HasMore               bool             `json:"has_more"`
 	Items                 []ChannelMessage `json:"items"`
-	NextCursor            *string          `json:"next_cursor,omitempty"`
+	NextCursor            *string          `json:"next_cursor"`
 
 	// Root The original message when listing a thread.
 	Root *ChannelMessage `json:"root,omitempty"`
@@ -7953,14 +7987,14 @@ type ChannelStreamFrame struct {
 	// TurnId On `agent.interrupt`: the desktop turn a person cancelled. Stop that turn only, and ignore the frame when you do not run it. Absent on the owner's interrupt, which ends whatever the agent does now.
 	TurnId *string `json:"turn_id,omitempty"`
 
-	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
+	// Type `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): with `turn_id`, stop that turn only, and ignore the frame when you do not run it; without `turn_id`, stop the current work. When you act on it, echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
 	Type ChannelStreamFrameType `json:"type"`
 }
 
 // ChannelStreamFrameDecision The owner's answer, on `agent.answer`.
 type ChannelStreamFrameDecision string
 
-// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): end the current turn, then echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
+// ChannelStreamFrameType `channel.change`: one change-log row, with the message it names. `channel.typing`: a member is typing. `channel.read`: the caller's read position moved in another tab. `channel.thread_read`: the caller's read position in a thread moved in another tab (`channel_id`, `thread_root_id`, `last_read_seq`). `channel.membership`: the caller's channel set changed; refetch the channel list. `channel.resync`: frames were lost; refetch. `stream.ready`: the replay is done. `stream.end`: reconnect with the cursor. `external_agent.status`: an external agent in the channel reported a new state, came online, or went offline (`external_agent_id`, `online`, and `state` when it reported one, with `background_count` and `background_since` while it has background work); a person's stream only. `agent.interrupt` (an external agent's stream only): with `turn_id`, stop that turn only, and ignore the frame when you do not run it; without `turn_id`, stop the current work. When you act on it, echo `control_id` in the next status. `agent.answer` (an external agent's stream only): the owner's answer to the agent's open prompt `call_id`; `decision` is `allow` or `deny`, and an `AskUserQuestion` prompt's answer carries `answers`. Echo `control_id` in the next status. `external_agent.channels` (an external agent's stream only): the channels the agent is in changed, and the stream now carries the new set; refetch `getExternalAgent` for `channels`. `channel.alert` (a person's stream only): a new message you should hear about, with `channel_id`, `seq`, `message`, and `alert_reason`. It is live only: it is not in the change log and a reconnect never replays it. `live_reply.stop` (an external agent's stream only): a person stopped your live reply `reply_id` in the thread `thread_root_id` of `channel_id`; `actor_principal_id` is who. Stop that work. Mobius already posted the text readers had. It is live only. `agent.turn` (the stream of an external agent that declared the `turns` capability only): a queued desktop turn for the agent, in `turn`, as `getAgentTurn` returns it. It is sent when the turn is queued and when the agent's previous turn ends. It is live only: list `status=queued` turns at each stream open and after each turn ends, and accept the oldest you take. Ignore a frame type you do not know.
 type ChannelStreamFrameType string
 
 // ChannelUpload A file staged for a message. Only its uploader sees it until it is sent.
@@ -8258,7 +8292,7 @@ type CreateAPIKeyRequest struct {
 	// PrincipalId Principal this key authenticates as. Omit to use the permanent organization principal with the requested role as a mandatory scope.
 	PrincipalId *string `json:"principal_id,omitempty"`
 
-	// Role Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+	// Role Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
 	Role *CreateAPIKeyRequestRole `json:"role,omitempty"`
 
 	// ScopeRoleId Optional role whose permissions cap this key below its principal's full grants. Only applicable when `principal_id` is set.
@@ -8268,7 +8302,7 @@ type CreateAPIKeyRequest struct {
 	Tags *TagMap `json:"tags,omitempty"`
 }
 
-// CreateAPIKeyRequestRole Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `Admin`. `Owner` grants full control (including billing and org deletion); `Admin` covers organization administration and every team resource, plus billing reads; `User` can use reachable resources, add its own team resources, and change the ones it made; `Viewer` is read-only. `Worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
+// CreateAPIKeyRequestRole Mandatory scope role when `principal_id` is omitted. The permanent organization principal holds Owner, and this credential scope can only narrow it. Defaults to `admin`. `owner` grants full control (including billing and org deletion); `admin` covers organization administration and every team resource, plus billing reads; `user` can use reachable resources, add its own team resources, and change the ones it made; `viewer` is read-only. `worker` is not selectable here — org-level keys are barred from the job endpoints, so it would be inert. For a narrower cap, such as use-only automation, bind the key to a principal and set `scope_role_id` to a custom role. Ignored when `principal_id` is set.
 type CreateAPIKeyRequestRole string
 
 // CreateActionRequest Registers an org-owned custom action agents can call as a tool.
@@ -8677,7 +8711,7 @@ type CreateSessionRequest struct {
 	// Mode `continue_or_create` (default) resolves an existing session for the `session_key` or creates one; `new` always creates a fresh session; `continue` resolves an existing session and fails if none exists.
 	Mode *CreateSessionRequestMode `json:"mode,omitempty"`
 
-	// ModelOverride Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`.
+	// ModelOverride Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 bad_request` with `details.argument = model_override`.
 	ModelOverride *string `json:"model_override,omitempty"`
 
 	// Owner The human or team responsible for this resource.
@@ -8819,8 +8853,8 @@ type DeletedAgentListResponse struct {
 	// Items The list of results for this page.
 	Items []DeletedAgent `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 
 	// Total How many deleted agents the organization has.
 	Total int `json:"total"`
@@ -8955,13 +8989,13 @@ type DesktopTurnEndReason string
 // DesktopTurnListResponse A page of a desktop agent's turns, oldest first.
 type DesktopTurnListResponse struct {
 	// HasMore True when more turns exist past this page.
-	HasMore *bool `json:"has_more,omitempty"`
+	HasMore bool `json:"has_more"`
 
 	// Items The turns on this page.
 	Items []DesktopTurn `json:"items"`
 
 	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // DesktopTurnMessage One whole message of a running turn. Mobius keeps the newest `revision` of each `id` and ignores older ones.
@@ -9108,7 +9142,7 @@ type EmailDelivery struct {
 type ErrorResponse struct {
 	// Error Error detail.
 	Error struct {
-		// Code Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `permission_denied`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `permission_denied` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.
+		// Code Stable, machine-readable error code in lower_snake_case. The cross-cutting codes clients can rely on across endpoints are: `bad_request` (malformed input / failed validation), `unauthorized`, `forbidden`, `not_found`, `conflict` / `already_exists`, `rate_limit_exceeded`, `internal_error`, and `service_unavailable`. A request that matches no API route returns 404 with `route_not_found`, distinct from the `not_found` an operation returns for a missing resource. When the request-wide rate limiter refuses a call, `rate_limit_exceeded` carries `scope` (`key`, `org`, `browser`, or `team`), `window`, `limit`, and `retry_after_seconds` in `details`; an endpoint's own cap returns the same code without them. Direct session invocation conflicts use `session_turn_active` with the blocking `turn_id` and `status` in `details`; session input while a voice call is in progress in the chat uses `voice_call_active`. Session-key lookups without an agent scope use `session_key_scope_required`; supplying both agent ID and name uses `session_agent_ref_conflict`. API-key creation for a principal with no role assignments uses `principal_has_no_roles`. Authenticated callers missing a permission receive `forbidden` with the required permission in `details`. Endpoint-specific codes (e.g. `invalid_signature`) extend this set; an unrecognized code should be handled by its HTTP status family.
 		Code string `json:"code"`
 
 		// Details Optional structured details specific to a `code`. Endpoints that set this document the per-code shape inline. Absent for codes whose `code` + `message` are sufficient.
@@ -9148,8 +9182,14 @@ type EventCatalogReservedPrefixKind string
 
 // EventCatalogResponse The triggerable event catalog available to an org.
 type EventCatalogResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Event sources available for authoring triggers.
 	Items []EventCatalogSource `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 
 	// ReservedPrefixes Platform namespaces that are recognized but are not triggerable event sources. Authoring UIs use these to distinguish a recognized-but-unsupported matcher prefix from a wholly unknown one.
 	ReservedPrefixes []EventCatalogReservedPrefix `json:"reserved_prefixes"`
@@ -9647,7 +9687,7 @@ type InsertRowRequest struct {
 // It decides the default owner of a new connection and whether the connection is offered to an agent by default.
 type IntegrationAccountModel string
 
-// IntegrationCategory The group a provider is browsed under, as customers read it. Each provider has exactly one.
+// IntegrationCategory The group a provider is browsed under. Each provider has exactly one; clients map these wire values (`email_and_calendar`, `chat_and_meetings`, `files`, `sales`, `finance`, `projects`, `research`, `developer_tools`, `built_in`) to human display labels.
 type IntegrationCategory string
 
 // IntegrationConnection One connection to a provider, as the catalog presents it.
@@ -9813,7 +9853,12 @@ type IntegrationProviderWebhookEndpointStatus string
 
 // IntegrationProvidersResponse Integration providers and capabilities available to an org.
 type IntegrationProvidersResponse struct {
-	Items []IntegrationProvider `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool                  `json:"has_more"`
+	Items   []IntegrationProvider `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // IntegrationStatus `active` — integration is enabled and usable by agents. `inactive` — manually disabled; no automatic expiry behavior. `expired` — token/credential has expired (e.g., OAuth token not refreshed).
@@ -10045,13 +10090,13 @@ type InteractionLifecycleEventAction string
 // InteractionListResponse defines model for InteractionListResponse.
 type InteractionListResponse struct {
 	// HasMore Whether additional pages are available.
-	HasMore *bool `json:"has_more,omitempty"`
+	HasMore bool `json:"has_more"`
 
 	// Items The list of results for this page.
 	Items []Interaction `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // InteractionMode Declarative UI/input primitive for collecting the response. This is a portable rendering contract, not executable code. Values are `confirm`, `select`, `multi_select`, and `input`.
@@ -10486,7 +10531,7 @@ type LibraryFileContent struct {
 type LibraryFileListResponse struct {
 	HasMore    bool          `json:"has_more"`
 	Items      []LibraryFile `json:"items"`
-	NextCursor *string       `json:"next_cursor,omitempty"`
+	NextCursor *string       `json:"next_cursor"`
 }
 
 // LibraryFilePostedIn The channel message a file was posted with. Absent for a file that was not posted with a message.
@@ -10541,7 +10586,12 @@ type LibraryFileVersion struct {
 
 // LibraryFileVersionListResponse defines model for LibraryFileVersionListResponse.
 type LibraryFileVersionListResponse struct {
-	Items []LibraryFileVersion `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool                 `json:"has_more"`
+	Items   []LibraryFileVersion `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // LibraryFolder A folder in one place, created or implied by file paths.
@@ -10579,8 +10629,14 @@ type LibraryFolderChangeResult struct {
 
 // LibraryFolderListResponse defines model for LibraryFolderListResponse.
 type LibraryFolderListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Immediate subfolders, ordered by name.
 	Items []LibraryFolder `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 
 	// ParentLinked Present on a folder that follows a OneDrive or SharePoint folder. Its files are linked files, and files added to the Drive folder arrive within about 15 minutes.
 	ParentLinked *LibraryLinkedFolder `json:"parent_linked,omitempty"`
@@ -10897,8 +10953,14 @@ type ModelCatalogResponse struct {
 	// DefaultModel Model id an agent that specifies no model runs on: the organization's default model when it set one and it is enabled, else the platform default. With `capability=voice`, the voice model a call uses when it names none.
 	DefaultModel string `json:"default_model"`
 
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Available providers in display order, including providers the organization turned off (`enabled: false`). Providers with no configured credentials are omitted.
 	Items []ModelProviderGroup `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 
 	// Reason Present when `items` is empty because the request was denied rather than because no catalog exists. `platform_funding_denied` means Mobius-managed provider credentials are gated by billing or plan state; `credentials_unavailable` means no usable provider credentials were available.
 	Reason *ModelCatalogResponseReason `json:"reason,omitempty"`
@@ -11072,8 +11134,14 @@ type OrgDeletionRequest struct {
 // PermissionCatalogResponse defines model for PermissionCatalogResponse.
 type PermissionCatalogResponse struct {
 	ActionGroups []ActionPermissionGroup `json:"action_groups"`
-	Items        []PermissionDefinition  `json:"items"`
-	Presets      []PermissionPreset      `json:"presets"`
+
+	// HasMore Whether another page follows.
+	HasMore bool                   `json:"has_more"`
+	Items   []PermissionDefinition `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string            `json:"next_cursor"`
+	Presets    []PermissionPreset `json:"presets"`
 }
 
 // PermissionDefinition defines model for PermissionDefinition.
@@ -11165,8 +11233,14 @@ type PrincipalKind string
 
 // PrincipalListResponse defines model for PrincipalListResponse.
 type PrincipalListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items The list of results for this page.
 	Items []Principal `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // PrincipalState Canonical business-lifecycle state. `active` allows authentication and job claims; `disabled` is a reversible kill switch that blocks them but preserves the record and its assignments; `deleted` is the retained archived state used for audit, attribution, and history.
@@ -11350,7 +11424,12 @@ type ProjectLeftOutItemType string
 
 // ProjectListResponse defines model for ProjectListResponse.
 type ProjectListResponse struct {
-	Items []Project `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool      `json:"has_more"`
+	Items   []Project `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 
 	// Viewer What the caller may do with projects, answered by the same rules `createProject` enforces, so a screen shows only the choices that will work.
 	Viewer ProjectViewer `json:"viewer"`
@@ -11394,10 +11473,12 @@ type ProjectSearchMatchMatch string
 
 // ProjectSearchResponse defines model for ProjectSearchResponse.
 type ProjectSearchResponse struct {
-	Items []ProjectSearchMatch `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool                 `json:"has_more"`
+	Items   []ProjectSearchMatch `json:"items"`
 
-	// NextCursor Pass as `cursor` for the next page. Absent on the last page.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Pass as `cursor` for the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // ProjectTypeRef A project's type, as every read of the project carries it.
@@ -11447,7 +11528,7 @@ type QueryRowsRequest struct {
 	// Filter Column equality or operator filter
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 
-	// Limit Maximum number of rows to return (1–100, default 20).
+	// Limit Maximum number of rows to return (1–100, default 50).
 	Limit *int `json:"limit,omitempty"`
 
 	// Sort Sort clauses applied after filtering.
@@ -11647,8 +11728,14 @@ type RoleAssignment struct {
 
 // RoleAssignmentListResponse defines model for RoleAssignmentListResponse.
 type RoleAssignmentListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items The list of results for this page.
 	Items []RoleAssignment `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // RoleListResponse defines model for RoleListResponse.
@@ -11659,8 +11746,8 @@ type RoleListResponse struct {
 	// Items The list of results for this page.
 	Items []Role `json:"items"`
 
-	// NextCursor Opaque cursor to pass as `cursor` on the next request. Absent when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Opaque cursor to pass as `cursor` on the next request. Null when `has_more` is false.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // RotateSecretResult New signing key material returned after rotating a signing secret.
@@ -11838,7 +11925,7 @@ type RoutineChangeStatus string
 type RoutineChangeList struct {
 	HasMore    bool            `json:"has_more"`
 	Items      []RoutineChange `json:"items"`
-	NextCursor *string         `json:"next_cursor,omitempty"`
+	NextCursor *string         `json:"next_cursor"`
 }
 
 // RoutineCreateRequest Exactly one of `schedule` and `event` is required: a routine runs on a schedule or when an event arrives, not both.
@@ -11947,7 +12034,7 @@ type RoutineKind string
 type RoutineList struct {
 	HasMore    bool      `json:"has_more"`
 	Items      []Routine `json:"items"`
-	NextCursor *string   `json:"next_cursor,omitempty"`
+	NextCursor *string   `json:"next_cursor"`
 }
 
 // RoutineManagedBy Who may change the routine. `team` is any member who can already reach it; `named` is the principals holding a `manager` row, organization administrators, and whoever made a team routine. Defaults to `named`; only a person may change it, because `named` -> `team` turns "these people" into "anyone".
@@ -12032,7 +12119,7 @@ type RoutineOccurrenceTrigger string
 type RoutineOccurrenceList struct {
 	HasMore    bool                `json:"has_more"`
 	Items      []RoutineOccurrence `json:"items"`
-	NextCursor *string             `json:"next_cursor,omitempty"`
+	NextCursor *string             `json:"next_cursor"`
 }
 
 // RoutineOutputAudience Who sees a project routine's output, which is everyone in the project.
@@ -12074,7 +12161,12 @@ type RoutinePrincipalKind string
 
 // RoutinePrincipalList defines model for RoutinePrincipalList.
 type RoutinePrincipalList struct {
-	Items []RoutinePrincipal `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool               `json:"has_more"`
+	Items   []RoutinePrincipal `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // RoutineProposal defines model for RoutineProposal.
@@ -12164,7 +12256,7 @@ type RoutineThreadState string
 type RoutineThreadList struct {
 	HasMore    bool            `json:"has_more"`
 	Items      []RoutineThread `json:"items"`
-	NextCursor *string         `json:"next_cursor,omitempty"`
+	NextCursor *string         `json:"next_cursor"`
 }
 
 // RoutineTrigger What starts this routine's runs. `schedule` fires on the routine's schedule; `event` fires when a matching integration event arrives. Derived from whichever of `schedule` and `event` the routine carries, never stored.
@@ -12225,7 +12317,7 @@ type RoutineUpdateRequest struct {
 
 // RuntimeContext Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.
 //
-// Context remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.
+// Context remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.
 type RuntimeContext = []RuntimeContextItem
 
 // RuntimeContextItem defines model for RuntimeContextItem.
@@ -12269,7 +12361,7 @@ type SearchRowsRequest struct {
 	// Filter Optional column equality or operator filter applied before search.
 	Filter *map[string]interface{} `json:"filter,omitempty"`
 
-	// Limit Maximum number of rows to return (1–100, default 20).
+	// Limit Maximum number of rows to return (1–100, default 50).
 	Limit *int `json:"limit,omitempty"`
 
 	// Mode Search mode. `keyword` matches words with the keyword syntax, `semantic` uses similarity over indexed row text, and `hybrid` combines both and drops rows that hold an excluded term.
@@ -12657,7 +12749,7 @@ type SessionEventSubscriptionFilter struct {
 type SessionEventSubscriptionListResponse struct {
 	HasMore    bool                       `json:"has_more"`
 	Items      []SessionEventSubscription `json:"items"`
-	NextCursor *string                    `json:"next_cursor,omitempty"`
+	NextCursor *string                    `json:"next_cursor"`
 }
 
 // SessionEventSubscriptionStatus defines model for SessionEventSubscriptionStatus.
@@ -12809,14 +12901,11 @@ type SessionInputRequest struct {
 
 	// Context Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total.
 	//
-	// Context remains at contextual authority and cannot grant permissions. A retry using the same `idempotency_key` returns the original turn and ignores any newly supplied context.
+	// Context remains at contextual authority and cannot grant permissions. A retry using the same `Idempotency-Key` header returns the original turn and ignores any newly supplied context.
 	Context *RuntimeContext `json:"context,omitempty"`
 
 	// Delivery `new_turn` starts a turn that carries the input as a regular user message. `current_turn` targets an existing turn: the input reaches the agent as direction at that turn's next safe boundary. Direction that no turn can absorb becomes a regular user message carried by a fresh turn, and its nudge is `delivered` the moment that conversion commits. A nudge accepted for a turn converts the same way if that turn ends before absorbing it, so the nudge record reflects how the input was finally routed.
 	Delivery *SessionInputDelivery `json:"delivery,omitempty"`
-
-	// IdempotencyKey Dedup key scoped to the session. A repeat call with the same key returns the original acknowledgement and writes nothing new; it never restarts a terminal turn. Direction reused with different content returns `409`. Omitting it or sending a blank value disables retry deduplication.
-	IdempotencyKey *string `json:"idempotency_key,omitempty"`
 
 	// Metadata Free-form caller metadata attached to the input.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
@@ -12827,7 +12916,7 @@ type SessionInputRequest struct {
 	// Output Attaches a structured-output contract to a turn. When present, Mobius exposes a reserved submit tool whose input schema is the schema below, validates the submission server-side, and a turn that never produces a schema-valid object fails with `error_type: output_schema_unsatisfied` instead of completing. Read the validated value from the completed turn's `output`. This is a per-turn contract, not agent identity, so it works with stored agents and may differ between turns of one session.
 	Output *TurnOutputSpec `json:"output,omitempty"`
 
-	// Wake Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued.
+	// Wake Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ "interrupted": true, "reason": "user_direction" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `Idempotency-Key` header with `wake` to wake a turn for direction that is already queued.
 	//
 	// A turn waiting on the outcome of a question it asked with `mobius.interaction.create` (`mobius_event_wait` on `interaction.resolved`) is resumed by every direction, with or without this field. The question stays open: the tool result also carries `interaction_id` and `interaction_status: "pending"`, and the question's outcome still arrives in the conversation as its own input.
 	Wake *bool `json:"wake,omitempty"`
@@ -12839,13 +12928,13 @@ type SessionInputRequest struct {
 // SessionListResponse defines model for SessionListResponse.
 type SessionListResponse struct {
 	// HasMore True when more sessions exist past this page.
-	HasMore *bool `json:"has_more,omitempty"`
+	HasMore bool `json:"has_more"`
 
 	// Items The list of results for this page.
 	Items []Session `json:"items"`
 
 	// NextCursor Opaque cursor for the next page — pass back as `cursor`. Null when `has_more` is false.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 
 	// Snippets Present when `q` is set. Maps a listed session id to a short piece of message text around a matched word, from the newest message that contains one. A session whose title alone matches has no entry.
 	Snippets *map[string]string `json:"snippets,omitempty"`
@@ -12970,7 +13059,7 @@ type SessionNudgeListResponse struct {
 	Items   []SessionNudge `json:"items"`
 
 	// NextCursor Opaque continuation cursor, or null at the end.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // SessionNudgeStatus Durable nudge queue lifecycle status.
@@ -13326,7 +13415,7 @@ type SessionTranscriptWaitKind string
 
 // SetChannelLiveReplyRequest The whole state of your live reply. What you leave out is empty.
 type SetChannelLiveReplyRequest struct {
-	// ReplyId The `reply_id` the first write answered. Send none to start a live reply.
+	// ReplyId The `reply_id` the first write answered. Send none to start a live reply, or to retry a first write whose response was lost: while your live reply in the thread is open, a write with none goes to it and answers its `reply_id`.
 	ReplyId *string `json:"reply_id,omitempty"`
 
 	// Revision Orders your writes: the higher revision wins, and a write that is not higher changes nothing, so a retry is safe. At most 2^53-1.
@@ -13442,8 +13531,14 @@ type SkillAssignment struct {
 
 // SkillAssignmentListResponse defines model for SkillAssignmentListResponse.
 type SkillAssignmentListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Skill assignments for this agent, in position order.
 	Items []SkillAssignment `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // SkillBundle Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
@@ -13460,11 +13555,14 @@ type SkillBundle struct {
 
 // SkillListResponse defines model for SkillListResponse.
 type SkillListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items The list of results for this page.
 	Items []Skill `json:"items"`
 
-	// NextCursor Pass as cursor to read the next page. Absent on the last page.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	// NextCursor Pass as cursor to read the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // SkillManifestEntry Skill metadata included in a resolved agent tool manifest. Full instructions are loaded at runtime through the invoke_skill tool.
@@ -13604,7 +13702,7 @@ type TableListResponse struct {
 	Items []Table `json:"items"`
 
 	// NextCursor Cursor to pass on the next request when `has_more` is true.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // TableRow One stored row in a table.
@@ -13640,7 +13738,7 @@ type TableRowQueryListResponse struct {
 	Limit *int `json:"limit,omitempty"`
 
 	// NextCursor Cursor to pass on the next query when `has_more` is true.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // TableRowSearchListResponse Cursor-paginated table row search result.
@@ -13655,7 +13753,7 @@ type TableRowSearchListResponse struct {
 	Limit *int `json:"limit,omitempty"`
 
 	// NextCursor Cursor to pass on the next search when `has_more` is true.
-	NextCursor *string `json:"next_cursor,omitempty"`
+	NextCursor *string `json:"next_cursor"`
 }
 
 // TableSchema Column definition for a virtual table. Each table has exactly one required string identity column and may nominate one optional string secondary key column.
@@ -13763,8 +13861,14 @@ type TableViewListResponse struct {
 	// CanCreateTeam Whether the current caller may create team-shared saved views on this table.
 	CanCreateTeam bool `json:"can_create_team"`
 
+	// HasMore Whether another page follows.
+	HasMore bool `json:"has_more"`
+
 	// Items Saved views ordered with team views first, then personal views.
 	Items []TableView `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // TableViewScope Visibility scope of a saved view. `personal` views are visible only to their owner; `team` views are visible to everyone who can read the table.
@@ -13977,7 +14081,7 @@ type UpdateAgentRequest struct {
 	// Name Free-form human-readable label, 1-63 characters; must be unique within the org.
 	Name *string `json:"name,omitempty"`
 
-	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`.
+	// Role The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`.
 	Role *AgentRole `json:"role,omitempty"`
 
 	// Status Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent.
@@ -14078,7 +14182,7 @@ type UpdateSessionRequest struct {
 	// CompactionPolicy Controls how a session's transcript is automatically summarized as it grows. On create the supplied fields are merged over the owning agent's default policy and the server defaults; on update they patch the session's current policy. Omitted fields keep their resolved values.
 	CompactionPolicy *SessionCompactionPolicy `json:"compaction_policy,omitempty"`
 
-	// ModelOverride Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 invalid_argument` with `details.argument = model_override`.
+	// ModelOverride Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 bad_request` with `details.argument = model_override`.
 	ModelOverride *string `json:"model_override,omitempty"`
 
 	// ProjectId Deprecated: chats do not move into or out of projects. Sending `project_id` on `updateSession` is refused with `409 conflict`.
@@ -14303,7 +14407,12 @@ type WorkerModelCatalogItem struct {
 
 // WorkerModelCatalogListResponse Local LLM models advertised by online org workers.
 type WorkerModelCatalogListResponse struct {
-	Items []WorkerModelCatalogItem `json:"items"`
+	// HasMore Whether another page follows.
+	HasMore bool                     `json:"has_more"`
+	Items   []WorkerModelCatalogItem `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
 }
 
 // WorkerModelRoute Assign this route to use a local worker model.
@@ -14706,6 +14815,9 @@ type CursorParam = string
 // ExternalAgentID defines model for ExternalAgentID.
 type ExternalAgentID = string
 
+// IdempotencyKey defines model for IdempotencyKey.
+type IdempotencyKey = string
+
 // InteractionPathParam defines model for InteractionPathParam.
 type InteractionPathParam = string
 
@@ -14831,19 +14943,19 @@ type ListAgentsParams struct {
 	// GrantConnectionId For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`.
 	GrantConnectionId *string `form:"grant_connection_id,omitempty" json:"grant_connection_id,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListDeletedAgentsParams defines parameters for ListDeletedAgents.
 type ListDeletedAgentsParams struct {
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -14867,11 +14979,11 @@ type ListAgentInboxMessagesParams struct {
 	// Query Optional keyword search matched across subject, sender, plain-text body, and triage notes.
 	Query *string `form:"query,omitempty" json:"query,omitempty"`
 
-	// Limit Maximum number of messages to return (1–50, default 20).
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Cursor Opaque pagination cursor returned as `next_cursor` from the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListAgentInboxMessagesParamsStatus defines parameters for ListAgentInboxMessages.
@@ -14882,8 +14994,20 @@ type GetAgentInboxThreadParams struct {
 	// Gate Select gate-accepted emails (`accepted`, default), gate-suppressed emails (`filtered`), or both (`all`).
 	Gate *AgentEmailGateFilter `form:"gate,omitempty" json:"gate,omitempty"`
 
-	// Limit Maximum number of thread messages to return (1–100, default 50).
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAgentMembersParams defines parameters for ListAgentMembers.
+type ListAgentMembersParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListAgentMemoryChangesParams defines parameters for ListAgentMemoryChanges.
@@ -14891,7 +15015,7 @@ type ListAgentMemoryChangesParams struct {
 	// After Opaque cursor returned as `next_cursor` by the previous response. Omit on the first request to read retained changes oldest-first. When no retained changes exist, the empty response still returns a stable bootstrap cursor that observes future mutations.
 	After *string `form:"after,omitempty" json:"after,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -14906,10 +15030,10 @@ type ListAgentMemoryEntriesParams struct {
 	// Kind Optional filter to a single memory kind.
 	Kind *MemoryKind `form:"kind,omitempty" json:"kind,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -14917,6 +15041,24 @@ type ListAgentMemoryEntriesParams struct {
 type DeleteAgentMemoryEntryParams struct {
 	// UserId User principal ID for a private memory partition. It must identify a current human member of this organization. Omit for shared memory.
 	UserId *MemoryUserIDParam `form:"user_id,omitempty" json:"user_id,omitempty"`
+}
+
+// ListAgentMessagingBindingsParams defines parameters for ListAgentMessagingBindings.
+type ListAgentMessagingBindingsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListAgentSkillAssignmentsParams defines parameters for ListAgentSkillAssignments.
+type ListAgentSkillAssignmentsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // GetAgentToolsParams defines parameters for GetAgentTools.
@@ -14933,10 +15075,10 @@ type ListAgentTurnsParams struct {
 	// Status Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished.
 	Status *DesktopTurnStatus `form:"status,omitempty" json:"status,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -14969,10 +15111,10 @@ type ListArtifactsParams struct {
 	// ProjectId The project ID, when `place` is `project`.
 	ProjectId *LibraryProjectParam `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -14984,8 +15126,8 @@ type CreateArtifactParams struct {
 	// XMobiusLeaseToken Active job lease token for worker-produced artifacts.
 	XMobiusLeaseToken *string `json:"X-Mobius-Lease-Token,omitempty"`
 
-	// IdempotencyKey Optional durable retry key, unique within the authenticated principal's org scope.
-	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+	// IdempotencyKey Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // CreateArtifactSignedUrlParams defines parameters for CreateArtifactSignedUrl.
@@ -14999,6 +15141,15 @@ type CreateArtifactSignedUrlParams struct {
 
 // CreateArtifactSignedUrlParamsDisposition defines parameters for CreateArtifactSignedUrl.
 type CreateArtifactSignedUrlParamsDisposition string
+
+// ListArtifactVersionsParams defines parameters for ListArtifactVersions.
+type ListArtifactVersionsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // ListCatalogActionsParams defines parameters for ListCatalogActions.
 type ListCatalogActionsParams struct {
@@ -15046,6 +15197,21 @@ type FindChannelMessagesParams struct {
 
 	// Before The previous finder page's `next_cursor`. It is a message sequence written as a decimal string; send it as this integer.
 	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListChannelMembersParams defines parameters for ListChannelMembers.
+type ListChannelMembersParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListChannelMessagesParams defines parameters for ListChannelMessages.
@@ -15053,20 +15219,20 @@ type ListChannelMessagesParams struct {
 	// ThreadRootId List the replies of this thread instead of top-level messages.
 	ThreadRootId *string `form:"thread_root_id,omitempty" json:"thread_root_id,omitempty"`
 
-	// Cursor next_cursor from the previous page, for older messages.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-
 	// AfterSequence Return messages after this sequence number, oldest first.
 	AfterSequence *int64 `form:"after_sequence,omitempty" json:"after_sequence,omitempty"`
 
-	// Limit Most messages to return.
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateChannelMessageParams defines parameters for CreateChannelMessage.
 type CreateChannelMessageParams struct {
-	// IdempotencyKey A key you make once per message, such as a UUID, and send again with each retry. It belongs to you in this organization and lasts as long as the message.
-	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+	// IdempotencyKey Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListInteractionsParams defines parameters for ListInteractions.
@@ -15092,10 +15258,10 @@ type ListInteractionsParams struct {
 	// RespondedSince Keeps only interactions the user responded to at or after this time. Requires responded_by_me=true; sent without it, the request fails with 400.
 	RespondedSince *time.Time `form:"responded_since,omitempty" json:"responded_since,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15122,10 +15288,10 @@ type ListLibraryFilesParams struct {
 	// Trashed List the files in the trash instead of the active ones. Each carries `trashed_at`.
 	Trashed *bool `form:"trashed,omitempty" json:"trashed,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15142,6 +15308,15 @@ type GetLibraryFileContentParams struct {
 
 	// Inline Stream the bytes through the API instead of returning a signed URL.
 	Inline *bool `form:"inline,omitempty" json:"inline,omitempty"`
+}
+
+// ListLibraryFileVersionsParams defines parameters for ListLibraryFileVersions.
+type ListLibraryFileVersionsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // DeleteLibraryFolderParams defines parameters for DeleteLibraryFolder.
@@ -15169,14 +15344,20 @@ type ListLibraryFoldersParams struct {
 
 	// Parent Folder whose children are listed. Omit for the top level.
 	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListActionInvocationsParams defines parameters for ListActionInvocations.
 type ListActionInvocationsParams struct {
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// JobId Filter to invocations from a specific job.
@@ -15236,10 +15417,10 @@ type ListActionInvocationsParamsDefinitionScope string
 
 // ListAPIKeysParams defines parameters for ListAPIKeys.
 type ListAPIKeysParams struct {
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -15272,10 +15453,10 @@ type ListBillingUsageEventsParams struct {
 	// ProjectId Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -15287,8 +15468,11 @@ type ListPrincipalsParams struct {
 	// IncludeDisabled Include disabled principals. By default only active ones are returned.
 	IncludeDisabled *bool `form:"include_disabled,omitempty" json:"include_disabled,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListRoleAssignmentsParams defines parameters for ListRoleAssignments.
@@ -15298,14 +15482,20 @@ type ListRoleAssignmentsParams struct {
 
 	// RoleId Filter to assignments for a specific role.
 	RoleId *string `form:"role_id,omitempty" json:"role_id,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRolesParams defines parameters for ListRoles.
 type ListRolesParams struct {
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
@@ -15319,6 +15509,12 @@ type ListProjectsParams struct {
 
 	// TypeId Only the projects of this type.
 	TypeId *string `form:"type_id,omitempty" json:"type_id,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SearchProjectParams defines parameters for SearchProject.
@@ -15329,11 +15525,11 @@ type SearchProjectParams struct {
 	// Q The words to find. Quote words to find them together.
 	Q string `form:"q" json:"q"`
 
-	// Limit The most matches to return, up to 50. Defaults to 10.
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Cursor The `next_cursor` of the previous page, with the same `q`.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // SearchProjectParamsMode defines parameters for SearchProject.
@@ -15355,10 +15551,12 @@ type ListRoutinesParams struct {
 
 	// Status Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named.
 	Status *[]RoutineStatus `form:"status,omitempty" json:"status,omitempty"`
-	Limit  *int             `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor next_cursor from the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRoutinesParamsAttention defines parameters for ListRoutines.
@@ -15366,10 +15564,11 @@ type ListRoutinesParamsAttention string
 
 // ListRoutineChangesParams defines parameters for ListRoutineChanges.
 type ListRoutineChangesParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Cursor next_cursor from the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRoutineOccurrencesParams defines parameters for ListRoutineOccurrences.
@@ -15391,14 +15590,25 @@ type ListRoutineOccurrencesParams struct {
 
 	// Until Only occurrences scheduled before this time.
 	Until *time.Time `form:"until,omitempty" json:"until,omitempty"`
-	Limit *int       `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor next_cursor from the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListRoutineOccurrencesParamsStatus defines parameters for ListRoutineOccurrences.
 type ListRoutineOccurrencesParamsStatus string
+
+// ListRoutinePrincipalsParams defines parameters for ListRoutinePrincipals.
+type ListRoutinePrincipalsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
 
 // RemoveRoutinePrincipalParams defines parameters for RemoveRoutinePrincipal.
 type RemoveRoutinePrincipalParams struct {
@@ -15408,11 +15618,14 @@ type RemoveRoutinePrincipalParams struct {
 
 // ListRoutineThreadsParams defines parameters for ListRoutineThreads.
 type ListRoutineThreadsParams struct {
-	Limit  *int    `form:"limit,omitempty" json:"limit,omitempty"`
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-
 	// Paused When true, returns only threads at their turn limit. They skip new events until a manager resumes them.
 	Paused *bool `form:"paused,omitempty" json:"paused,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListSessionsParams defines parameters for ListSessions.
@@ -15453,10 +15666,10 @@ type ListSessionsParams struct {
 	// Q Keep only conversations that contain every word of this text somewhere in the title or in the person's or the assistant's message text. Tool calls and tool results are not searched. Case and accents are ignored, and a word of 3 or more characters also matches longer words that start with it. Uses the table search syntax: `OR` between two words accepts either, and a leading `-` excludes a word. Quoted words must all appear, in any order. A search with no word to find is a 400. The trimmed text must be 2 to 200 characters. Cannot be combined with `per_agent_limit`. With `q`, `limit` is capped at 20, and a search that runs too long is a 503 with code `search_timeout`.
 	Q *string `form:"q,omitempty" json:"q,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15465,13 +15678,14 @@ type ListSessionsParamsProjects string
 
 // CreateSessionAttachmentParams defines parameters for CreateSessionAttachment.
 type CreateSessionAttachmentParams struct {
-	// IdempotencyKey Optional retry key, scoped to this session and caller. An identical retry returns the original attachment. Reusing the key with different file bytes, filename, or MIME hint is rejected with a conflict.
-	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+	// IdempotencyKey Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // CompleteSessionPDFUploadParams defines parameters for CompleteSessionPDFUpload.
 type CompleteSessionPDFUploadParams struct {
-	IdempotencyKey *string `json:"Idempotency-Key,omitempty"`
+	// IdempotencyKey Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListSessionEventSubscriptionsParams defines parameters for ListSessionEventSubscriptions.
@@ -15482,15 +15696,21 @@ type ListSessionEventSubscriptionsParams struct {
 	// Order Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from.
 	Order *ListSessionEventSubscriptionsParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // ListSessionEventSubscriptionsParamsOrder defines parameters for ListSessionEventSubscriptions.
 type ListSessionEventSubscriptionsParamsOrder string
+
+// SendSessionInputParams defines parameters for SendSessionInput.
+type SendSessionInputParams struct {
+	// IdempotencyKey Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
 
 // ListSessionMessagesParams defines parameters for ListSessionMessages.
 type ListSessionMessagesParams struct {
@@ -15503,7 +15723,7 @@ type ListSessionMessagesParams struct {
 	// Order Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from.
 	Order *ListSessionMessagesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Include Set to `context` to include caller-supplied runtime context rows whose model-visible names begin with `app-`. Platform-owned runtime context remains hidden.
@@ -15524,10 +15744,10 @@ type ListSessionNudgesParams struct {
 	// Order Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from.
 	Order *ListSessionNudgesParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15542,7 +15762,7 @@ type GetSessionTranscriptParams struct {
 	// PageToken Opaque fixed-cut continuation returned as next_page_token.
 	PageToken *string `form:"page_token,omitempty" json:"page_token,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15566,10 +15786,10 @@ type ListSessionTurnsParams struct {
 	// Order Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from.
 	Order *ListSessionTurnsParamsOrder `form:"order,omitempty" json:"order,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
@@ -15578,10 +15798,10 @@ type ListSessionTurnsParamsOrder string
 
 // ListSkillsParams defines parameters for ListSkills.
 type ListSkillsParams struct {
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
 	// ProjectId List this project's skills instead of the organization's.
@@ -15590,10 +15810,10 @@ type ListSkillsParams struct {
 
 // ListTablesParams defines parameters for ListTables.
 type ListTablesParams struct {
-	// Cursor Cursor for pagination (opaque string from previous response)
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
 	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 
-	// Limit Maximum number of items to return
+	// Limit The most items to return in one page. A value above 100 gives 100.
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Name Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations.
@@ -15601,6 +15821,15 @@ type ListTablesParams struct {
 
 	// ProjectId List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+}
+
+// ListTableViewsParams defines parameters for ListTableViews.
+type ListTableViewsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
 // CreateActionJSONRequestBody defines body for CreateAction for application/json ContentType.
@@ -19859,7 +20088,7 @@ type ClientInterface interface {
 	GetAgentInboxThread(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMembers request
-	ListAgentMembers(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMembers(ctx context.Context, agentId AgentPathParam, params *ListAgentMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentMemory request
 	GetAgentMemory(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19887,7 +20116,7 @@ type ClientInterface interface {
 	PromoteAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMessagingBindings request
-	ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, params *ListAgentMessagingBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SaveAgentMessagingBindingWithBody request with any body
 	SaveAgentMessagingBindingWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19900,7 +20129,7 @@ type ClientInterface interface {
 	RestoreAgent(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentSkillAssignments request
-	ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, params *ListAgentSkillAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceAgentSkillAssignmentsWithBody request with any body
 	ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19970,7 +20199,7 @@ type ClientInterface interface {
 	CreateArtifactSignedUrl(ctx context.Context, artifactId ArtifactIdParam, params *CreateArtifactSignedUrlParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListArtifactVersions request
-	ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, params *ListArtifactVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCatalogActions request
 	ListCatalogActions(ctx context.Context, params *ListCatalogActionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20011,7 +20240,7 @@ type ClientInterface interface {
 	FindChannelMessages(ctx context.Context, channelId ChannelID, params *FindChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChannelMembers request
-	ListChannelMembers(ctx context.Context, channelId ChannelID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListChannelMembers(ctx context.Context, channelId ChannelID, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListChannelMessages request
 	ListChannelMessages(ctx context.Context, channelId ChannelID, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20144,7 +20373,7 @@ type ClientInterface interface {
 	RestoreLibraryFile(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLibraryFileVersions request
-	ListLibraryFileVersions(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListLibraryFileVersions(ctx context.Context, fileId LibraryFileIdParam, params *ListLibraryFileVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteLibraryFolder request
 	DeleteLibraryFolder(ctx context.Context, params *DeleteLibraryFolderParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20318,7 +20547,7 @@ type ClientInterface interface {
 	PauseRoutine(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRoutinePrincipals request
-	ListRoutinePrincipals(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListRoutinePrincipals(ctx context.Context, routineId RoutineID, params *ListRoutinePrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AddRoutinePrincipalWithBody request with any body
 	AddRoutinePrincipalWithBody(ctx context.Context, routineId RoutineID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20394,9 +20623,9 @@ type ClientInterface interface {
 	UnsubscribeSessionEventSubscription(ctx context.Context, sessionId SessionIdParam, subscriptionId SessionEventSubscriptionIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SendSessionInputWithBody request with any body
-	SendSessionInputWithBody(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SendSessionInputWithBody(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	SendSessionInput(ctx context.Context, sessionId SessionIdParam, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SendSessionInput(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSessionMessages request
 	ListSessionMessages(ctx context.Context, sessionId SessionIdParam, params *ListSessionMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20519,7 +20748,7 @@ type ClientInterface interface {
 	GetTableStats(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTableViews request
-	ListTableViews(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListTableViews(ctx context.Context, tableId TableIDParam, params *ListTableViewsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateTableViewWithBody request with any body
 	CreateTableViewWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20853,8 +21082,8 @@ func (c *Client) GetAgentInboxThread(ctx context.Context, agentId AgentPathParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMembers(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMembersRequest(c.Server, agentId)
+func (c *Client) ListAgentMembers(ctx context.Context, agentId AgentPathParam, params *ListAgentMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMembersRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20973,8 +21202,8 @@ func (c *Client) PromoteAgentMemoryEntry(ctx context.Context, agentId AgentPathP
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMessagingBindingsRequest(c.Server, agentId)
+func (c *Client) ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, params *ListAgentMessagingBindingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMessagingBindingsRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21033,8 +21262,8 @@ func (c *Client) RestoreAgent(ctx context.Context, agentId AgentPathParam, body 
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentSkillAssignmentsRequest(c.Server, agentId)
+func (c *Client) ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, params *ListAgentSkillAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentSkillAssignmentsRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21345,8 +21574,8 @@ func (c *Client) CreateArtifactSignedUrl(ctx context.Context, artifactId Artifac
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListArtifactVersionsRequest(c.Server, artifactId)
+func (c *Client) ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, params *ListArtifactVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactVersionsRequest(c.Server, artifactId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21513,8 +21742,8 @@ func (c *Client) FindChannelMessages(ctx context.Context, channelId ChannelID, p
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListChannelMembers(ctx context.Context, channelId ChannelID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListChannelMembersRequest(c.Server, channelId)
+func (c *Client) ListChannelMembers(ctx context.Context, channelId ChannelID, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChannelMembersRequest(c.Server, channelId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -22113,8 +22342,8 @@ func (c *Client) RestoreLibraryFile(ctx context.Context, fileId LibraryFileIdPar
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListLibraryFileVersions(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListLibraryFileVersionsRequest(c.Server, fileId)
+func (c *Client) ListLibraryFileVersions(ctx context.Context, fileId LibraryFileIdParam, params *ListLibraryFileVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListLibraryFileVersionsRequest(c.Server, fileId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -22869,8 +23098,8 @@ func (c *Client) PauseRoutine(ctx context.Context, routineId RoutineID, reqEdito
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListRoutinePrincipals(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRoutinePrincipalsRequest(c.Server, routineId)
+func (c *Client) ListRoutinePrincipals(ctx context.Context, routineId RoutineID, params *ListRoutinePrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRoutinePrincipalsRequest(c.Server, routineId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -23193,8 +23422,8 @@ func (c *Client) UnsubscribeSessionEventSubscription(ctx context.Context, sessio
 	return c.Client.Do(req)
 }
 
-func (c *Client) SendSessionInputWithBody(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSendSessionInputRequestWithBody(c.Server, sessionId, contentType, body)
+func (c *Client) SendSessionInputWithBody(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendSessionInputRequestWithBody(c.Server, sessionId, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23205,8 +23434,8 @@ func (c *Client) SendSessionInputWithBody(ctx context.Context, sessionId Session
 	return c.Client.Do(req)
 }
 
-func (c *Client) SendSessionInput(ctx context.Context, sessionId SessionIdParam, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSendSessionInputRequest(c.Server, sessionId, body)
+func (c *Client) SendSessionInput(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendSessionInputRequest(c.Server, sessionId, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23745,8 +23974,8 @@ func (c *Client) GetTableStats(ctx context.Context, tableId TableIDParam, reqEdi
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListTableViews(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListTableViewsRequest(c.Server, tableId)
+func (c *Client) ListTableViews(ctx context.Context, tableId TableIDParam, params *ListTableViewsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTableViewsRequest(c.Server, tableId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24624,9 +24853,9 @@ func NewListAgentInboxMessagesRequest(server string, agentId AgentPathParam, par
 
 		}
 
-		if params.Limit != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24636,9 +24865,9 @@ func NewListAgentInboxMessagesRequest(server string, agentId AgentPathParam, par
 
 		}
 
-		if params.Cursor != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -24852,6 +25081,18 @@ func NewGetAgentInboxThreadRequest(server string, agentId AgentPathParam, thread
 
 		}
 
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -24879,7 +25120,7 @@ func NewGetAgentInboxThreadRequest(server string, agentId AgentPathParam, thread
 }
 
 // NewListAgentMembersRequest generates requests for ListAgentMembers
-func NewListAgentMembersRequest(server string, agentId AgentPathParam) (*http.Request, error) {
+func NewListAgentMembersRequest(server string, agentId AgentPathParam, params *ListAgentMembersParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -24902,6 +25143,45 @@ func NewListAgentMembersRequest(server string, agentId AgentPathParam) (*http.Re
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -25346,7 +25626,7 @@ func NewPromoteAgentMemoryEntryRequestWithBody(server string, agentId AgentPathP
 }
 
 // NewListAgentMessagingBindingsRequest generates requests for ListAgentMessagingBindings
-func NewListAgentMessagingBindingsRequest(server string, agentId AgentPathParam) (*http.Request, error) {
+func NewListAgentMessagingBindingsRequest(server string, agentId AgentPathParam, params *ListAgentMessagingBindingsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25369,6 +25649,45 @@ func NewListAgentMessagingBindingsRequest(server string, agentId AgentPathParam)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -25474,7 +25793,7 @@ func NewRestoreAgentRequestWithBody(server string, agentId AgentPathParam, conte
 }
 
 // NewListAgentSkillAssignmentsRequest generates requests for ListAgentSkillAssignments
-func NewListAgentSkillAssignmentsRequest(server string, agentId AgentPathParam) (*http.Request, error) {
+func NewListAgentSkillAssignmentsRequest(server string, agentId AgentPathParam, params *ListAgentSkillAssignmentsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -25497,6 +25816,45 @@ func NewListAgentSkillAssignmentsRequest(server string, agentId AgentPathParam) 
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -26529,7 +26887,7 @@ func NewCreateArtifactSignedUrlRequest(server string, artifactId ArtifactIdParam
 }
 
 // NewListArtifactVersionsRequest generates requests for ListArtifactVersions
-func NewListArtifactVersionsRequest(server string, artifactId ArtifactIdParam) (*http.Request, error) {
+func NewListArtifactVersionsRequest(server string, artifactId ArtifactIdParam, params *ListArtifactVersionsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -26552,6 +26910,45 @@ func NewListArtifactVersionsRequest(server string, artifactId ArtifactIdParam) (
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27125,6 +27522,30 @@ func NewFindChannelMessagesRequest(server string, channelId ChannelID, params *F
 
 		}
 
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -27140,7 +27561,7 @@ func NewFindChannelMessagesRequest(server string, channelId ChannelID, params *F
 }
 
 // NewListChannelMembersRequest generates requests for ListChannelMembers
-func NewListChannelMembersRequest(server string, channelId ChannelID) (*http.Request, error) {
+func NewListChannelMembersRequest(server string, channelId ChannelID, params *ListChannelMembersParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -27163,6 +27584,45 @@ func NewListChannelMembersRequest(server string, channelId ChannelID) (*http.Req
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27220,9 +27680,9 @@ func NewListChannelMessagesRequest(server string, channelId ChannelID, params *L
 
 		}
 
-		if params.Cursor != nil {
+		if params.AfterSequence != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_sequence", *params.AfterSequence, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -27232,9 +27692,9 @@ func NewListChannelMessagesRequest(server string, channelId ChannelID, params *L
 
 		}
 
-		if params.AfterSequence != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after_sequence", *params.AfterSequence, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -28882,7 +29342,7 @@ func NewRestoreLibraryFileRequest(server string, fileId LibraryFileIdParam) (*ht
 }
 
 // NewListLibraryFileVersionsRequest generates requests for ListLibraryFileVersions
-func NewListLibraryFileVersionsRequest(server string, fileId LibraryFileIdParam) (*http.Request, error) {
+func NewListLibraryFileVersionsRequest(server string, fileId LibraryFileIdParam, params *ListLibraryFileVersionsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28905,6 +29365,45 @@ func NewListLibraryFileVersionsRequest(server string, fileId LibraryFileIdParam)
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -29048,6 +29547,30 @@ func NewListLibraryFoldersRequest(server string, params *ListLibraryFoldersParam
 		if params.Parent != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parent", *params.Parent, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30233,6 +30756,18 @@ func NewListPrincipalsRequest(server string, orgId OrgPathParam, params *ListPri
 
 		}
 
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -30480,6 +31015,30 @@ func NewListRoleAssignmentsRequest(server string, orgId OrgPathParam, params *Li
 		if params.RoleId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "role_id", *params.RoleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -30945,6 +31504,30 @@ func NewListProjectsRequest(server string, params *ListProjectsParams) (*http.Re
 
 		}
 
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -31048,9 +31631,9 @@ func NewSearchProjectRequest(server string, projectId ProjectID, params *SearchP
 			}
 		}
 
-		if params.Limit != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31060,9 +31643,9 @@ func NewSearchProjectRequest(server string, projectId ProjectID, params *SearchP
 
 		}
 
-		if params.Cursor != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31186,9 +31769,9 @@ func NewListRoutinesRequest(server string, params *ListRoutinesParams) (*http.Re
 
 		}
 
-		if params.Limit != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31198,9 +31781,9 @@ func NewListRoutinesRequest(server string, params *ListRoutinesParams) (*http.Re
 
 		}
 
-		if params.Cursor != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31488,9 +32071,9 @@ func NewListRoutineChangesRequest(server string, routineId RoutineID, params *Li
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31500,9 +32083,9 @@ func NewListRoutineChangesRequest(server string, routineId RoutineID, params *Li
 
 		}
 
-		if params.Cursor != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31633,9 +32216,9 @@ func NewListRoutineOccurrencesRequest(server string, routineId RoutineIDOrAny, p
 
 		}
 
-		if params.Limit != nil {
+		if params.Cursor != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31645,9 +32228,9 @@ func NewListRoutineOccurrencesRequest(server string, routineId RoutineIDOrAny, p
 
 		}
 
-		if params.Cursor != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -31747,7 +32330,7 @@ func NewPauseRoutineRequest(server string, routineId RoutineID) (*http.Request, 
 }
 
 // NewListRoutinePrincipalsRequest generates requests for ListRoutinePrincipals
-func NewListRoutinePrincipalsRequest(server string, routineId RoutineID) (*http.Request, error) {
+func NewListRoutinePrincipalsRequest(server string, routineId RoutineID, params *ListRoutinePrincipalsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31770,6 +32353,45 @@ func NewListRoutinePrincipalsRequest(server string, routineId RoutineID) (*http.
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -32032,9 +32654,9 @@ func NewListRoutineThreadsRequest(server string, routineId RoutineID, params *Li
 		// per the OpenAPI spec (e.g. "color=blue,black,brown").
 		var rawQueryFragments []string
 
-		if params.Limit != nil {
+		if params.Paused != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "paused", *params.Paused, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -32056,9 +32678,9 @@ func NewListRoutineThreadsRequest(server string, routineId RoutineID, params *Li
 
 		}
 
-		if params.Paused != nil {
+		if params.Limit != nil {
 
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "paused", *params.Paused, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -32953,18 +33575,18 @@ func NewUnsubscribeSessionEventSubscriptionRequest(server string, sessionId Sess
 }
 
 // NewSendSessionInputRequest calls the generic SendSessionInput builder with application/json body
-func NewSendSessionInputRequest(server string, sessionId SessionIdParam, body SendSessionInputJSONRequestBody) (*http.Request, error) {
+func NewSendSessionInputRequest(server string, sessionId SessionIdParam, params *SendSessionInputParams, body SendSessionInputJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewSendSessionInputRequestWithBody(server, sessionId, "application/json", bodyReader)
+	return NewSendSessionInputRequestWithBody(server, sessionId, params, "application/json", bodyReader)
 }
 
 // NewSendSessionInputRequestWithBody generates requests for SendSessionInput with any type of body
-func NewSendSessionInputRequestWithBody(server string, sessionId SessionIdParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewSendSessionInputRequestWithBody(server string, sessionId SessionIdParam, params *SendSessionInputParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -32995,6 +33617,21 @@ func NewSendSessionInputRequestWithBody(server string, sessionId SessionIdParam,
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -34697,7 +35334,7 @@ func NewGetTableStatsRequest(server string, tableId TableIDParam) (*http.Request
 }
 
 // NewListTableViewsRequest generates requests for ListTableViews
-func NewListTableViewsRequest(server string, tableId TableIDParam) (*http.Request, error) {
+func NewListTableViewsRequest(server string, tableId TableIDParam, params *ListTableViewsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -34720,6 +35357,45 @@ func NewListTableViewsRequest(server string, tableId TableIDParam) (*http.Reques
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -35055,7 +35731,7 @@ type ClientWithResponsesInterface interface {
 	GetAgentInboxThreadWithResponse(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*GetAgentInboxThreadResponse, error)
 
 	// ListAgentMembersWithResponse request
-	ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error)
+	ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMembersParams, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error)
 
 	// GetAgentMemoryWithResponse request
 	GetAgentMemoryWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error)
@@ -35083,7 +35759,7 @@ type ClientWithResponsesInterface interface {
 	PromoteAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error)
 
 	// ListAgentMessagingBindingsWithResponse request
-	ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error)
+	ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMessagingBindingsParams, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error)
 
 	// SaveAgentMessagingBindingWithBodyWithResponse request with any body
 	SaveAgentMessagingBindingWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error)
@@ -35096,7 +35772,7 @@ type ClientWithResponsesInterface interface {
 	RestoreAgentWithResponse(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error)
 
 	// ListAgentSkillAssignmentsWithResponse request
-	ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error)
+	ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentSkillAssignmentsParams, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error)
 
 	// ReplaceAgentSkillAssignmentsWithBodyWithResponse request with any body
 	ReplaceAgentSkillAssignmentsWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error)
@@ -35166,7 +35842,7 @@ type ClientWithResponsesInterface interface {
 	CreateArtifactSignedUrlWithResponse(ctx context.Context, artifactId ArtifactIdParam, params *CreateArtifactSignedUrlParams, reqEditors ...RequestEditorFn) (*CreateArtifactSignedUrlResponse, error)
 
 	// ListArtifactVersionsWithResponse request
-	ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error)
+	ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, params *ListArtifactVersionsParams, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error)
 
 	// ListCatalogActionsWithResponse request
 	ListCatalogActionsWithResponse(ctx context.Context, params *ListCatalogActionsParams, reqEditors ...RequestEditorFn) (*ListCatalogActionsResponse, error)
@@ -35207,7 +35883,7 @@ type ClientWithResponsesInterface interface {
 	FindChannelMessagesWithResponse(ctx context.Context, channelId ChannelID, params *FindChannelMessagesParams, reqEditors ...RequestEditorFn) (*FindChannelMessagesResponse, error)
 
 	// ListChannelMembersWithResponse request
-	ListChannelMembersWithResponse(ctx context.Context, channelId ChannelID, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error)
+	ListChannelMembersWithResponse(ctx context.Context, channelId ChannelID, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error)
 
 	// ListChannelMessagesWithResponse request
 	ListChannelMessagesWithResponse(ctx context.Context, channelId ChannelID, params *ListChannelMessagesParams, reqEditors ...RequestEditorFn) (*ListChannelMessagesResponse, error)
@@ -35340,7 +36016,7 @@ type ClientWithResponsesInterface interface {
 	RestoreLibraryFileWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*RestoreLibraryFileResponse, error)
 
 	// ListLibraryFileVersionsWithResponse request
-	ListLibraryFileVersionsWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*ListLibraryFileVersionsResponse, error)
+	ListLibraryFileVersionsWithResponse(ctx context.Context, fileId LibraryFileIdParam, params *ListLibraryFileVersionsParams, reqEditors ...RequestEditorFn) (*ListLibraryFileVersionsResponse, error)
 
 	// DeleteLibraryFolderWithResponse request
 	DeleteLibraryFolderWithResponse(ctx context.Context, params *DeleteLibraryFolderParams, reqEditors ...RequestEditorFn) (*DeleteLibraryFolderResponse, error)
@@ -35514,7 +36190,7 @@ type ClientWithResponsesInterface interface {
 	PauseRoutineWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*PauseRoutineResponse, error)
 
 	// ListRoutinePrincipalsWithResponse request
-	ListRoutinePrincipalsWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*ListRoutinePrincipalsResponse, error)
+	ListRoutinePrincipalsWithResponse(ctx context.Context, routineId RoutineID, params *ListRoutinePrincipalsParams, reqEditors ...RequestEditorFn) (*ListRoutinePrincipalsResponse, error)
 
 	// AddRoutinePrincipalWithBodyWithResponse request with any body
 	AddRoutinePrincipalWithBodyWithResponse(ctx context.Context, routineId RoutineID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AddRoutinePrincipalResponse, error)
@@ -35590,9 +36266,9 @@ type ClientWithResponsesInterface interface {
 	UnsubscribeSessionEventSubscriptionWithResponse(ctx context.Context, sessionId SessionIdParam, subscriptionId SessionEventSubscriptionIdParam, reqEditors ...RequestEditorFn) (*UnsubscribeSessionEventSubscriptionResponse, error)
 
 	// SendSessionInputWithBodyWithResponse request with any body
-	SendSessionInputWithBodyWithResponse(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error)
+	SendSessionInputWithBodyWithResponse(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error)
 
-	SendSessionInputWithResponse(ctx context.Context, sessionId SessionIdParam, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error)
+	SendSessionInputWithResponse(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error)
 
 	// ListSessionMessagesWithResponse request
 	ListSessionMessagesWithResponse(ctx context.Context, sessionId SessionIdParam, params *ListSessionMessagesParams, reqEditors ...RequestEditorFn) (*ListSessionMessagesResponse, error)
@@ -35715,7 +36391,7 @@ type ClientWithResponsesInterface interface {
 	GetTableStatsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*GetTableStatsResponse, error)
 
 	// ListTableViewsWithResponse request
-	ListTableViewsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*ListTableViewsResponse, error)
+	ListTableViewsWithResponse(ctx context.Context, tableId TableIDParam, params *ListTableViewsParams, reqEditors ...RequestEditorFn) (*ListTableViewsResponse, error)
 
 	// CreateTableViewWithBodyWithResponse request with any body
 	CreateTableViewWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTableViewResponse, error)
@@ -40284,7 +40960,6 @@ func (r PreviewRoutineFollowKeyResponse) ContentType() string {
 type DeleteRoutineResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *Routine
 	JSON401      *Unauthorized
 	JSON404      *NotFound
 }
@@ -40851,6 +41526,7 @@ type CreateSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON200      *Session
+	JSON201      *Session
 	JSON400      *BadRequest
 	JSON401      *Unauthorized
 	JSON403      *Forbidden
@@ -42854,8 +43530,8 @@ func (c *ClientWithResponses) GetAgentInboxThreadWithResponse(ctx context.Contex
 }
 
 // ListAgentMembersWithResponse request returning *ListAgentMembersResponse
-func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error) {
-	rsp, err := c.ListAgentMembers(ctx, agentId, reqEditors...)
+func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMembersParams, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error) {
+	rsp, err := c.ListAgentMembers(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42942,8 +43618,8 @@ func (c *ClientWithResponses) PromoteAgentMemoryEntryWithResponse(ctx context.Co
 }
 
 // ListAgentMessagingBindingsWithResponse request returning *ListAgentMessagingBindingsResponse
-func (c *ClientWithResponses) ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error) {
-	rsp, err := c.ListAgentMessagingBindings(ctx, agentId, reqEditors...)
+func (c *ClientWithResponses) ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMessagingBindingsParams, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error) {
+	rsp, err := c.ListAgentMessagingBindings(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42985,8 +43661,8 @@ func (c *ClientWithResponses) RestoreAgentWithResponse(ctx context.Context, agen
 }
 
 // ListAgentSkillAssignmentsWithResponse request returning *ListAgentSkillAssignmentsResponse
-func (c *ClientWithResponses) ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error) {
-	rsp, err := c.ListAgentSkillAssignments(ctx, agentId, reqEditors...)
+func (c *ClientWithResponses) ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentSkillAssignmentsParams, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error) {
+	rsp, err := c.ListAgentSkillAssignments(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43211,8 +43887,8 @@ func (c *ClientWithResponses) CreateArtifactSignedUrlWithResponse(ctx context.Co
 }
 
 // ListArtifactVersionsWithResponse request returning *ListArtifactVersionsResponse
-func (c *ClientWithResponses) ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error) {
-	rsp, err := c.ListArtifactVersions(ctx, artifactId, reqEditors...)
+func (c *ClientWithResponses) ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, params *ListArtifactVersionsParams, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error) {
+	rsp, err := c.ListArtifactVersions(ctx, artifactId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43336,8 +44012,8 @@ func (c *ClientWithResponses) FindChannelMessagesWithResponse(ctx context.Contex
 }
 
 // ListChannelMembersWithResponse request returning *ListChannelMembersResponse
-func (c *ClientWithResponses) ListChannelMembersWithResponse(ctx context.Context, channelId ChannelID, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error) {
-	rsp, err := c.ListChannelMembers(ctx, channelId, reqEditors...)
+func (c *ClientWithResponses) ListChannelMembersWithResponse(ctx context.Context, channelId ChannelID, params *ListChannelMembersParams, reqEditors ...RequestEditorFn) (*ListChannelMembersResponse, error) {
+	rsp, err := c.ListChannelMembers(ctx, channelId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43769,8 +44445,8 @@ func (c *ClientWithResponses) RestoreLibraryFileWithResponse(ctx context.Context
 }
 
 // ListLibraryFileVersionsWithResponse request returning *ListLibraryFileVersionsResponse
-func (c *ClientWithResponses) ListLibraryFileVersionsWithResponse(ctx context.Context, fileId LibraryFileIdParam, reqEditors ...RequestEditorFn) (*ListLibraryFileVersionsResponse, error) {
-	rsp, err := c.ListLibraryFileVersions(ctx, fileId, reqEditors...)
+func (c *ClientWithResponses) ListLibraryFileVersionsWithResponse(ctx context.Context, fileId LibraryFileIdParam, params *ListLibraryFileVersionsParams, reqEditors ...RequestEditorFn) (*ListLibraryFileVersionsResponse, error) {
+	rsp, err := c.ListLibraryFileVersions(ctx, fileId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -44321,8 +44997,8 @@ func (c *ClientWithResponses) PauseRoutineWithResponse(ctx context.Context, rout
 }
 
 // ListRoutinePrincipalsWithResponse request returning *ListRoutinePrincipalsResponse
-func (c *ClientWithResponses) ListRoutinePrincipalsWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*ListRoutinePrincipalsResponse, error) {
-	rsp, err := c.ListRoutinePrincipals(ctx, routineId, reqEditors...)
+func (c *ClientWithResponses) ListRoutinePrincipalsWithResponse(ctx context.Context, routineId RoutineID, params *ListRoutinePrincipalsParams, reqEditors ...RequestEditorFn) (*ListRoutinePrincipalsResponse, error) {
+	rsp, err := c.ListRoutinePrincipals(ctx, routineId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -44559,16 +45235,16 @@ func (c *ClientWithResponses) UnsubscribeSessionEventSubscriptionWithResponse(ct
 }
 
 // SendSessionInputWithBodyWithResponse request with arbitrary body returning *SendSessionInputResponse
-func (c *ClientWithResponses) SendSessionInputWithBodyWithResponse(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error) {
-	rsp, err := c.SendSessionInputWithBody(ctx, sessionId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) SendSessionInputWithBodyWithResponse(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error) {
+	rsp, err := c.SendSessionInputWithBody(ctx, sessionId, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseSendSessionInputResponse(rsp)
 }
 
-func (c *ClientWithResponses) SendSessionInputWithResponse(ctx context.Context, sessionId SessionIdParam, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error) {
-	rsp, err := c.SendSessionInput(ctx, sessionId, body, reqEditors...)
+func (c *ClientWithResponses) SendSessionInputWithResponse(ctx context.Context, sessionId SessionIdParam, params *SendSessionInputParams, body SendSessionInputJSONRequestBody, reqEditors ...RequestEditorFn) (*SendSessionInputResponse, error) {
+	rsp, err := c.SendSessionInput(ctx, sessionId, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -44960,8 +45636,8 @@ func (c *ClientWithResponses) GetTableStatsWithResponse(ctx context.Context, tab
 }
 
 // ListTableViewsWithResponse request returning *ListTableViewsResponse
-func (c *ClientWithResponses) ListTableViewsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*ListTableViewsResponse, error) {
-	rsp, err := c.ListTableViews(ctx, tableId, reqEditors...)
+func (c *ClientWithResponses) ListTableViewsWithResponse(ctx context.Context, tableId TableIDParam, params *ListTableViewsParams, reqEditors ...RequestEditorFn) (*ListTableViewsResponse, error) {
+	rsp, err := c.ListTableViews(ctx, tableId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -52198,13 +52874,6 @@ func ParseDeleteRoutineResponse(rsp *http.Response) (*DeleteRoutineResponse, err
 	}
 
 	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Routine
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
@@ -53038,6 +53707,13 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Session
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest

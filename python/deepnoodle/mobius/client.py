@@ -279,6 +279,7 @@ class ListPrincipalsOptions:
     kind: PrincipalKind | None = None
     include_disabled: bool | None = None
     limit: int | None = None
+    cursor: str | None = None
 
 
 @dataclass
@@ -536,10 +537,20 @@ class Client:
     def list_role_assignments(
         self, opts: ListRoleAssignmentsOptions | None = None
     ) -> RoleAssignmentListResponse:
-        resp = self._request(
-            "GET", "/v1/orgs/current/role-assignments", params=_params(opts)
-        )
-        return RoleAssignmentListResponse.model_validate(resp.json())
+        """List every org role assignment that matches ``opts``, following pages."""
+        items: list[RoleAssignment] = []
+        params: dict[str, Any] = dict(_params(opts) or {})
+        while True:
+            resp = self._request(
+                "GET", "/v1/orgs/current/role-assignments", params=dict(params)
+            )
+            page = RoleAssignmentListResponse.model_validate(resp.json())
+            items.extend(page.items)
+            if not page.next_cursor:
+                return RoleAssignmentListResponse(
+                    items=items, has_more=False, next_cursor=None
+                )
+            params["cursor"] = page.next_cursor
 
     def create_role_assignment(
         self, request: CreateRoleAssignmentRequest
@@ -689,7 +700,7 @@ class Client:
         while True:
             page = self.list_agent_memory_changes(agent_id, after=cursor)
             changes.extend(page.items)
-            cursor = page.next_cursor
+            cursor = page.next_cursor or cursor or ""
             if not page.has_more:
                 return changes, cursor
 
@@ -725,7 +736,7 @@ class Client:
             page = SkillListResponse.model_validate(resp.json())
             items.extend(page.items)
             if not page.next_cursor:
-                return SkillListResponse(items=items)
+                return SkillListResponse(items=items, has_more=False, next_cursor=None)
             params["cursor"] = page.next_cursor
 
     def create_skill(self, request: SkillRequest) -> Skill:
@@ -787,12 +798,25 @@ class Client:
     def list_agent_skill_assignments(
         self, agent_id: str
     ) -> SkillAssignmentListResponse:
-        """Return the skills assigned to an agent in assignment order."""
-        resp = self._request(
-            "GET",
-            f"/v1/agents/{quote(agent_id, safe='')}/skills",
-        )
-        return SkillAssignmentListResponse.model_validate(resp.json())
+        """List every skill assigned to an agent in assignment order.
+
+        Follows pages until the server reports none left.
+        """
+        items: list[SkillAssignment] = []
+        params: dict[str, str] = {}
+        while True:
+            resp = self._request(
+                "GET",
+                f"/v1/agents/{quote(agent_id, safe='')}/skills",
+                params=dict(params),
+            )
+            page = SkillAssignmentListResponse.model_validate(resp.json())
+            items.extend(page.items)
+            if not page.next_cursor:
+                return SkillAssignmentListResponse(
+                    items=items, has_more=False, next_cursor=None
+                )
+            params["cursor"] = page.next_cursor
 
     def replace_agent_skill_assignments(
         self, agent_id: str, skill_ids: Sequence[str]
@@ -838,8 +862,8 @@ class Client:
         started) or "queued" (it waits behind another person's turn).
 
         The request is retried automatically only when
-        ``opts.idempotency_key`` is set; the key is sent in the body and as
-        the ``Idempotency-Key`` header.
+        ``opts.idempotency_key`` is set; the key is sent as the
+        ``Idempotency-Key`` header.
         """
         if not opts.content:
             raise ValueError("mobius: send session input: content is required")
@@ -849,8 +873,6 @@ class Client:
         if opts.context is not None:
             values["context"] = RuntimeContext(root=opts.context)
         idempotency_key = _normalize_idempotency_key(opts.idempotency_key)
-        if idempotency_key is not None:
-            values["idempotency_key"] = idempotency_key
         if opts.operation is not None:
             values["operation"] = opts.operation
         if opts.output is not None:

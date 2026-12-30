@@ -144,7 +144,11 @@ func TestReplaceAgentSkillAssignmentsPreservesOrder(t *testing.T) {
 	c, _ := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /v1/agents/agent_1/skills":
-			writeJSON(w, http.StatusOK, `{"items":[{"agent_id":"agent_1","skill_id":"skill_2","enabled":true,"position":0,"created_at":"2026-07-17T00:00:00Z"}]}`)
+			if r.URL.Query().Get("cursor") == "" {
+				writeJSON(w, http.StatusOK, `{"items":[{"agent_id":"agent_1","skill_id":"skill_2","enabled":true,"position":0,"created_at":"2026-07-17T00:00:00Z"}],"has_more":true,"next_cursor":"c2"}`)
+				return
+			}
+			writeJSON(w, http.StatusOK, `{"items":[{"agent_id":"agent_1","skill_id":"skill_1","enabled":true,"position":1,"created_at":"2026-07-17T00:00:00Z"}],"has_more":false,"next_cursor":null}`)
 		case "PUT /v1/agents/agent_1/skills":
 			if err := json.NewDecoder(r.Body).Decode(&got); err != nil {
 				t.Fatal(err)
@@ -159,8 +163,12 @@ func TestReplaceAgentSkillAssignmentsPreservesOrder(t *testing.T) {
 	}))
 
 	ctx := context.Background()
-	if _, err := c.ListAgentSkillAssignments(ctx, "agent_1"); err != nil {
+	assigned, err := c.ListAgentSkillAssignments(ctx, "agent_1")
+	if err != nil {
 		t.Fatal(err)
+	}
+	if len(assigned.Items) != 2 || assigned.Items[1].SkillId != "skill_1" {
+		t.Fatalf("assigned = %#v", assigned.Items)
 	}
 	page, err := c.ReplaceAgentSkillAssignments(ctx, "agent_1", []string{"skill_2", "skill_1"})
 	if err != nil {

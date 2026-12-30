@@ -152,8 +152,8 @@ func registerSkillsCommands(app *cli.App) {
 	skillsGrp.Command("list").
 		Description("List skills").
 		Flags(
-			cli.Int("limit", "").Help("Maximum number of items to return"),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 			cli.String("project-id", "").Help("List this project's skills instead of the organization's."),
 		).
 		Use(requireAuth()).

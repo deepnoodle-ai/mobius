@@ -28,7 +28,7 @@ def test_list_encodes_every_filter() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/orgs/current/action-invocations"
         seen.append(dict(request.url.params))
-        return httpx.Response(200, json={"items": [], "has_more": False})
+        return httpx.Response(200, json={"items": [], "has_more": False, "next_cursor": None})
 
     client = _client_with(handler)
     client.list_action_invocations(

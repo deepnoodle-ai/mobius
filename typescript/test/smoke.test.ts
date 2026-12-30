@@ -93,7 +93,9 @@ test("client: org resource list helpers", async () => {
     }
     if (url.pathname === "/v1/orgs/current/role-assignments") {
       assert.equal(url.searchParams.get("principal_id"), "principal_1");
-      return Response.json({ items: [] });
+      return url.searchParams.has("cursor")
+        ? Response.json({ items: [{ id: "ra_2" }], has_more: false, next_cursor: null })
+        : Response.json({ items: [{ id: "ra_1" }], has_more: true, next_cursor: "c2" });
     }
     return new Response(null, { status: 404 });
   }) as typeof fetch;
@@ -130,7 +132,7 @@ test("client: org resource list helpers", async () => {
       (
         await client.listRoleAssignments({ principalId: "principal_1" })
       ).items,
-      [],
+      [{ id: "ra_1" }, { id: "ra_2" }],
     );
   } finally {
     globalThis.fetch = original;
@@ -390,7 +392,6 @@ test("client: sendSessionInput starts a turn and returns its transcript", async 
   );
   assert.deepEqual(JSON.parse(requestBody), {
     content: [{ type: "text", text: "hi" }],
-    idempotency_key: "evt_1",
     operation: { timeout_seconds: 90 },
     context: [{ name: "naming-board", content: "Chosen: none" }],
     output: { schema: { type: "object" } },
@@ -448,7 +449,6 @@ test("client: sendSessionInput reports direction for a running turn", async () =
   assert.deepEqual(JSON.parse(requestBody), {
     content: [{ type: "text", text: "Use the shorter name" }],
     delivery: "current_turn",
-    idempotency_key: "event_2",
     wake: true,
   });
   assert.equal(idempotencyHeader, "event_2");

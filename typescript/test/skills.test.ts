@@ -132,7 +132,11 @@ test("client: replaceAgentSkillAssignments preserves order and allows empty", as
         url.pathname,
         "/v1/agents/agent_1/skills",
       );
-      if (method === "GET") return Response.json({ items: [] });
+      if (method === "GET") {
+        return url.searchParams.has("cursor")
+          ? Response.json({ items: [{ skill_id: "skill_1" }], has_more: false, next_cursor: null })
+          : Response.json({ items: [{ skill_id: "skill_2" }], has_more: true, next_cursor: "c2" });
+      }
       bodies.push(JSON.parse(String(init?.body)));
       return Response.json({
         items: [
@@ -154,7 +158,11 @@ test("client: replaceAgentSkillAssignments preserves order and allows empty", as
       });
     },
     async (client) => {
-      await client.listAgentSkillAssignments("agent_1");
+      const assigned = await client.listAgentSkillAssignments("agent_1");
+      assert.deepEqual(
+        assigned.items.map((a) => a.skill_id),
+        ["skill_2", "skill_1"],
+      );
       const page = await client.replaceAgentSkillAssignments("agent_1", [
         "skill_2",
         "skill_1",

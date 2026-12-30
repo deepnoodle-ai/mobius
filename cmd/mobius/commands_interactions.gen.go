@@ -196,8 +196,8 @@ func registerInteractionsCommands(app *cli.App) {
 			cli.Bool("inbox", "").Help("When true, returns only interactions visible to the authenticated user."),
 			cli.Bool("responded-by-me", "").Help("When true, returns only interactions the authenticated user submitted a response to, newest answer first (ordered and paged by the caller's latest response time). Cannot be combined with inbox=true; sent together, the request fails with 400."),
 			cli.String("responded-since", "").Help("Keeps only interactions the user responded to at or after this time. Requires responded_by_me=true; sent without it, the request fails with 400. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {

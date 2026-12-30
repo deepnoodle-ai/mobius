@@ -566,7 +566,8 @@ func registerAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "thread-key", Description: "Stable conversation thread key for the email thread.", Required: true}).
 		Flags(
 			cli.String("gate", "").Help("Select gate-accepted emails (`accepted`, default), gate-suppressed emails (`filtered`), or both (`all`)."),
-			cli.Int("limit", "").Help("Maximum number of thread messages to return (1–100, default 50)."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -582,8 +583,12 @@ func registerAgentsCommands(app *cli.App) {
 				v := api.AgentEmailGateFilter(ctx.String("gate"))
 				params.Gate = &v
 			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
 			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
+				v := api.LimitParam(ctx.Int("limit"))
 				params.Limit = &v
 			}
 			resp, err := client.GetAgentInboxThreadWithResponse(ctx.Context(), p0, p1, params)
@@ -709,8 +714,8 @@ func registerAgentsCommands(app *cli.App) {
 			cli.Bool("include-projects", "").Help("Also list the project assistants the caller can see, in any project. They are left out otherwise. Use it to name the assistant behind a record. A project assistant works only in its own project, so leave it out when offering assistants to choose from. Ignored with `project_id`."),
 			cli.String("project-id", "").Help("List this project's assistants instead of the org's. A person who can work in the project gets them in full. An admin who may only stop the project's work gets each one's name, status, and `project_id`, with `viewer_actions` of stop and delete only. Anyone else gets an empty list."),
 			cli.String("grant-connection-id", "").Help("For the controller of this company account: also list the active project assistants in the org, so the controller can grant them the account. Those rows carry only `id`, `name`, `project_id`, and `project_name`, and no `viewer_actions`."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -762,8 +767,8 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Command("list-deleted").
 		Description("List deleted agents").
 		Flags(
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -798,8 +803,8 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("from", "").Help("Filter by sender address or display name substring."),
 			cli.String("label", "").Help("Filter by exact triage label (case-insensitive)."),
 			cli.String("query", "").Help("Optional keyword search matched across subject, sender, plain-text body, and triage notes."),
-			cli.Int("limit", "").Help("Maximum number of messages to return (1–50, default 20)."),
-			cli.String("cursor", "").Help("Opaque pagination cursor returned as `next_cursor` from the previous page."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -834,13 +839,13 @@ func registerAgentsCommands(app *cli.App) {
 				v := ctx.String("query")
 				params.Query = &v
 			}
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
 			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
+				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListAgentInboxMessagesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
@@ -852,6 +857,10 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Command("list-members").
 		Description("List agent members").
 		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -860,7 +869,16 @@ func registerAgentsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.AgentPathParam(ctx.Arg(0))
-			resp, err := client.ListAgentMembersWithResponse(ctx.Context(), p0)
+			params := &api.ListAgentMembersParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListAgentMembersWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -872,7 +890,7 @@ func registerAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("after", "").Help("Opaque cursor returned as `next_cursor` by the previous response. Omit on the first request to read retained changes oldest-first. When no retained changes exist, the empty response still returns a stable bootstrap cursor that observes future mutations."),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -905,8 +923,8 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("query", "").Help("Optional search over entry keys, kinds, summaries, and content. Omit to list."),
 			cli.String("search-mode", "").Help("Search ranking mode for a non-blank `query`. Omit for backwards-compatible keyword search. Semantic and hybrid search can return `503 memory_semantic_search_unavailable` when the embedding or search-index service is unavailable; callers may retry or fall back to `keyword`. A search reads at most the 500 best keyword matches and the 500 nearest semantic matches; paging ends after them."),
 			cli.String("kind", "").Help("Optional filter to a single memory kind."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -947,6 +965,10 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Command("list-messaging-bindings").
 		Description("List agent messaging bindings").
 		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -955,7 +977,16 @@ func registerAgentsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.AgentPathParam(ctx.Arg(0))
-			resp, err := client.ListAgentMessagingBindingsWithResponse(ctx.Context(), p0)
+			params := &api.ListAgentMessagingBindingsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListAgentMessagingBindingsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -965,6 +996,10 @@ func registerAgentsCommands(app *cli.App) {
 	agentsGrp.Command("list-skill-assignments").
 		Description("List agent skill assignments").
 		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -973,7 +1008,16 @@ func registerAgentsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.AgentPathParam(ctx.Arg(0))
-			resp, err := client.ListAgentSkillAssignmentsWithResponse(ctx.Context(), p0)
+			params := &api.ListAgentSkillAssignmentsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListAgentSkillAssignmentsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -985,8 +1029,8 @@ func registerAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "agent-id", Description: "Agent ID.", Required: true}).
 		Flags(
 			cli.String("status", "").Help("Optional agent-facing status to list. `queued` includes held turns. Omit to list every turn that is not finished."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -1355,7 +1399,7 @@ func registerAgentsCommands(app *cli.App) {
 			cli.String("model", "").Help("Replacement model identifier for agents (any id from `GET /v1/catalog/models`, including slash-bearing OpenRouter catalog ids, or an optionally `provider/`-prefixed id)."),
 			cli.String("model-route", "").Help("Default model route used by built-in messaging and by any turn that does not override the route. Accepts JSON, @file, or @-."),
 			cli.String("name", "").Help("Free-form human-readable label, 1-63 characters; must be unique within the org."),
-			cli.String("role", "").Help("The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `Viewer` only reads, `User` is a regular member, and `Admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `User`. Treat a value you do not know as `User`."),
+			cli.String("role", "").Help("The assistant's own role in shared work: channels, group chats, and team or project routines, workflows, and tasks. Work for one person uses that person's role instead. The values are the organization's person roles: `viewer` only reads, `user` is a regular member, and `admin` makes admin changes. In a project, a role means what it means for a person with that role there. New and existing assistants are `user`. Treat a value you do not know as `user`."),
 			cli.String("status", "").Help("Replacement agent status: `active` or `inactive`. Use DELETE to delete the agent."),
 			cli.String("system-prompt", "").Help("Replacement system prompt for agents."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),

@@ -439,8 +439,8 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("attention", "").Help("Filter to persistent account-repair work assigned to the authenticated human."),
 			cli.String("project-id", "").Help("List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404."),
 			cli.Strings("status", "").Help("Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named."),
-			cli.Int("limit", "").Help("limit"),
-			cli.String("cursor", "").Help("next_cursor from the previous page."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -478,13 +478,13 @@ func registerRoutinesCommands(app *cli.App) {
 				}
 				params.Status = &v
 			}
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
 			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
+				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListRoutinesWithResponse(ctx.Context(), params)
 			if err != nil {
@@ -497,8 +497,8 @@ func registerRoutinesCommands(app *cli.App) {
 		Description("List a routine's changes").
 		Args("routine-id").
 		Flags(
-			cli.Int("limit", "").Help("limit"),
-			cli.String("cursor", "").Help("next_cursor from the previous page."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -509,13 +509,13 @@ func registerRoutinesCommands(app *cli.App) {
 			client := mc.RawClient()
 			p0 := api.RoutineID(ctx.Arg(0))
 			params := &api.ListRoutineChangesParams{}
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
 			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
+				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListRoutineChangesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
@@ -534,8 +534,8 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.Strings("status", "").Help("Narrow to these occurrence statuses."),
 			cli.String("since", "").Help("Only occurrences scheduled at or after this time. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
 			cli.String("until", "").Help("Only occurrences scheduled before this time. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
-			cli.Int("limit", "").Help("limit"),
-			cli.String("cursor", "").Help("next_cursor from the previous page."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -583,13 +583,13 @@ func registerRoutinesCommands(app *cli.App) {
 				}
 				params.Until = &v
 			}
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
 			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
+				v := api.CursorParam(ctx.String("cursor"))
 				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListRoutineOccurrencesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
@@ -601,6 +601,10 @@ func registerRoutinesCommands(app *cli.App) {
 	routinesGrp.Command("list-principals").
 		Description("List a routine's roster").
 		Args("routine-id").
+		Flags(
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -609,7 +613,16 @@ func registerRoutinesCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.RoutineID(ctx.Arg(0))
-			resp, err := client.ListRoutinePrincipalsWithResponse(ctx.Context(), p0)
+			params := &api.ListRoutinePrincipalsParams{}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListRoutinePrincipalsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -620,9 +633,9 @@ func registerRoutinesCommands(app *cli.App) {
 		Description("List a routine's threads").
 		Args("routine-id").
 		Flags(
-			cli.Int("limit", "").Help("limit"),
-			cli.String("cursor", "").Help("cursor"),
 			cli.Bool("paused", "").Help("When true, returns only threads at their turn limit. They skip new events until a manager resumes them."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -633,17 +646,17 @@ func registerRoutinesCommands(app *cli.App) {
 			client := mc.RawClient()
 			p0 := api.RoutineID(ctx.Arg(0))
 			params := &api.ListRoutineThreadsParams{}
-			if ctx.IsSet("limit") {
-				v := ctx.Int("limit")
-				params.Limit = &v
-			}
-			if ctx.IsSet("cursor") {
-				v := ctx.String("cursor")
-				params.Cursor = &v
-			}
 			if ctx.IsSet("paused") {
 				v := ctx.Bool("paused")
 				params.Paused = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListRoutineThreadsWithResponse(ctx.Context(), p0, params)
 			if err != nil {

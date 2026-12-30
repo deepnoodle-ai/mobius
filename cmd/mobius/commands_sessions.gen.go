@@ -119,7 +119,7 @@ func registerSessionsCommands(app *cli.App) {
 			cli.String("compaction-policy", "").Help("Controls how a session's transcript is automatically summarized as it grows. On create the supplied fields are merged over the owning agent's default policy and the server defaults; on update they patch the session's current policy. Omitted fields keep their resolved values. Accepts JSON, @file, or @-."),
 			cli.String("metadata", "").Help("Free-form caller metadata for the session. Accepts JSON, @file, or @-."),
 			cli.String("mode", "").Help("`continue_or_create` (default) resolves an existing session for the `session_key` or creates one; `new` always creates a fresh session; `continue` resolves an existing session and fails if none exists."),
-			cli.String("model-override", "").Help("Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 invalid_argument` with `details.argument = model_override`."),
+			cli.String("model-override", "").Help("Model to use for a newly created session. Overrides the stored agent's model. Ignored when an existing session is resolved. Creating a session for a worker-routed agent returns `400 bad_request` with `details.argument = model_override`."),
 			cli.String("owner", "").Help("The human or team responsible for this resource. Accepts JSON, @file, or @-."),
 			cli.String("project-id", "").Help("Start the chat in this project. The chat must be the caller's own private chat, and the caller must be a member of the project or invited to it. A closed project returns `409 conflict`. A `session_key` already used by a chat outside this project returns `409 conflict`. Requires the projects feature."),
 			cli.String("retention", "").Help("Controls how long a session is retained. Applied only when the session is first created (like `compaction_policy`); ignored when an existing session is resolved. `standard` is the default and keeps the session forever. `bounded` expires the session — pruning its transcript from every read path — once it has been idle past `ttl_seconds`. Kept for audit after expiry: a tombstone session row with its token totals, and the turn rows with their status, error, usage, and timings. Accepts JSON, @file, or @-."),
@@ -343,7 +343,7 @@ func registerSessionsCommands(app *cli.App) {
 		Flags(
 			cli.String("cursor", "").Help("Opaque resume_cursor from a prior snapshot or stream."),
 			cli.String("page-token", "").Help("Opaque fixed-cut continuation returned as next_page_token."),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -408,8 +408,8 @@ func registerSessionsCommands(app *cli.App) {
 			cli.String("projects", "").Help("`all` lists, and with `q` searches, every chat the caller can reach: chats in no project and chats in every project the caller is a member of or invited to, closed projects included. Chats in projects the caller cannot reach are never listed, org admins included. Each chat in a project carries `project_id` and `project_name`. Without it the list holds only chats in no project. Cannot be combined with `project_id`."),
 			cli.Int("per-agent-limit", "").Help("Return at most this many sessions per agent, each agent's newest activity first, so one busy agent cannot crowd the others out of the page. `limit` still caps the total. Cannot be combined with `cursor`, `agent_id`, or `agent_name`."),
 			cli.String("q", "").Help("Keep only conversations that contain every word of this text somewhere in the title or in the person's or the assistant's message text. Tool calls and tool results are not searched. Case and accents are ignored, and a word of 3 or more characters also matches longer words that start with it. Uses the table search syntax: `OR` between two words accepts either, and a leading `-` excludes a word. Quoted words must all appear, in any order. A search with no word to find is a 400. The trimmed text must be 2 to 200 characters. Cannot be combined with `per_agent_limit`. With `q`, `limit` is capped at 20, and a search that runs too long is a 503 with code `search_timeout`."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -491,8 +491,8 @@ func registerSessionsCommands(app *cli.App) {
 		Flags(
 			cli.Strings("status", "").Help("Filter by one or more subscription states."),
 			cli.String("order", "").Help("Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -537,7 +537,7 @@ func registerSessionsCommands(app *cli.App) {
 			cli.Int("after-sequence", "").Help("Continuation cursor for sequence-ordered lists. Only include rows whose monotonic per-resource sequence is strictly greater than this value. Pass the `next_sequence` from the previous response to fetch the next page."),
 			cli.Int("before-sequence", "").Help("Backward continuation cursor for sequence-ordered lists. Only include rows whose monotonic per-resource sequence is strictly less than this value. Combine with `order=desc` to page toward older rows from a known position; pass the `prev_sequence` from the previous response to fetch the next older page."),
 			cli.String("order", "").Help("Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from."),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 			cli.String("include", "").Help("Set to `context` to include caller-supplied runtime context rows whose model-visible names begin with `app-`. Platform-owned runtime context remains hidden."),
 			cli.Bool("include-terminal-partials", "").Help("Set to `true` to include durable transcript rows salvaged from a failed or cancelled turn. These rows carry `partial` and `terminal_outcome` metadata and remain excluded from future model context."),
 		).
@@ -587,8 +587,8 @@ func registerSessionsCommands(app *cli.App) {
 		Flags(
 			cli.Strings("status", "").Help("Filter by one or more nudge statuses."),
 			cli.String("order", "").Help("Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -632,8 +632,8 @@ func registerSessionsCommands(app *cli.App) {
 		Flags(
 			cli.Strings("ids", "").Help("Return exactly the turns with these ids (the transcript-join primitive). When set, pagination and ordering are ignored and the named turns are returned in chronological order."),
 			cli.String("order", "").Help("Scan direction for the page. `asc` (the default) returns oldest-first; `desc` returns newest-first — the way to fetch the latest rows of a long list (the tail) in a single request. Items in the response are always ordered ascending regardless of this value; `order` only selects which end of the list the page is taken from."),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
-			cli.Int("limit", "").Help("Maximum number of items to return"),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -689,13 +689,13 @@ func registerSessionsCommands(app *cli.App) {
 		Description("Send input to a session").
 		AddArg(&cli.Arg{Name: "session-id", Description: "Identifier of the conversation session.", Required: true}).
 		Flags(
+			cli.String("idempotency-key", "").Help("Stable caller-generated retry key. Repeating a request with the same key returns the original result instead of performing the write a second time."),
 			cli.String("content", "").Help("[required] Ordered content blocks for the input message. Canonical documents use `{ \"type\": \"document\", \"source\": { \"type\": \"base64\", \"media_type\": \"application/pdf\", \"data\": \"...\" }, \"title\": \"report.pdf\" }` or a URL source. Mobius also translates supported OpenAI `input_file` and Chat Completions `file` blocks at ingestion. With `delivery: current_turn`, every block must be `text`. Accepts JSON, @file, or @-."),
 			cli.String("context", "").Help("Ordered application-owned runtime context for this turn. Send the full current value for each named item. Mobius records an item only on first use, material change, or after compaction removes its prior value from the active model window. Omitting a name leaves its last value standing; send an explicit value such as `none` to clear application state. Names must be unique within the request. Content is limited to 8,192 UTF-8 bytes per item and 16,384 bytes total. Accepts JSON, @file, or @-."),
 			cli.String("delivery", "").Help("`new_turn` starts a turn that carries the input as a regular user message. `current_turn` targets an existing turn: the input reaches the agent as direction at that turn's next safe boundary. Direction that no turn can absorb becomes a regular user message carried by a fresh turn, and its nudge is `delivered` the moment that conversion commits. A nudge accepted for a turn converts the same way if that turn ends before absorbing it, so the nudge record reflects how the input was finally routed."),
-			cli.String("idempotency-key", "").Help("Dedup key scoped to the session. A repeat call with the same key returns the original acknowledgement and writes nothing new; it never restarts a terminal turn. Direction reused with different content returns `409`. Omitting it or sending a blank value disables retry deduplication."),
 			cli.String("metadata", "").Help("Free-form caller metadata attached to the input. Accepts JSON, @file, or @-."),
 			cli.String("operation", "").Help("Operational policy for this newly admitted turn only. It is not saved on the session. Its timeout takes precedence over the agent default and must be at least one second. Accepts JSON, @file, or @-."),
-			cli.Bool("wake", "").Help("Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ \"interrupted\": true, \"reason\": \"user_direction\" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `idempotency_key` with `wake` to wake a turn for direction that is already queued."),
+			cli.Bool("wake", "").Help("Only with `delivery: current_turn`. When true and the target turn is waiting on an interruptible agent tool, resolve that tool call with `{ \"interrupted\": true, \"reason\": \"user_direction\" }` and resume the same turn. Running and newly queued turns ignore this field. Resend the same content and `Idempotency-Key` header with `wake` to wake a turn for direction that is already queued."),
 			cli.String("widget-submission", "").Help("Sends what the caller chose in a `view` widget. Mobius writes the message from the view's button and marks the view submitted in the same step. If someone already submitted it, the send is a 409. Accepts JSON, @file, or @-."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
@@ -708,6 +708,11 @@ func registerSessionsCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.SessionIdParam(ctx.Arg(0))
+			params := &api.SendSessionInputParams{}
+			if ctx.IsSet("idempotency-key") {
+				v := api.IdempotencyKey(ctx.String("idempotency-key"))
+				params.IdempotencyKey = &v
+			}
 			var body api.SendSessionInputJSONRequestBody
 			if err := readJSONBody(ctx, &body); err != nil {
 				return err
@@ -725,10 +730,6 @@ func registerSessionsCommands(app *cli.App) {
 			if ctx.IsSet("delivery") {
 				v := api.SessionInputDelivery(ctx.String("delivery"))
 				body.Delivery = &v
-			}
-			if ctx.IsSet("idempotency-key") {
-				v := ctx.String("idempotency-key")
-				body.IdempotencyKey = &v
 			}
 			if ctx.IsSet("metadata") {
 				if err := decodeFlagJSON(ctx, "metadata", ctx.String("metadata"), &body.Metadata); err != nil {
@@ -755,7 +756,7 @@ func registerSessionsCommands(app *cli.App) {
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body, "content", "context", "metadata", "operation", "output", "widget_submission")
 			}
-			resp, err := client.SendSessionInputWithResponse(ctx.Context(), p0, body)
+			resp, err := client.SendSessionInputWithResponse(ctx.Context(), p0, params, body)
 			if err != nil {
 				return err
 			}
@@ -841,7 +842,7 @@ func registerSessionsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "session-id", Description: "Identifier of the conversation session.", Required: true}).
 		Flags(
 			cli.String("compaction-policy", "").Help("Controls how a session's transcript is automatically summarized as it grows. On create the supplied fields are merged over the owning agent's default policy and the server defaults; on update they patch the session's current policy. Omitted fields keep their resolved values. Accepts JSON, @file, or @-."),
-			cli.String("model-override", "").Help("Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 invalid_argument` with `details.argument = model_override`."),
+			cli.String("model-override", "").Help("Model later turns in this session run on. The history is kept and each reply records the model that produced it. Send an empty string to go back to the agent's own model. Omit to leave it unchanged. Worker-routed agents return `400 bad_request` with `details.argument = model_override`."),
 			cli.String("project-id", "").Help("Deprecated: chats do not move into or out of projects. Sending `project_id` on `updateSession` is refused with `409 conflict`."),
 			cli.String("status", "").Help("Durable conversation session status: `active`, `archived`, or `deleted`."),
 			cli.String("thinking-effort", "").Help("Reasoning-effort level for a turn, lowest (`low`) to highest (`max`). Higher effort spends more tokens on reasoning, improving quality on hard tasks at the cost of latency and credits. Levels above what the resolved model supports are clamped down. Set on an agent it is the default; set on a session it overrides the agent default. `inherit` (or omitting the field) defers to the layer below — the agent default for a session, or the provider's own default when nothing sets a level."),

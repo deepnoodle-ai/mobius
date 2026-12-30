@@ -95,18 +95,13 @@ network error unchanged — never wrapped as `RateLimitError`.
 
 ## High-level replay-safe writes
 
-The Go, Python, and TypeScript high-level clients mirror a normalized caller
-key into both the existing JSON field and the `Idempotency-Key` header. The
-JSON field remains the server deduplication contract; the matching header tells
-the SDK transport that replay is safe.
+When the caller supplies a key to send session input, the Go, Python, and
+TypeScript high-level clients send it as the `Idempotency-Key` header. The
+server uses it to drop a repeat, and the SDK transport uses it to know that
+replay is safe. The key is not part of the JSON body, and the server refuses a
+body that has one.
 
-| High-level operation | JSON field | When the header is sent |
-|---|---|---|
-| Start loop run | `idempotency_key` | Nonblank key supplied |
-| Send session input | `idempotency_key` | Nonblank key supplied |
-
-Keys are trimmed once and blank values are omitted, so the body and header
-cannot diverge. Creating a session is not marked replay-safe: resolve it with
+Keys are trimmed, and a blank key is omitted. Creating a session is not marked replay-safe: resolve it with
 a `session_key` so a repeated call returns the same session.
 
 ## `RateLimitError` shape

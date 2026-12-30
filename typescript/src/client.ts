@@ -548,6 +548,7 @@ export interface ListInteractionsOptions {
 export interface ListPrincipalsOptions {
   kind?: PrincipalKind;
   includeDisabled?: boolean;
+  cursor?: string;
   limit?: number;
 }
 
@@ -777,6 +778,7 @@ export class Client {
     const path = withQuery("/v1/orgs/current/principals", {
       kind: opts.kind,
       include_disabled: opts.includeDisabled,
+      cursor: opts.cursor,
       limit: opts.limit,
     });
     const resp = await this.request(path, { method: "GET" });
@@ -854,15 +856,24 @@ export class Client {
     );
   }
 
+  /** Lists every org role assignment that matches opts, following pages. */
   async listRoleAssignments(
     opts: ListRoleAssignmentsOptions = {},
   ): Promise<RoleAssignmentListResponse> {
-    const path = withQuery("/v1/orgs/current/role-assignments", {
-      principal_id: opts.principalId,
-      role_id: opts.roleId,
-    });
-    const resp = await this.request(path, { method: "GET" });
-    return (await resp.json()) as RoleAssignmentListResponse;
+    const items: RoleAssignmentListResponse["items"] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const path = withQuery("/v1/orgs/current/role-assignments", {
+        principal_id: opts.principalId,
+        role_id: opts.roleId,
+        cursor,
+      });
+      const resp = await this.request(path, { method: "GET" });
+      const page = (await resp.json()) as RoleAssignmentListResponse;
+      items.push(...page.items);
+      if (!page.next_cursor) return { items, has_more: false, next_cursor: null };
+      cursor = page.next_cursor;
+    }
   }
 
   async createRoleAssignment(
@@ -894,7 +905,7 @@ export class Client {
       const resp = await this.request(path, { method: "GET" });
       const page = (await resp.json()) as SkillListResponse;
       items.push(...page.items);
-      if (!page.next_cursor) return { items };
+      if (!page.next_cursor) return { items, has_more: false, next_cursor: null };
       cursor = page.next_cursor;
     }
   }
@@ -963,15 +974,23 @@ export class Client {
     );
   }
 
-  /** Returns the skills assigned to an agent in assignment order. */
+  /** Lists every skill assigned to an agent in assignment order, following pages. */
   async listAgentSkillAssignments(
     agentId: string,
   ): Promise<SkillAssignmentListResponse> {
-    const resp = await this.request(
-      `/v1/agents/${encodeURIComponent(agentId)}/skills`,
-      { method: "GET" },
-    );
-    return (await resp.json()) as SkillAssignmentListResponse;
+    const items: SkillAssignmentListResponse["items"] = [];
+    let cursor: string | undefined;
+    for (;;) {
+      const path = withQuery(
+        `/v1/agents/${encodeURIComponent(agentId)}/skills`,
+        { cursor },
+      );
+      const resp = await this.request(path, { method: "GET" });
+      const page = (await resp.json()) as SkillAssignmentListResponse;
+      items.push(...page.items);
+      if (!page.next_cursor) return { items, has_more: false, next_cursor: null };
+      cursor = page.next_cursor;
+    }
   }
 
   /**
@@ -1230,13 +1249,13 @@ export class Client {
     after: string | undefined,
   ): Promise<{ changes: AgentMemoryChange[]; nextCursor: string }> {
     const changes: AgentMemoryChange[] = [];
-    let cursor = after;
+    let cursor = after ?? "";
     for (;;) {
       const page = await this.listAgentMemoryChanges(agentId, {
-        after: cursor,
+        after: cursor || undefined,
       });
       changes.push(...page.items);
-      cursor = page.next_cursor;
+      cursor = page.next_cursor ?? cursor;
       if (!page.has_more) return { changes, nextCursor: cursor };
     }
   }
@@ -1582,9 +1601,8 @@ export class Client {
    * `nudge` tracks it; when the session is idle the server starts a new turn
    * instead and reports `delivery: "new_turn"`.
    *
-   * The request carries `idempotencyKey` in the body and as the
-   * `Idempotency-Key` header, and is retried automatically only when a key
-   * is set.
+   * The request carries `idempotencyKey` as the `Idempotency-Key` header, and
+   * is retried automatically only when a key is set.
    */
   async sendSessionInput(
     sessionId: string,
@@ -1597,7 +1615,6 @@ export class Client {
     const body: SessionInputRequest = removeUndefined({
       content: opts.content,
       delivery: opts.delivery,
-      idempotency_key: normalizeIdempotencyKey(opts.idempotencyKey),
       operation: opts.operation,
       context: opts.context,
       output: opts.output,
@@ -1609,7 +1626,7 @@ export class Client {
       {
         method: "POST",
         body,
-        idempotencyKey: body.idempotency_key,
+        idempotencyKey: normalizeIdempotencyKey(opts.idempotencyKey),
         signal: streamOpts.signal,
       },
     );

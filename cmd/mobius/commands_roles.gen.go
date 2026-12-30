@@ -180,8 +180,8 @@ func registerRolesCommands(app *cli.App) {
 	rolesGrp.Command("list").
 		Description("List roles").
 		Flags(
-			cli.Int("limit", "").Help("Maximum number of items to return"),
-			cli.String("cursor", "").Help("Cursor for pagination (opaque string from previous response)"),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -212,6 +212,8 @@ func registerRolesCommands(app *cli.App) {
 		Flags(
 			cli.String("principal-id", "").Help("Filter to assignments for a specific principal."),
 			cli.String("role-id", "").Help("Filter to assignments for a specific role."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -229,6 +231,14 @@ func registerRolesCommands(app *cli.App) {
 			if ctx.IsSet("role-id") {
 				v := ctx.String("role-id")
 				params.RoleId = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
 			}
 			resp, err := client.ListRoleAssignmentsWithResponse(ctx.Context(), p0, params)
 			if err != nil {
