@@ -316,3 +316,38 @@ func TestRequiredStringEmptyOKChecksPresence(t *testing.T) {
 	assert.Contains(t, got, `if body.Path == "" {`)
 	assert.NotContains(t, got, `if body.NewPath == "" {`)
 }
+
+// org_id is sent for the user everywhere except in the organizations group,
+// and a path parameter with a default becomes an optional flag. The arguments
+// that remain keep their positions.
+func TestPathParametersFilledForTheUser(t *testing.T) {
+	plan := func(opID, tag string, params []Param, ov Override) string {
+		name := strings.ToUpper(opID[:1]) + opID[1:]
+		p, warns := buildPlan(
+			&ClientInfo{
+				Methods:     map[string]*Method{name: {Name: name, Params: params}},
+				TypeAliases: map[string]string{"OrgPathParam": "string", "RoleIDOrAny": "string"},
+			},
+			map[string]*SpecOp{opID: {OperationID: opID, Tag: tag, Summary: "Summary"}},
+			map[string]Override{opID: ov},
+		)
+		assert.Equal(t, 0, len(warns), "warnings: %v", warns)
+		var b bytes.Buffer
+		assert.NoError(t, renderCommand(&b, tag, p.Commands[0]))
+		return b.String()
+	}
+	params := []Param{{Name: "orgId", Type: "OrgPathParam"}, {Name: "roleId", Type: "RoleIDOrAny"}, {Name: "key", Type: "string"}}
+
+	got := plan("getRole", "roles", params, Override{PathFlags: map[string]string{"role_id": "-"}})
+	assert.Contains(t, got, `p0 := api.OrgPathParam("current")`)
+	assert.Contains(t, got, `cli.String("role-id", "")`)
+	assert.Contains(t, got, `p1 := api.RoleIDOrAny("-")`)
+	assert.Contains(t, got, `if v := ctx.String("role-id"); v != "" { p1 = api.RoleIDOrAny(v) }`)
+	assert.Contains(t, got, `Args("key")`)
+	assert.Contains(t, got, `p2 := ctx.Arg(0)`)
+	assert.NotContains(t, got, `"org-id"`)
+
+	got = plan("getOrgContext", "organizations", params[:1], Override{})
+	assert.Contains(t, got, `Args("org-id")`)
+	assert.Contains(t, got, `p0 := api.OrgPathParam(ctx.Arg(0))`)
+}

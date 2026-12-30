@@ -9,6 +9,7 @@ from deepnoodle.mobius import (
     Client,
     ClientOptions,
     SkillRequest,
+    UpdateSkillRequest,
 )
 
 SKILL_DOC = (
@@ -63,9 +64,9 @@ def test_skill_lifecycle_routes() -> None:
         if request.method == "POST":
             assert json.loads(request.content)["name"] == "Pull request review"
             return httpx.Response(201, json=_skill())
-        if request.method == "PUT":
+        if request.method == "PATCH":
             body = json.loads(request.content)
-            assert body["instructions"], "update must send the full body"
+            assert body == {"instructions": "Be brief."}
             return httpx.Response(200, json=_skill())
         if request.method == "DELETE":
             return httpx.Response(204)
@@ -80,12 +81,12 @@ def test_skill_lifecycle_routes() -> None:
     )
     client.create_skill(req)
     client.get_skill("skill_1")
-    client.update_skill("skill_1", req)
+    client.update_skill("skill_1", UpdateSkillRequest(instructions="Be brief."))
     client.delete_skill("skill_1")
     client.close()
 
     assert [p for _, p in seen[3:]] == ["/v1/skills/skill_1"] * 3
-    assert [m for m, _ in seen[3:]] == ["GET", "PUT", "DELETE"]
+    assert [m for m, _ in seen[3:]] == ["GET", "PATCH", "DELETE"]
 
 
 def test_import_sends_document_verbatim() -> None:
@@ -134,7 +135,7 @@ def test_replace_agent_skill_assignments_preserves_order() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert (
             request.url.path
-            == "/v1/agents/agent_1/skill-assignments"
+            == "/v1/agents/agent_1/skills"
         )
         if request.method == "GET":
             return httpx.Response(200, json={"items": []})

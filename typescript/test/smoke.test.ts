@@ -73,25 +73,25 @@ test("client: org resource list helpers", async () => {
   const original = globalThis.fetch;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = new URL(typeof input === "string" ? input : input.toString());
-    if (url.pathname.endsWith("/interactions")) {
+    if (url.pathname === "/v1/interactions") {
       assert.equal(url.searchParams.get("session_id"), "sess_1");
       assert.equal(url.searchParams.get("status"), "pending");
       assert.equal(url.searchParams.get("inbox"), "true");
       return Response.json({ items: [], has_more: false });
     }
-    if (url.pathname.endsWith("/permissions")) {
+    if (url.pathname === "/v1/catalog/permissions") {
       return Response.json({ items: [], presets: [], action_groups: [] });
     }
-    if (url.pathname.endsWith("/principals")) {
+    if (url.pathname === "/v1/orgs/current/principals") {
       assert.equal(url.searchParams.get("kind"), "service");
       assert.equal(url.searchParams.get("include_disabled"), "true");
       return Response.json({ items: [] });
     }
-    if (url.pathname.endsWith("/roles")) {
+    if (url.pathname === "/v1/orgs/current/roles") {
       assert.equal(url.searchParams.get("cursor"), "role_cursor");
       return Response.json({ items: [], has_more: false });
     }
-    if (url.pathname.endsWith("/role-assignments")) {
+    if (url.pathname === "/v1/orgs/current/role-assignments") {
       assert.equal(url.searchParams.get("principal_id"), "principal_1");
       return Response.json({ items: [] });
     }

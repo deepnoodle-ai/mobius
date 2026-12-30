@@ -68,23 +68,23 @@ def test_worker_socket_url_uses_websocket_route() -> None:
 def test_org_resource_list_helpers() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         path = request.url.path
-        if path.endswith("/interactions"):
+        if path == "/v1/interactions":
             assert request.url.params["session_id"] == "sess_1"
             assert request.url.params["status"] == "pending"
             assert request.url.params["inbox"] == "true"
             return httpx.Response(200, json={"items": [], "has_more": False})
-        if path.endswith("/permissions"):
+        if path == "/v1/catalog/permissions":
             return httpx.Response(
                 200, json={"items": [], "presets": [], "action_groups": []}
             )
-        if path.endswith("/principals"):
+        if path == "/v1/orgs/current/principals":
             assert request.url.params["kind"] == "service"
             assert request.url.params["include_disabled"] == "true"
             return httpx.Response(200, json={"items": []})
-        if path.endswith("/roles"):
+        if path == "/v1/orgs/current/roles":
             assert request.url.params["cursor"] == "role_cursor"
             return httpx.Response(200, json={"items": [], "has_more": False})
-        if path.endswith("/role-assignments"):
+        if path == "/v1/orgs/current/role-assignments":
             assert request.url.params["principal_id"] == "principal_1"
             return httpx.Response(200, json={"items": []})
         return httpx.Response(404)

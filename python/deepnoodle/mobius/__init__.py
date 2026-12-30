@@ -49,6 +49,7 @@ from ._api.models import (
     TurnOutputSpec,
     UpdatePrincipalRequest,
     UpdateRoleRequest,
+    UpdateSkillRequest,
 )
 from .client import (
     DEFAULT_BASE_URL,
@@ -236,6 +237,7 @@ __all__ = [
     "TurnTranscript",
     "UpdatePrincipalRequest",
     "UpdateRoleRequest",
+    "UpdateSkillRequest",
     "WatchSessionTranscriptOptions",
     "Worker",
     "WorkerConfig",

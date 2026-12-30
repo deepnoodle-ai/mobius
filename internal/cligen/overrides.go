@@ -22,6 +22,9 @@ package main
 //     rule depends on other fields, such as a message body that may be empty
 //     when files are attached. The command does not check them and leaves
 //     the rule to the server.
+//   - PathFlags turns path parameters, by wire name, into optional flags and
+//     gives the value sent when the flag is absent. Use it when the API takes
+//     a wildcard in the path, so the common call stays short.
 type Override struct {
 	Skip                bool
 	Group               string
@@ -30,6 +33,7 @@ type Override struct {
 	AllowEmptyBody      bool
 	EmptyStringFields   []string
 	ServerCheckedFields []string
+	PathFlags           map[string]string
 }
 
 // overrides is the generator's override table, keyed by operationId.
@@ -83,9 +87,6 @@ var overrides = map[string]Override{
 	"createPrincipal": {Skip: true},
 
 	// --- skills -----------------------------------------------------------
-	// An empty `project_id` moves the skill out of its project, so the
-	// required-field check must accept "" when the flag is set.
-	"updateSkillProject": {Command: "move", Description: "Move a skill into a project, or out of one with --project-id \"\"", EmptyStringFields: []string{"project_id"}},
 	// Hand-written so `skills import PATH|-` takes the skill document itself
 	// (a Claude Code / Dive-style markdown file) instead of a JSON request
 	// body wrapping it.
@@ -143,16 +144,19 @@ var overrides = map[string]Override{
 	"resumeRoutine":               {Command: "resume"},
 	"approveRoutineProposal":      {Command: "approve-proposal"},
 	"dismissRoutineProposal":      {Command: "dismiss-proposal"},
-	"markRoutineRead":             {Command: "mark-read"},
+	"updateRoutineReadState":      {Command: "mark-read"},
 	"acceptRoutineResponsibility": {Command: "accept"},
+	// `-` means any routine, so both commands work without naming one.
+	"listRoutineOccurrences": {PathFlags: map[string]string{"routine_id": "-"}},
+	"getRoutineOccurrence":   {PathFlags: map[string]string{"routine_id": "-"}},
 
 	// --- sessions ---------------------------------------------------------
 	// `cancelTurn` and `cancelSession` both auto-derive to `cancel` (the
 	// trailing resource word is stripped), so one would land as `cancel-2`.
 	// Name the turn-scoped op explicitly so it joins the turn family
 	// (`get-turn`/`list-turns`/`delete-turn`); `cancelSession` keeps `cancel`.
-	"cancelTurn":      {Command: "cancel-turn"},
-	"markSessionRead": {Command: "mark-read"},
+	"cancelTurn":             {Command: "cancel-turn"},
+	"updateSessionReadState": {Command: "mark-read"},
 	// Without an override, `cancelNudge` steals the existing `cancel` leaf
 	// from `cancelSession`. `sendSessionInput` derives to `send-input`.
 	"cancelNudge":             {Command: "cancel-nudge"},

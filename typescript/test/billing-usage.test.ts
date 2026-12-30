@@ -29,7 +29,7 @@ async function withMockFetch(
 test("client: listBillingUsageEvents encodes the exact reader filters", async () => {
   await withMockFetch(
     (url) => {
-      assert.equal(url.pathname, "/v1/billing/usage-events");
+      assert.equal(url.pathname, "/v1/orgs/current/billing/usage-events");
       assert.deepEqual(Object.fromEntries(url.searchParams), {
         recorded_after: "2026-07-22T12:00:00Z",
         period_start: "2026-07-01T00:00:00Z",

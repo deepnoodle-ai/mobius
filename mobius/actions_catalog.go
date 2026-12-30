@@ -99,7 +99,7 @@ func (c *Client) ListActionInvocations(ctx context.Context, opts *ListActionInvo
 			params.Limit = &limit
 		}
 	}
-	resp, err := c.ac.ListActionInvocationsWithResponse(ctx, params)
+	resp, err := c.ac.ListActionInvocationsWithResponse(ctx, currentOrg, params)
 	if err != nil {
 		return nil, fmt.Errorf("mobius: list action invocations: %w", err)
 	}

@@ -390,6 +390,9 @@ func registerRoutinesCommands(app *cli.App) {
 	routinesGrp.Command("get-occurrence").
 		Description("Get one routine occurrence").
 		Args("occurrence-id").
+		Flags(
+			cli.String("routine-id", "").Help("Routine ID, or `-` for any routine the caller can reach. Default `-`."),
+		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -397,8 +400,12 @@ func registerRoutinesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := ctx.Arg(0)
-			resp, err := client.GetRoutineOccurrenceWithResponse(ctx.Context(), p0)
+			p0 := api.RoutineIDOrAny("-")
+			if v := ctx.String("routine-id"); v != "" {
+				p0 = api.RoutineIDOrAny(v)
+			}
+			p1 := ctx.Arg(0)
+			resp, err := client.GetRoutineOccurrenceWithResponse(ctx.Context(), p0, p1)
 			if err != nil {
 				return err
 			}
@@ -520,10 +527,10 @@ func registerRoutinesCommands(app *cli.App) {
 	routinesGrp.Command("list-occurrences").
 		Description("List the occurrence ledger").
 		Flags(
-			cli.String("thread-key", "").Help("Narrow to one thread; requires routine_id."),
-			cli.String("routine-id", "").Help("Narrow to one routine. This is what the deleted nested route was."),
+			cli.String("routine-id", "").Help("Routine ID, or `-` for any routine the caller can reach. Default `-`."),
+			cli.String("thread-key", "").Help("Narrow to one thread; requires a routine ID other than `-`."),
 			cli.String("owner-id", "").Help("Narrow to routines one person is the custodian of. Team-custody routines have no owner and never match."),
-			cli.String("project-id", "").Help("List the runs of one project's routines, after the member check. Without it (and without routine_id) the ledger holds only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404."),
+			cli.String("project-id", "").Help("List the runs of one project's routines, after the member check. Without it, `-` lists only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404."),
 			cli.Strings("status", "").Help("Narrow to these occurrence statuses."),
 			cli.String("since", "").Help("Only occurrences scheduled at or after this time. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
 			cli.String("until", "").Help("Only occurrences scheduled before this time. Accepts an RFC3339 timestamp (for example: 2026-07-22T12:00:00Z)."),
@@ -537,14 +544,14 @@ func registerRoutinesCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
+			p0 := api.RoutineIDOrAny("-")
+			if v := ctx.String("routine-id"); v != "" {
+				p0 = api.RoutineIDOrAny(v)
+			}
 			params := &api.ListRoutineOccurrencesParams{}
 			if ctx.IsSet("thread-key") {
 				v := ctx.String("thread-key")
 				params.ThreadKey = &v
-			}
-			if ctx.IsSet("routine-id") {
-				v := ctx.String("routine-id")
-				params.RoutineId = &v
 			}
 			if ctx.IsSet("owner-id") {
 				v := ctx.String("owner-id")
@@ -584,7 +591,7 @@ func registerRoutinesCommands(app *cli.App) {
 				v := ctx.String("cursor")
 				params.Cursor = &v
 			}
-			resp, err := client.ListRoutineOccurrencesWithResponse(ctx.Context(), params)
+			resp, err := client.ListRoutineOccurrencesWithResponse(ctx.Context(), p0, params)
 			if err != nil {
 				return err
 			}
@@ -646,7 +653,7 @@ func registerRoutinesCommands(app *cli.App) {
 		})
 
 	routinesGrp.Command("mark-read").
-		Description("Mark the caller's routine occurrences read").
+		Description("Update the caller's routine read state").
 		Args("routine-id").
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -656,11 +663,11 @@ func registerRoutinesCommands(app *cli.App) {
 			}
 			client := mc.RawClient()
 			p0 := api.RoutineID(ctx.Arg(0))
-			resp, err := client.MarkRoutineReadWithResponse(ctx.Context(), p0)
+			resp, err := client.UpdateRoutineReadStateWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err
 			}
-			return printResponse(ctx, "markRoutineRead", resp.StatusCode(), resp.Body)
+			return printResponse(ctx, "updateRoutineReadState", resp.StatusCode(), resp.Body)
 		})
 
 	routinesGrp.Command("pause").

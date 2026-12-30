@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"go/format"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -28,15 +29,34 @@ type PlannedCommand struct {
 	Body       *BodyArg    // non-nil if method takes a JSONRequestBody
 }
 
-// PathArg is a path parameter surfaced on the CLI as a positional argument.
+// PathArg is a path parameter. By default the CLI takes it as a positional
+// argument; Fixed and FlagDefault are the two exceptions.
 type PathArg struct {
 	GoName      string // signature argument name (e.g. "id")
 	FlagName    string // kebab-case CLI flag name (e.g. "id")
-	GoType      string // e.g. "IDParam" or "string"
+	GoType      string // e.g. "AgentPathParam" or "string"
 	Description string // help text from the OpenAPI parameter description
 	IsInt       bool
 	IsInt64     bool
+	// Fixed is the value the command always sends. The CLI does not show the
+	// parameter.
+	Fixed string
+	// FlagDefault makes the parameter an optional flag that sends this value
+	// when the flag is absent or empty.
+	FlagDefault string
 }
+
+// positional reports whether the user types the parameter as an argument.
+func (p PathArg) positional() bool { return p.Fixed == "" && p.FlagDefault == "" }
+
+// The path parameter that names an organization, and the value that means the
+// caller's active one. Commands send it for the user, except in the
+// organizations group, where the organization is what the command acts on.
+const (
+	orgPathParam     = "org_id"
+	currentOrgValue  = "current"
+	organizationsTag = "organizations"
+)
 
 // QueryBlock captures the *{OpId}Params query-params struct.
 type QueryBlock struct {
@@ -188,6 +208,17 @@ func buildPlan(client *ClientInfo, spec map[string]*SpecOp, overrides map[string
 				paramName := strings.ReplaceAll(p.FlagName, "-", "_")
 				if desc, ok := op.ParamDescriptions[paramName]; ok {
 					p.Description = desc
+				}
+				if paramName == orgPathParam && pc.Group != organizationsTag {
+					p.Fixed = currentOrgValue
+				}
+				p.FlagDefault = ov.PathFlags[paramName]
+			}
+			for name := range ov.PathFlags {
+				if !slices.ContainsFunc(pc.PathParams, func(p PathArg) bool {
+					return strings.ReplaceAll(p.FlagName, "-", "_") == name
+				}) {
+					warns = append(warns, fmt.Sprintf("override %s: no path parameter %q", opID, name))
 				}
 			}
 		}
@@ -756,6 +787,14 @@ func registerGeneratedCommands(app *cli.App) {
 	return src, nil
 }
 
+// castPathParam wraps a Go string expression in the parameter's client type.
+func castPathParam(p PathArg, expr string) string {
+	if p.GoType == "" || p.GoType == "string" {
+		return expr
+	}
+	return fmt.Sprintf("api.%s(%s)", p.GoType, expr)
+}
+
 func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 	fmt.Fprintf(b, "\t%s.Command(%q).\n", groupVar(group), c.Command)
 	fmt.Fprintf(b, "\t\tDescription(%q).\n", c.Description)
@@ -766,6 +805,9 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 	var positional []PathArg
 	hasDesc := false
 	for _, p := range c.PathParams {
+		if !p.positional() {
+			continue
+		}
 		positional = append(positional, p)
 		if summarizeHelp(p.Description) != "" {
 			hasDesc = true
@@ -796,8 +838,14 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 			"Command argv after --. Use this for values beginning with '-' (for example: -- sh -lc 'echo hi').")
 	}
 
-	// Flags (query + body file).
+	// Flags (path parameters with a default + query + body file).
 	var flags []string
+	for _, p := range c.PathParams {
+		if p.FlagDefault != "" {
+			flags = append(flags, fmt.Sprintf(`cli.String(%q, "").Help(%q)`, p.FlagName,
+				fmt.Sprintf("%s Default `%s`.", summarizeHelp(firstNonEmpty(p.Description, p.FlagName)), p.FlagDefault)))
+		}
+	}
 	if c.QueryBlock != nil {
 		for _, f := range c.QueryBlock.Fields {
 			help := summarizeHelp(firstNonEmpty(f.Description, f.FlagName))
@@ -883,6 +931,11 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 	argIdx := 0
 	for i, p := range c.PathParams {
 		switch {
+		case p.Fixed != "":
+			fmt.Fprintf(b, "\t\t\tp%d := %s\n", i, castPathParam(p, fmt.Sprintf("%q", p.Fixed)))
+		case p.FlagDefault != "":
+			fmt.Fprintf(b, "\t\t\tp%d := %s\n", i, castPathParam(p, fmt.Sprintf("%q", p.FlagDefault)))
+			fmt.Fprintf(b, "\t\t\tif v := ctx.String(%q); v != \"\" { p%d = %s }\n", p.FlagName, i, castPathParam(p, "v"))
 		case p.IsInt:
 			fmt.Fprintf(b, "\t\t\tp%d, err := parseIntArg(ctx.Arg(%d), %q)\n", i, argIdx, p.FlagName)
 			fmt.Fprintf(b, "\t\t\tif err != nil { return err }\n")

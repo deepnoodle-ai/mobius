@@ -1900,6 +1900,7 @@ const (
 	DesktopTurnEndReasonAgentFailed     DesktopTurnEndReason = "agent_failed"
 	DesktopTurnEndReasonCancelled       DesktopTurnEndReason = "cancelled"
 	DesktopTurnEndReasonComputerOffline DesktopTurnEndReason = "computer_offline"
+	DesktopTurnEndReasonContextShared   DesktopTurnEndReason = "context_shared"
 	DesktopTurnEndReasonDeadline        DesktopTurnEndReason = "deadline"
 	DesktopTurnEndReasonDeclined        DesktopTurnEndReason = "declined"
 	DesktopTurnEndReasonDisconnected    DesktopTurnEndReason = "disconnected"
@@ -1914,6 +1915,8 @@ func (e DesktopTurnEndReason) Valid() bool {
 	case DesktopTurnEndReasonCancelled:
 		return true
 	case DesktopTurnEndReasonComputerOffline:
+		return true
+	case DesktopTurnEndReasonContextShared:
 		return true
 	case DesktopTurnEndReasonDeadline:
 		return true
@@ -2687,6 +2690,24 @@ func (e InteractionMode) Valid() bool {
 	case InteractionModeMultiSelect:
 		return true
 	case InteractionModeSelect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InteractionPresentation.
+const (
+	InteractionPresentationStacked InteractionPresentation = "stacked"
+	InteractionPresentationStepped InteractionPresentation = "stepped"
+)
+
+// Valid indicates whether the value is a known member of the InteractionPresentation enum.
+func (e InteractionPresentation) Valid() bool {
+	switch e {
+	case InteractionPresentationStacked:
+		return true
+	case InteractionPresentationStepped:
 		return true
 	default:
 		return false
@@ -5213,24 +5234,6 @@ func (e OrderParam) Valid() bool {
 	}
 }
 
-// Defines values for ListActionInvocationsParamsDefinitionScope.
-const (
-	ListActionInvocationsParamsDefinitionScopeCustom   ListActionInvocationsParamsDefinitionScope = "custom"
-	ListActionInvocationsParamsDefinitionScopePlatform ListActionInvocationsParamsDefinitionScope = "platform"
-)
-
-// Valid indicates whether the value is a known member of the ListActionInvocationsParamsDefinitionScope enum.
-func (e ListActionInvocationsParamsDefinitionScope) Valid() bool {
-	switch e {
-	case ListActionInvocationsParamsDefinitionScopeCustom:
-		return true
-	case ListActionInvocationsParamsDefinitionScopePlatform:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for ListAgentInboxMessagesParamsStatus.
 const (
 	ListAgentInboxMessagesParamsStatusAll      ListAgentInboxMessagesParamsStatus = "all"
@@ -5315,6 +5318,24 @@ func (e StreamChannelsParamsActivityLevel) Valid() bool {
 	case StreamChannelsParamsActivityLevelTools:
 		return true
 	case StreamChannelsParamsActivityLevelToolsAndSpeech:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListActionInvocationsParamsDefinitionScope.
+const (
+	ListActionInvocationsParamsDefinitionScopeCustom   ListActionInvocationsParamsDefinitionScope = "custom"
+	ListActionInvocationsParamsDefinitionScopePlatform ListActionInvocationsParamsDefinitionScope = "platform"
+)
+
+// Valid indicates whether the value is a known member of the ListActionInvocationsParamsDefinitionScope enum.
+func (e ListActionInvocationsParamsDefinitionScope) Valid() bool {
+	switch e {
+	case ListActionInvocationsParamsDefinitionScopeCustom:
+		return true
+	case ListActionInvocationsParamsDefinitionScopePlatform:
 		return true
 	default:
 		return false
@@ -6017,7 +6038,7 @@ type ActionInvocationResult struct {
 	// JobId Job created for this direct invocation.
 	JobId *string `json:"job_id,omitempty"`
 
-	// Output Action output. Present when status is "completed".
+	// Output Everything the action returned, unaltered. Present when status is "completed" and the action returned a value. An output that is not a JSON object, such as a list, is under `value`. A coding agent's own tool call gets the same output shortened for its model.
 	Output *map[string]interface{} `json:"output,omitempty"`
 
 	// Status Invocation status: `active`, `completed`, or `failed`.
@@ -6096,7 +6117,7 @@ type Agent struct {
 	// Description Optional human-readable description.
 	Description *string `json:"description,omitempty"`
 
-	// EmailAddress Inbox address provisioned via POST /v1/agents/{resource_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent.
+	// EmailAddress Inbox address provisioned via POST /v1/agents/{agent_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent.
 	EmailAddress *string `json:"email_address,omitempty"`
 
 	// EmailReplies Whose mail to `email_address` the agent answers by email, from that address. Every message is stored whatever this says, and replies go only to a sender address the receiving mail server authenticated. Mailing lists and no-reply senders never get a reply. `off` answers no one. `audience` answers the people who can use the agent, matched by their verified email; it is the default. `anyone` also answers people outside that audience; those conversations run without company accounts and cannot send email, call webhooks, or take destructive actions.
@@ -6769,6 +6790,9 @@ type AgentStatus string
 
 // AgentToolConsumer defines model for AgentToolConsumer.
 type AgentToolConsumer struct {
+	// CodingPromptId Set when a coding session's CLI waits for its owner. `context.coding_prompt` holds the prompt. Approve it with `held_card_seen: true`, after all of its `detail` was shown; with `detail_truncated` it can only be declined.
+	CodingPromptId *string `json:"coding_prompt_id,omitempty"`
+
 	// HeldCall True when Mobius opened this approval for tool calls it held because the assistant's approval mode asks before them, rather than a question the assistant asked. Its outcome resumes the held calls.
 	HeldCall     *bool  `json:"held_call,omitempty"`
 	InvocationId string `json:"invocation_id"`
@@ -7584,7 +7608,7 @@ type ChannelAuthor struct {
 // ChannelAuthorKind What kind of principal wrote a message or holds a membership. An `external_agent` is an agent that a person runs outside Mobius, connected to the channel.
 type ChannelAuthorKind string
 
-// ChannelChangeKind What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
+// ChannelChangeKind What changed in the channel. `channel.updated`: its settings changed, or it was unarchived. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
 type ChannelChangeKind string
 
 // ChannelCurrentMember The caller's membership. Null when the caller is not a member.
@@ -7862,7 +7886,7 @@ type ChannelRole string
 
 // ChannelStreamFrame defines model for ChannelStreamFrame.
 type ChannelStreamFrame struct {
-	// ActorPrincipalId Who made the change, or who is typing.
+	// ActorPrincipalId Who made the change, or who is typing. On `member.joined` and `member.left`, this is not always who joined or left. It is the channel admin when an admin added or removed somebody. One frame can cover several people. To learn who is in the channel now, call `listChannelMembers`.
 	ActorPrincipalId *string `json:"actor_principal_id,omitempty"`
 
 	// AddressedToYou Only for an external agent, on the `message.posted` change of a message that woke it. Absent on every other frame.
@@ -7895,7 +7919,7 @@ type ChannelStreamFrame struct {
 	// ExternalAgentId The external agent an `external_agent.status` frame is about.
 	ExternalAgentId *string `json:"external_agent_id,omitempty"`
 
-	// Kind What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
+	// Kind What changed in the channel. `channel.updated`: its settings changed, or it was unarchived. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
 	Kind *ChannelChangeKind `json:"kind,omitempty"`
 
 	// LastReadSeq The caller's new read position, on `channel.read` and `channel.thread_read`.
@@ -8611,7 +8635,7 @@ type CreateRoleRequest struct {
 	// Name Unique name within the org.
 	Name string `json:"name"`
 
-	// Permissions Permission strings to include. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.
+	// Permissions Permission strings to include. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.
 	Permissions []string `json:"permissions"`
 
 	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
@@ -8840,7 +8864,7 @@ type DesktopTurn struct {
 	// DeadlineAt When the turn ends if it is not finished: a queued or held turn expires, and a running one fails. 24 hours after it was queued by default.
 	DeadlineAt time.Time `json:"deadline_at"`
 
-	// EndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+	// EndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. `context_shared`: the coding session's conversation turned out to have run someone else's work. Ignore a reason you do not know.
 	EndReason *DesktopTurnEndReason `json:"end_reason,omitempty"`
 
 	// Execution Where the turn runs. Always `desktop` on this API.
@@ -8925,7 +8949,7 @@ type DesktopTurnContextMessage struct {
 	TrustLevel DesktopTurnTrustLevel `json:"trust_level"`
 }
 
-// DesktopTurnEndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+// DesktopTurnEndReason Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. `context_shared`: the coding session's conversation turned out to have run someone else's work. Ignore a reason you do not know.
 type DesktopTurnEndReason string
 
 // DesktopTurnListResponse A page of a desktop agent's turns, oldest first.
@@ -9797,7 +9821,7 @@ type IntegrationStatus string
 
 // Interaction Human or agent interaction request and its current response state.
 type Interaction struct {
-	// AskerName Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
+	// AskerName For a coding session, who asks: the CLI, such as "Claude Code", for its own prompt, or "Coding session" for a held tool call. Otherwise present only when the caller is a person this interaction asks who cannot use its source conversation: the name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
 	AskerName *string `json:"asker_name,omitempty"`
 
 	// BrowserHandOff What a "Your turn" request asks. Present only on a request Mobius opened for `browser_hand_off`.
@@ -10041,9 +10065,15 @@ type InteractionOption struct {
 	// Label Human-readable label displayed for this option.
 	Label string `json:"label"`
 
+	// Recommended Optional hint marking this choice as the requester's recommendation.
+	Recommended *bool `json:"recommended,omitempty"`
+
 	// Value Machine-readable value submitted when this option is chosen.
 	Value string `json:"value"`
 }
+
+// InteractionPresentation Optional layout mode for multi-question forms. `stepped` walks the responder through one question at a time; `stacked` shows all questions together. When omitted, each surface uses its own default.
+type InteractionPresentation string
 
 // InteractionQuestion One question inside an interaction's form. Answers are addressed by `id`, so the id is a stable machine key the responder never sees.
 //
@@ -10163,9 +10193,12 @@ type InteractionResponseState string
 
 // InteractionSourceConversation A conversation the caller can open, named for display.
 type InteractionSourceConversation struct {
-	// AgentId The assistant the conversation is with.
-	AgentId   *string `json:"agent_id,omitempty"`
-	SessionId string  `json:"session_id"`
+	// AgentId The assistant the conversation is with. Omitted for a coding session.
+	AgentId *string `json:"agent_id,omitempty"`
+
+	// CodingSessionId The coding session whose transcript this conversation is. Open that session in place of the chat.
+	CodingSessionId *string `json:"coding_session_id,omitempty"`
+	SessionId       string  `json:"session_id"`
 
 	// Title The conversation's title; empty when it has none yet.
 	Title string `json:"title"`
@@ -10181,6 +10214,9 @@ type InteractionSourceConversation struct {
 // * `request_review` → `select`, `input`
 // * `request_information` → `select`, `multi_select`, `input`
 type InteractionSpec struct {
+	// Presentation Optional layout mode for multi-question forms. `stepped` walks the responder through one question at a time; `stacked` shows all questions together. When omitted, each surface uses its own default.
+	Presentation *InteractionPresentation `json:"presentation,omitempty"`
+
 	// Questions The questions this interaction asks.
 	Questions []InteractionQuestion `json:"questions"`
 }
@@ -10194,7 +10230,7 @@ type InteractionStatus string
 
 // InteractionUpsertFrame defines model for InteractionUpsertFrame.
 type InteractionUpsertFrame struct {
-	// AskerName Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
+	// AskerName For a coding session, who asks: the CLI, such as "Claude Code", for its own prompt, or "Coding session" for a held tool call. Otherwise present only when the caller is a person this interaction asks who cannot use its source conversation: the name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.
 	AskerName *string `json:"asker_name,omitempty"`
 
 	// BrowserHandOff What a "Your turn" request asks. Present only on a request Mobius opened for `browser_hand_off`.
@@ -11033,12 +11069,6 @@ type OrgDeletionRequest struct {
 	ConfirmationName string `json:"confirmation_name"`
 }
 
-// PatchSkillRequest defines model for PatchSkillRequest.
-type PatchSkillRequest struct {
-	// ProjectId Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller.
-	ProjectId string `json:"project_id"`
-}
-
 // PermissionCatalogResponse defines model for PermissionCatalogResponse.
 type PermissionCatalogResponse struct {
 	ActionGroups []ActionPermissionGroup `json:"action_groups"`
@@ -11530,6 +11560,9 @@ type RespondToInteractionRequest struct {
 	// Answers The responder's complete answer set. Required for `submit`. Every required question must be answered; there is no partial submit.
 	Answers []InteractionAnswer `json:"answers"`
 
+	// CodingChoice The `id` of the option the person picked on a coding session's permission prompt, from `context.coding_prompt.choices`. The answer's `value` must agree with the option's `decision`: `approved` for `allow`, `rejected` for `deny`.
+	CodingChoice *string `json:"coding_choice,omitempty"`
+
 	// Comment Optional free-text comment accompanying the action. Available on every interaction kind and never gated by the spec; the responder may always attach reasoning, caveats, or follow-up notes alongside their answers. It is one note per response, not per question.
 	Comment *string `json:"comment,omitempty"`
 
@@ -11578,7 +11611,7 @@ type Role struct {
 	// Name Human-readable role name, unique within org scope.
 	Name string `json:"name"`
 
-	// Permissions Permission strings granted by this role. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.
+	// Permissions Permission strings granted by this role. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.
 	Permissions []string `json:"permissions"`
 
 	// SystemDefined True for built-in platform roles that cannot be modified or deleted.
@@ -13475,7 +13508,7 @@ type SkillRequest struct {
 	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
-	// ProjectId Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.
+	// ProjectId Create the skill in this project. The caller must manage the open project. To move it later, update the skill's `project_id`.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// RecommendedActions Optional action selectors that produce warnings when absent and never select actions.
@@ -14024,7 +14057,7 @@ type UpdateRoleRequest struct {
 	// Description Replacement description.
 	Description *string `json:"description,omitempty"`
 
-	// Permissions Replaces the existing permissions array entirely. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.
+	// Permissions Replaces the existing permissions array entirely. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.
 	Permissions *[]string `json:"permissions,omitempty"`
 
 	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
@@ -14059,6 +14092,36 @@ type UpdateSessionRequest struct {
 
 	// Title Human-readable session title.
 	Title *string `json:"title,omitempty"`
+}
+
+// UpdateSkillRequest defines model for UpdateSkillRequest.
+type UpdateSkillRequest struct {
+	// AllowedActions Replaces the actions this skill permits after it is invoked.
+	AllowedActions *[]string `json:"allowed_actions,omitempty"`
+
+	// Bundle Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access.
+	Bundle *SkillBundle `json:"bundle,omitempty"`
+
+	// Description Markdown description of the skill's purpose.
+	Description *string `json:"description,omitempty"`
+
+	// Instructions Markdown instructions loaded when the skill is active.
+	Instructions *string `json:"instructions,omitempty"`
+
+	// Name Human-readable skill name.
+	Name *string `json:"name,omitempty"`
+
+	// ProjectId Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller. Send it alone.
+	ProjectId *string `json:"project_id,omitempty"`
+
+	// RecommendedActions Replaces the optional actions that produce warnings when absent.
+	RecommendedActions *[]string `json:"recommended_actions,omitempty"`
+
+	// RequiredActions Replaces the actions that must already be effective for this skill to be invoked.
+	RequiredActions *[]string `json:"required_actions,omitempty"`
+
+	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
+	Tags *TagMap `json:"tags,omitempty"`
 }
 
 // UpdateTableRequest defines model for UpdateTableRequest.
@@ -14610,11 +14673,17 @@ type WorkerSocketWorkerDrainingFrame struct {
 // WorkerSocketWorkerDrainingFrameType defines model for WorkerSocketWorkerDrainingFrame.Type.
 type WorkerSocketWorkerDrainingFrameType string
 
+// APIKeyPathParam defines model for APIKeyPathParam.
+type APIKeyPathParam = string
+
 // ActionNameParam defines model for ActionNameParam.
 type ActionNameParam = string
 
 // AfterSequenceParam defines model for AfterSequenceParam.
 type AfterSequenceParam = int64
+
+// AgentPathParam defines model for AgentPathParam.
+type AgentPathParam = string
 
 // AgentTurnIDParam defines model for AgentTurnIDParam.
 type AgentTurnIDParam = string
@@ -14637,8 +14706,8 @@ type CursorParam = string
 // ExternalAgentID defines model for ExternalAgentID.
 type ExternalAgentID = string
 
-// IDParam defines model for IDParam.
-type IDParam = string
+// InteractionPathParam defines model for InteractionPathParam.
+type InteractionPathParam = string
 
 // LibraryFileIdParam defines model for LibraryFileIdParam.
 type LibraryFileIdParam = string
@@ -14676,11 +14745,23 @@ type OrgIDParam = string
 // OrgPathParam defines model for OrgPathParam.
 type OrgPathParam = string
 
+// PrincipalPathParam defines model for PrincipalPathParam.
+type PrincipalPathParam = string
+
 // ProjectID defines model for ProjectID.
 type ProjectID = string
 
+// RoleAssignmentPathParam defines model for RoleAssignmentPathParam.
+type RoleAssignmentPathParam = string
+
+// RolePathParam defines model for RolePathParam.
+type RolePathParam = string
+
 // RoutineID defines model for RoutineID.
 type RoutineID = string
+
+// RoutineIDOrAny defines model for RoutineIDOrAny.
+type RoutineIDOrAny = string
 
 // RoutineProposalID defines model for RoutineProposalID.
 type RoutineProposalID = string
@@ -14729,69 +14810,6 @@ type Unauthorized = ErrorResponse
 
 // bearerAuthContextKey is the context key for BearerAuth security scheme
 type bearerAuthContextKey string
-
-// ListActionInvocationsParams defines parameters for ListActionInvocations.
-type ListActionInvocationsParams struct {
-	// Cursor Cursor for pagination (opaque string from previous response)
-	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
-
-	// Limit Maximum number of items to return
-	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// JobId Filter to invocations from a specific job.
-	JobId *string `form:"job_id,omitempty" json:"job_id,omitempty"`
-
-	// ProjectId List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// OrgOnly When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`.
-	OrgOnly *bool `form:"org_only,omitempty" json:"org_only,omitempty"`
-
-	// ComputerId Filter to invocations executed on a specific Computer.
-	ComputerId *string `form:"computer_id,omitempty" json:"computer_id,omitempty"`
-
-	// ActionName Filter to invocations of a specific action.
-	ActionName *string `form:"action_name,omitempty" json:"action_name,omitempty"`
-
-	// ActionId Filter to an immutable custom Action ID.
-	ActionId *string `form:"action_id,omitempty" json:"action_id,omitempty"`
-
-	// Integration Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `computer`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`.
-	Integration *string `form:"integration,omitempty" json:"integration,omitempty"`
-
-	// AgentId Filter to invocations made by a specific agent.
-	AgentId *string `form:"agent_id,omitempty" json:"agent_id,omitempty"`
-
-	// StartedAfter Only include invocations started at or after this time (inclusive).
-	StartedAfter *time.Time `form:"started_after,omitempty" json:"started_after,omitempty"`
-
-	// StartedBefore Only include invocations started strictly before this time (exclusive).
-	StartedBefore *time.Time `form:"started_before,omitempty" json:"started_before,omitempty"`
-
-	// DefinitionScope Filter by the scope that owned the selected definition.
-	DefinitionScope *ListActionInvocationsParamsDefinitionScope `form:"definition_scope,omitempty" json:"definition_scope,omitempty"`
-
-	// SecretVersion Filter to deliveries signed with a specific secret version.
-	SecretVersion *int64 `form:"secret_version,omitempty" json:"secret_version,omitempty"`
-
-	// DeliveryId Filter to a signed delivery identity.
-	DeliveryId *string `form:"delivery_id,omitempty" json:"delivery_id,omitempty"`
-
-	// CorrelationId Filter to the request or dispatch correlation identity.
-	CorrelationId *string `form:"correlation_id,omitempty" json:"correlation_id,omitempty"`
-
-	// ConnectionId Filter to calls dispatched on this connected account.
-	ConnectionId *string `form:"connection_id,omitempty" json:"connection_id,omitempty"`
-
-	// Status Filter by terminal status (e.g. "success", "failed").
-	Status *string `form:"status,omitempty" json:"status,omitempty"`
-
-	// IncludeSystem When true, also list Mobius's own system jobs (actions in the `mobius.internal.` namespace, such as thumbnail rendering and table sync steps). By default they are left out, so the list shows the tools assistants, routines, and people used. An `action_name` filter that names a system job lists it either way.
-	IncludeSystem *bool `form:"include_system,omitempty" json:"include_system,omitempty"`
-}
-
-// ListActionInvocationsParamsDefinitionScope defines parameters for ListActionInvocations.
-type ListActionInvocationsParamsDefinitionScope string
 
 // ListAgentsParams defines parameters for ListAgents.
 type ListAgentsParams struct {
@@ -14922,15 +14940,6 @@ type ListAgentTurnsParams struct {
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
-// ListAPIKeysParams defines parameters for ListAPIKeys.
-type ListAPIKeysParams struct {
-	// Limit Maximum number of items to return
-	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Cursor for pagination (opaque string from previous response)
-	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
-
 // ListArtifactsParams defines parameters for ListArtifacts.
 type ListArtifactsParams struct {
 	// LatestOnly Return the explicitly selected current version when accessible, otherwise the latest available and accessible version per root. Excludes trashed files. Apply before name/MIME filters and pagination. This is the default, and what the Library shows. Only an explicit `true` adds the lineage fields (`root_id`, `previous_id`, `version`) to each item. `false` returns every available version of every file, including superseded versions and files in the trash.
@@ -14990,42 +14999,6 @@ type CreateArtifactSignedUrlParams struct {
 
 // CreateArtifactSignedUrlParamsDisposition defines parameters for CreateArtifactSignedUrl.
 type CreateArtifactSignedUrlParamsDisposition string
-
-// ListBillingUsageEventsParams defines parameters for ListBillingUsageEvents.
-type ListBillingUsageEventsParams struct {
-	// PeriodStart Filter to usage events in this billing period.
-	PeriodStart *time.Time `form:"period_start,omitempty" json:"period_start,omitempty"`
-
-	// RecordedAfter Inclusive lower bound on `recorded_at`. When present, results and cursors use chronological `(recorded_at, id)` order for durable incremental mirroring.
-	RecordedAfter *time.Time `form:"recorded_after,omitempty" json:"recorded_after,omitempty"`
-
-	// Counter Filter to one usage counter.
-	Counter *string `form:"counter,omitempty" json:"counter,omitempty"`
-
-	// SourceType Filter to one usage source type.
-	SourceType *string `form:"source_type,omitempty" json:"source_type,omitempty"`
-
-	// SourceId Filter to one source identifier.
-	SourceId *string `form:"source_id,omitempty" json:"source_id,omitempty"`
-
-	// JobId Filter to usage attributed to one job.
-	JobId *string `form:"job_id,omitempty" json:"job_id,omitempty"`
-
-	// ApiKeyId Filter to usage recorded for one API key.
-	ApiKeyId *string `form:"api_key_id,omitempty" json:"api_key_id,omitempty"`
-
-	// ChargedOnly Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage.
-	ChargedOnly *bool `form:"charged_only,omitempty" json:"charged_only,omitempty"`
-
-	// ProjectId Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out.
-	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
-
-	// Limit Maximum number of items to return
-	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Cursor for pagination (opaque string from previous response)
-	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
 
 // ListCatalogActionsParams defines parameters for ListCatalogActions.
 type ListCatalogActionsParams struct {
@@ -15198,6 +15171,114 @@ type ListLibraryFoldersParams struct {
 	Parent *string `form:"parent,omitempty" json:"parent,omitempty"`
 }
 
+// ListActionInvocationsParams defines parameters for ListActionInvocations.
+type ListActionInvocationsParams struct {
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// JobId Filter to invocations from a specific job.
+	JobId *string `form:"job_id,omitempty" json:"job_id,omitempty"`
+
+	// ProjectId List the invocations made in this project, after a check that the caller is a member or invited. The usual content rule still applies: a person's private chat in the project stays theirs, and only the project's own work opens to every member. Without it (and without `org_only=true`), the list includes invocations outside any project plus invocations in projects the caller reaches when the projects feature is enabled. Requires the projects feature. Cannot be combined with `org_only=true`.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// OrgOnly When true, list only invocations that ran outside any project (`project_id` absent). Cannot be combined with `project_id`.
+	OrgOnly *bool `form:"org_only,omitempty" json:"org_only,omitempty"`
+
+	// ComputerId Filter to invocations executed on a specific Computer.
+	ComputerId *string `form:"computer_id,omitempty" json:"computer_id,omitempty"`
+
+	// ActionName Filter to invocations of a specific action.
+	ActionName *string `form:"action_name,omitempty" json:"action_name,omitempty"`
+
+	// ActionId Filter to an immutable custom Action ID.
+	ActionId *string `form:"action_id,omitempty" json:"action_id,omitempty"`
+
+	// Integration Action name prefix; the provider or built-in namespace. Matches invocations whose action name begins with `<integration>.` — a provider slug (`gmail`), a built-in namespace (`mobius`, `computer`), or an MCP server slug. The trailing dot is implied, so `gmail` does not match `gmail_extra.send`.
+	Integration *string `form:"integration,omitempty" json:"integration,omitempty"`
+
+	// AgentId Filter to invocations made by a specific agent.
+	AgentId *string `form:"agent_id,omitempty" json:"agent_id,omitempty"`
+
+	// StartedAfter Only include invocations started at or after this time (inclusive).
+	StartedAfter *time.Time `form:"started_after,omitempty" json:"started_after,omitempty"`
+
+	// StartedBefore Only include invocations started strictly before this time (exclusive).
+	StartedBefore *time.Time `form:"started_before,omitempty" json:"started_before,omitempty"`
+
+	// DefinitionScope Filter by the scope that owned the selected definition.
+	DefinitionScope *ListActionInvocationsParamsDefinitionScope `form:"definition_scope,omitempty" json:"definition_scope,omitempty"`
+
+	// SecretVersion Filter to deliveries signed with a specific secret version.
+	SecretVersion *int64 `form:"secret_version,omitempty" json:"secret_version,omitempty"`
+
+	// DeliveryId Filter to a signed delivery identity.
+	DeliveryId *string `form:"delivery_id,omitempty" json:"delivery_id,omitempty"`
+
+	// CorrelationId Filter to the request or dispatch correlation identity.
+	CorrelationId *string `form:"correlation_id,omitempty" json:"correlation_id,omitempty"`
+
+	// ConnectionId Filter to calls dispatched on this connected account.
+	ConnectionId *string `form:"connection_id,omitempty" json:"connection_id,omitempty"`
+
+	// Status Filter by terminal status (e.g. "success", "failed").
+	Status *string `form:"status,omitempty" json:"status,omitempty"`
+
+	// IncludeSystem When true, also list Mobius's own system jobs (actions in the `mobius.internal.` namespace, such as thumbnail rendering and table sync steps). By default they are left out, so the list shows the tools assistants, routines, and people used. An `action_name` filter that names a system job lists it either way.
+	IncludeSystem *bool `form:"include_system,omitempty" json:"include_system,omitempty"`
+}
+
+// ListActionInvocationsParamsDefinitionScope defines parameters for ListActionInvocations.
+type ListActionInvocationsParamsDefinitionScope string
+
+// ListAPIKeysParams defines parameters for ListAPIKeys.
+type ListAPIKeysParams struct {
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListBillingUsageEventsParams defines parameters for ListBillingUsageEvents.
+type ListBillingUsageEventsParams struct {
+	// PeriodStart Filter to usage events in this billing period.
+	PeriodStart *time.Time `form:"period_start,omitempty" json:"period_start,omitempty"`
+
+	// RecordedAfter Inclusive lower bound on `recorded_at`. When present, results and cursors use chronological `(recorded_at, id)` order for durable incremental mirroring.
+	RecordedAfter *time.Time `form:"recorded_after,omitempty" json:"recorded_after,omitempty"`
+
+	// Counter Filter to one usage counter.
+	Counter *string `form:"counter,omitempty" json:"counter,omitempty"`
+
+	// SourceType Filter to one usage source type.
+	SourceType *string `form:"source_type,omitempty" json:"source_type,omitempty"`
+
+	// SourceId Filter to one source identifier.
+	SourceId *string `form:"source_id,omitempty" json:"source_id,omitempty"`
+
+	// JobId Filter to usage attributed to one job.
+	JobId *string `form:"job_id,omitempty" json:"job_id,omitempty"`
+
+	// ApiKeyId Filter to usage recorded for one API key.
+	ApiKeyId *string `form:"api_key_id,omitempty" json:"api_key_id,omitempty"`
+
+	// ChargedOnly Return only events that cost credits, leaving out zero-credit evidence such as accepted events and bring-your-own-key usage.
+	ChargedOnly *bool `form:"charged_only,omitempty" json:"charged_only,omitempty"`
+
+	// ProjectId Return only the events of this project, for a caller who may see its usage (`getProjectUsage`'s rule): someone who does not reach it gets 404, and of those who do, anyone but its managers and org admins gets 403. Without it, an org admin's list includes project events while the organization has projects, so its totals match the usage summary; everyone else's list leaves events in a project out.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListPrincipalsParams defines parameters for ListPrincipals.
 type ListPrincipalsParams struct {
 	// Kind Filter principals by kind.
@@ -15208,6 +15289,24 @@ type ListPrincipalsParams struct {
 
 	// Limit Maximum number of items to return
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListRoleAssignmentsParams defines parameters for ListRoleAssignments.
+type ListRoleAssignmentsParams struct {
+	// PrincipalId Filter to assignments for a specific principal.
+	PrincipalId *string `form:"principal_id,omitempty" json:"principal_id,omitempty"`
+
+	// RoleId Filter to assignments for a specific role.
+	RoleId *string `form:"role_id,omitempty" json:"role_id,omitempty"`
+}
+
+// ListRolesParams defines parameters for ListRoles.
+type ListRolesParams struct {
+	// Limit Maximum number of items to return
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor Cursor for pagination (opaque string from previous response)
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListProjectsParams defines parameters for ListProjects.
@@ -15240,24 +15339,6 @@ type SearchProjectParams struct {
 // SearchProjectParamsMode defines parameters for SearchProject.
 type SearchProjectParamsMode string
 
-// ListRoleAssignmentsParams defines parameters for ListRoleAssignments.
-type ListRoleAssignmentsParams struct {
-	// PrincipalId Filter to assignments for a specific principal.
-	PrincipalId *string `form:"principal_id,omitempty" json:"principal_id,omitempty"`
-
-	// RoleId Filter to assignments for a specific role.
-	RoleId *string `form:"role_id,omitempty" json:"role_id,omitempty"`
-}
-
-// ListRolesParams defines parameters for ListRoles.
-type ListRolesParams struct {
-	// Limit Maximum number of items to return
-	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor Cursor for pagination (opaque string from previous response)
-	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
-
 // ListRoutinesParams defines parameters for ListRoutines.
 type ListRoutinesParams struct {
 	OwnerId *string `form:"owner_id,omitempty" json:"owner_id,omitempty"`
@@ -15283,18 +15364,23 @@ type ListRoutinesParams struct {
 // ListRoutinesParamsAttention defines parameters for ListRoutines.
 type ListRoutinesParamsAttention string
 
+// ListRoutineChangesParams defines parameters for ListRoutineChanges.
+type ListRoutineChangesParams struct {
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor next_cursor from the previous page.
+	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListRoutineOccurrencesParams defines parameters for ListRoutineOccurrences.
 type ListRoutineOccurrencesParams struct {
-	// ThreadKey Narrow to one thread; requires routine_id.
+	// ThreadKey Narrow to one thread; requires a routine ID other than `-`.
 	ThreadKey *string `form:"thread_key,omitempty" json:"thread_key,omitempty"`
-
-	// RoutineId Narrow to one routine. This is what the deleted nested route was.
-	RoutineId *string `form:"routine_id,omitempty" json:"routine_id,omitempty"`
 
 	// OwnerId Narrow to routines one person is the custodian of. Team-custody routines have no owner and never match.
 	OwnerId *string `form:"owner_id,omitempty" json:"owner_id,omitempty"`
 
-	// ProjectId List the runs of one project's routines, after the member check. Without it (and without routine_id) the ledger holds only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404.
+	// ProjectId List the runs of one project's routines, after the member check. Without it, `-` lists only runs of routines in no project; no value mixes projects. A project the caller does not reach answers 404.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
 
 	// Status Narrow to these occurrence statuses.
@@ -15313,14 +15399,6 @@ type ListRoutineOccurrencesParams struct {
 
 // ListRoutineOccurrencesParamsStatus defines parameters for ListRoutineOccurrences.
 type ListRoutineOccurrencesParamsStatus string
-
-// ListRoutineChangesParams defines parameters for ListRoutineChanges.
-type ListRoutineChangesParams struct {
-	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
-
-	// Cursor next_cursor from the previous page.
-	Cursor *string `form:"cursor,omitempty" json:"cursor,omitempty"`
-}
 
 // RemoveRoutinePrincipalParams defines parameters for RemoveRoutinePrincipal.
 type RemoveRoutinePrincipalParams struct {
@@ -15582,9 +15660,6 @@ type HoldAgentTurnJSONRequestBody = DesktopTurnReasonRequest
 // UpsertAgentTurnMessagesJSONRequestBody defines body for UpsertAgentTurnMessages for application/json ContentType.
 type UpsertAgentTurnMessagesJSONRequestBody = DesktopTurnMessagesRequest
 
-// CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
-type CreateAPIKeyJSONRequestBody = CreateAPIKeyRequest
-
 // CreateArtifactMultipartRequestBody defines body for CreateArtifact for multipart/form-data ContentType.
 type CreateArtifactMultipartRequestBody = CreateArtifactRequest
 
@@ -15654,8 +15729,14 @@ type CopyLibraryFolderJSONRequestBody = CopyLibraryFolderRequest
 // MoveLibraryFolderJSONRequestBody defines body for MoveLibraryFolder for application/json ContentType.
 type MoveLibraryFolderJSONRequestBody = MoveLibraryFolderRequest
 
+// ApproveRoutineProposalJSONRequestBody defines body for ApproveRoutineProposal for application/json ContentType.
+type ApproveRoutineProposalJSONRequestBody = RoutineProposalApproval
+
 // ScheduleOrgDeletionJSONRequestBody defines body for ScheduleOrgDeletion for application/json ContentType.
 type ScheduleOrgDeletionJSONRequestBody = OrgDeletionRequest
+
+// CreateAPIKeyJSONRequestBody defines body for CreateAPIKey for application/json ContentType.
+type CreateAPIKeyJSONRequestBody = CreateAPIKeyRequest
 
 // ReplaceOrgContextJSONRequestBody defines body for ReplaceOrgContext for application/json ContentType.
 type ReplaceOrgContextJSONRequestBody = PutOrgContextRequest
@@ -15680,9 +15761,6 @@ type CreateRoutineJSONRequestBody = RoutineCreateRequest
 
 // PreviewRoutineFollowKeyJSONRequestBody defines body for PreviewRoutineFollowKey for application/json ContentType.
 type PreviewRoutineFollowKeyJSONRequestBody = RoutineFollowPreviewRequest
-
-// ApproveRoutineProposalJSONRequestBody defines body for ApproveRoutineProposal for application/json ContentType.
-type ApproveRoutineProposalJSONRequestBody = RoutineProposalApproval
 
 // UpdateRoutineJSONRequestBody defines body for UpdateRoutine for application/json ContentType.
 type UpdateRoutineJSONRequestBody = RoutineUpdateRequest
@@ -15717,11 +15795,8 @@ type CreateSkillJSONRequestBody = SkillRequest
 // ImportSkillJSONRequestBody defines body for ImportSkill for application/json ContentType.
 type ImportSkillJSONRequestBody = ImportSkillRequest
 
-// UpdateSkillProjectJSONRequestBody defines body for UpdateSkillProject for application/json ContentType.
-type UpdateSkillProjectJSONRequestBody = PatchSkillRequest
-
 // UpdateSkillJSONRequestBody defines body for UpdateSkill for application/json ContentType.
-type UpdateSkillJSONRequestBody = SkillRequest
+type UpdateSkillJSONRequestBody = UpdateSkillRequest
 
 // CreateTableJSONRequestBody defines body for CreateTable for application/json ContentType.
 type CreateTableJSONRequestBody = CreateTableRequest
@@ -15729,23 +15804,23 @@ type CreateTableJSONRequestBody = CreateTableRequest
 // UpdateTableJSONRequestBody defines body for UpdateTable for application/json ContentType.
 type UpdateTableJSONRequestBody = UpdateTableRequest
 
+// CreateTableRowJSONRequestBody defines body for CreateTableRow for application/json ContentType.
+type CreateTableRowJSONRequestBody = InsertRowRequest
+
 // BulkCreateTableRowsJSONRequestBody defines body for BulkCreateTableRows for application/json ContentType.
 type BulkCreateTableRowsJSONRequestBody = BulkInsertRowsRequest
 
 // QueryTableRowsJSONRequestBody defines body for QueryTableRows for application/json ContentType.
 type QueryTableRowsJSONRequestBody = QueryRowsRequest
 
-// CreateTableRowJSONRequestBody defines body for CreateTableRow for application/json ContentType.
-type CreateTableRowJSONRequestBody = InsertRowRequest
-
-// UpdateTableRowJSONRequestBody defines body for UpdateTableRow for application/json ContentType.
-type UpdateTableRowJSONRequestBody = UpdateRowRequest
-
 // SearchTableRowsJSONRequestBody defines body for SearchTableRows for application/json ContentType.
 type SearchTableRowsJSONRequestBody = SearchRowsRequest
 
 // UpsertTableRowJSONRequestBody defines body for UpsertTableRow for application/json ContentType.
 type UpsertTableRowJSONRequestBody = UpsertRowRequest
+
+// UpdateTableRowJSONRequestBody defines body for UpdateTableRow for application/json ContentType.
+type UpdateTableRowJSONRequestBody = UpdateRowRequest
 
 // CreateTableViewJSONRequestBody defines body for CreateTableView for application/json ContentType.
 type CreateTableViewJSONRequestBody = CreateTableViewRequest
@@ -19712,12 +19787,6 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
-	// ListActionInvocations request
-	ListActionInvocations(ctx context.Context, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetActionInvocation request
-	GetActionInvocation(ctx context.Context, jobId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// CreateActionWithBody request with any body
 	CreateActionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -19751,147 +19820,136 @@ type ClientInterface interface {
 	ListDeletedAgents(ctx context.Context, params *ListDeletedAgentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteAgent request
-	DeleteAgent(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteAgent(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgent request
-	GetAgent(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgent(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAgentWithBody request with any body
-	UpdateAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	UpdateAgent(ctx context.Context, resourceId IDParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAgent(ctx context.Context, agentId AgentPathParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CopyAgentWithBody request with any body
-	CopyAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CopyAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CopyAgent(ctx context.Context, resourceId IDParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CopyAgent(ctx context.Context, agentId AgentPathParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentInbox request
-	GetAgentInbox(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentInbox(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ProvisionAgentInbox request
-	ProvisionAgentInbox(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ProvisionAgentInbox(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentInboxMessages request
-	ListAgentInboxMessages(ctx context.Context, resourceId IDParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentInboxMessages(ctx context.Context, agentId AgentPathParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteAgentInboxMessage request
-	DeleteAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentInboxMessage request
-	GetAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateAgentInboxMessageWithBody request with any body
-	UpdateAgentInboxMessageWithBody(ctx context.Context, resourceId IDParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAgentInboxMessageWithBody(ctx context.Context, agentId AgentPathParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	UpdateAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdateAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentInboxThread request
-	GetAgentInboxThread(ctx context.Context, resourceId IDParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentInboxThread(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMembers request
-	ListAgentMembers(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMembers(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentMemory request
-	GetAgentMemory(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentMemory(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMemoryChanges request
-	ListAgentMemoryChanges(ctx context.Context, resourceId IDParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMemoryChanges(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMemoryEntries request
-	ListAgentMemoryEntries(ctx context.Context, resourceId IDParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMemoryEntries(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteAgentMemoryEntry request
-	DeleteAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SaveAgentMemoryEntryWithBody request with any body
-	SaveAgentMemoryEntryWithBody(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SaveAgentMemoryEntryWithBody(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	SaveAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SaveAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RevertAgentMemoryPromotion request
-	RevertAgentMemoryPromotion(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RevertAgentMemoryPromotion(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PromoteAgentMemoryEntryWithBody request with any body
-	PromoteAgentMemoryEntryWithBody(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PromoteAgentMemoryEntryWithBody(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	PromoteAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	PromoteAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentMessagingBindings request
-	ListAgentMessagingBindings(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SaveAgentMessagingBindingWithBody request with any body
-	SaveAgentMessagingBindingWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SaveAgentMessagingBindingWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	SaveAgentMessagingBinding(ctx context.Context, resourceId IDParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SaveAgentMessagingBinding(ctx context.Context, agentId AgentPathParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RestoreAgentWithBody request with any body
-	RestoreAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RestoreAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	RestoreAgent(ctx context.Context, resourceId IDParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RestoreAgent(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentSkillAssignments request
-	ListAgentSkillAssignments(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReplaceAgentSkillAssignmentsWithBody request with any body
-	ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	ReplaceAgentSkillAssignments(ctx context.Context, resourceId IDParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ReplaceAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentTools request
-	GetAgentTools(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentTools(ctx context.Context, agentId AgentPathParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAgentTurns request
-	ListAgentTurns(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListAgentTurns(ctx context.Context, agentId AgentPathParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateLocalAgentTurnWithBody request with any body
-	CreateLocalAgentTurnWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateLocalAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CreateLocalAgentTurn(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateLocalAgentTurn(ctx context.Context, agentId AgentPathParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetAgentTurn request
-	GetAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AcceptAgentTurnWithBody request with any body
-	AcceptAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	AcceptAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	AcceptAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	AcceptAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompleteAgentTurnWithBody request with any body
-	CompleteAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CompleteAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CompleteAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CompleteAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeclineAgentTurnWithBody request with any body
-	DeclineAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeclineAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	DeclineAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeclineAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// FailAgentTurnWithBody request with any body
-	FailAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	FailAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	FailAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	FailAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// HoldAgentTurnWithBody request with any body
-	HoldAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	HoldAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	HoldAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	HoldAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpsertAgentTurnMessagesWithBody request with any body
-	UpsertAgentTurnMessagesWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpsertAgentTurnMessagesWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	UpsertAgentTurnMessages(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListAPIKeys request
-	ListAPIKeys(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateAPIKeyWithBody request with any body
-	CreateAPIKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateAPIKey(ctx context.Context, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteAPIKey request
-	DeleteAPIKey(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpsertAgentTurnMessages(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListArtifacts request
 	ListArtifacts(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19905,17 +19963,14 @@ type ClientInterface interface {
 	// GetArtifact request
 	GetArtifact(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListArtifactVersions request
-	ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetArtifactContent request
 	GetArtifactContent(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateArtifactSignedUrl request
 	CreateArtifactSignedUrl(ctx context.Context, artifactId ArtifactIdParam, params *CreateArtifactSignedUrlParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListBillingUsageEvents request
-	ListBillingUsageEvents(ctx context.Context, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// ListArtifactVersions request
+	ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCatalogActions request
 	ListCatalogActions(ctx context.Context, params *ListCatalogActionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -19928,6 +19983,9 @@ type ClientInterface interface {
 
 	// ListCatalogModels request
 	ListCatalogModels(ctx context.Context, params *ListCatalogModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListOrgPermissions request
+	ListOrgPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListCatalogProviders request
 	ListCatalogProviders(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20038,17 +20096,17 @@ type ClientInterface interface {
 	CreateInteraction(ctx context.Context, body CreateInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInteraction request
-	GetInteraction(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetInteraction(ctx context.Context, interactionId InteractionPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CancelInteractionWithBody request with any body
-	CancelInteractionWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelInteractionWithBody(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CancelInteraction(ctx context.Context, resourceId IDParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CancelInteraction(ctx context.Context, interactionId InteractionPathParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RespondToInteractionWithBody request with any body
-	RespondToInteractionWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RespondToInteractionWithBody(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	RespondToInteraction(ctx context.Context, resourceId IDParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	RespondToInteraction(ctx context.Context, interactionId InteractionPathParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListLibraryFiles request
 	ListLibraryFiles(ctx context.Context, params *ListLibraryFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20109,10 +20167,41 @@ type ClientInterface interface {
 
 	MoveLibraryFolder(ctx context.Context, body MoveLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetRoutineProposal request
+	GetRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveRoutineProposalWithBody request with any body
+	ApproveRoutineProposalWithBody(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	ApproveRoutineProposal(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DismissRoutineProposal request
+	DismissRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ScheduleOrgDeletionWithBody request with any body
 	ScheduleOrgDeletionWithBody(ctx context.Context, orgId OrgIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	ScheduleOrgDeletion(ctx context.Context, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListActionInvocations request
+	ListActionInvocations(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetActionInvocation request
+	GetActionInvocation(ctx context.Context, orgId OrgPathParam, jobId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAPIKeys request
+	ListAPIKeys(ctx context.Context, orgId OrgPathParam, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAPIKeyWithBody request with any body
+	CreateAPIKeyWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateAPIKey(ctx context.Context, orgId OrgPathParam, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteAPIKey request
+	DeleteAPIKey(ctx context.Context, orgId OrgPathParam, apiKeyId APIKeyPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBillingUsageEvents request
+	ListBillingUsageEvents(ctx context.Context, orgId OrgPathParam, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetOrgContext request
 	GetOrgContext(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20128,27 +20217,57 @@ type ClientInterface interface {
 	// GetOrgDeletion request
 	GetOrgDeletion(ctx context.Context, orgId OrgIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListOrgPermissions request
-	ListOrgPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListPrincipals request
-	ListPrincipals(ctx context.Context, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ListPrincipals(ctx context.Context, orgId OrgPathParam, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreatePrincipalWithBody request with any body
-	CreatePrincipalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreatePrincipalWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CreatePrincipal(ctx context.Context, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreatePrincipal(ctx context.Context, orgId OrgPathParam, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeletePrincipal request
-	DeletePrincipal(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeletePrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPrincipal request
-	GetPrincipal(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	GetPrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdatePrincipalWithBody request with any body
-	UpdatePrincipalWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdatePrincipalWithBody(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	UpdatePrincipal(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	UpdatePrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRoleAssignments request
+	ListRoleAssignments(ctx context.Context, orgId OrgPathParam, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRoleAssignmentWithBody request with any body
+	CreateRoleAssignmentWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateRoleAssignment(ctx context.Context, orgId OrgPathParam, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRoleAssignment request
+	DeleteRoleAssignment(ctx context.Context, orgId OrgPathParam, roleAssignmentId RoleAssignmentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRoles request
+	ListRoles(ctx context.Context, orgId OrgPathParam, params *ListRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRoleWithBody request with any body
+	CreateRoleWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateRole(ctx context.Context, orgId OrgPathParam, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRole request
+	DeleteRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRole request
+	GetRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateRoleWithBody request with any body
+	UpdateRoleWithBody(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpdateRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetArtifactStorageQuota request
+	GetArtifactStorageQuota(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListProjects request
 	ListProjects(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20158,36 +20277,6 @@ type ClientInterface interface {
 
 	// SearchProject request
 	SearchProject(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListRoleAssignments request
-	ListRoleAssignments(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateRoleAssignmentWithBody request with any body
-	CreateRoleAssignmentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateRoleAssignment(ctx context.Context, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteRoleAssignment request
-	DeleteRoleAssignment(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListRoles request
-	ListRoles(ctx context.Context, params *ListRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// CreateRoleWithBody request with any body
-	CreateRoleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	CreateRole(ctx context.Context, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DeleteRole request
-	DeleteRole(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetRole request
-	GetRole(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateRoleWithBody request with any body
-	UpdateRoleWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpdateRole(ctx context.Context, resourceId IDParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRoutines request
 	ListRoutines(ctx context.Context, params *ListRoutinesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20201,23 +20290,6 @@ type ClientInterface interface {
 	PreviewRoutineFollowKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	PreviewRoutineFollowKey(ctx context.Context, body PreviewRoutineFollowKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ListRoutineOccurrences request
-	ListRoutineOccurrences(ctx context.Context, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetRoutineOccurrence request
-	GetRoutineOccurrence(ctx context.Context, occurrenceId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// GetRoutineProposal request
-	GetRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// ApproveRoutineProposalWithBody request with any body
-	ApproveRoutineProposalWithBody(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	ApproveRoutineProposal(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// DismissRoutineProposal request
-	DismissRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteRoutine request
 	DeleteRoutine(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20236,6 +20308,12 @@ type ClientInterface interface {
 	// ListRoutineChanges request
 	ListRoutineChanges(ctx context.Context, routineId RoutineID, params *ListRoutineChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListRoutineOccurrences request
+	ListRoutineOccurrences(ctx context.Context, routineId RoutineIDOrAny, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRoutineOccurrence request
+	GetRoutineOccurrence(ctx context.Context, routineId RoutineIDOrAny, occurrenceId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// PauseRoutine request
 	PauseRoutine(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -20250,8 +20328,8 @@ type ClientInterface interface {
 	// RemoveRoutinePrincipal request
 	RemoveRoutinePrincipal(ctx context.Context, routineId RoutineID, principalId string, params *RemoveRoutinePrincipalParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MarkRoutineRead request
-	MarkRoutineRead(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// UpdateRoutineReadState request
+	UpdateRoutineReadState(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ResumeRoutine request
 	ResumeRoutine(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20332,8 +20410,8 @@ type ClientInterface interface {
 	// CancelNudge request
 	CancelNudge(ctx context.Context, sessionId SessionIdParam, nudgeId NudgeIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// MarkSessionRead request
-	MarkSessionRead(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// UpdateSessionReadState request
+	UpdateSessionReadState(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSessionArtifactReferenceWithBody request with any body
 	CreateSessionArtifactReferenceWithBody(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20358,9 +20436,6 @@ type ClientInterface interface {
 	// CancelTurn request
 	CancelTurn(ctx context.Context, sessionId SessionIdParam, turnId TurnIdParam, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetArtifactStorageQuota request
-	GetArtifactStorageQuota(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// ListSkills request
 	ListSkills(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -20379,11 +20454,6 @@ type ClientInterface interface {
 
 	// GetSkill request
 	GetSkill(ctx context.Context, skillId string, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpdateSkillProjectWithBody request with any body
-	UpdateSkillProjectWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpdateSkillProject(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateSkillWithBody request with any body
 	UpdateSkillWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20409,6 +20479,11 @@ type ClientInterface interface {
 
 	UpdateTable(ctx context.Context, tableId TableIDParam, body UpdateTableJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateTableRowWithBody request with any body
+	CreateTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateTableRow(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// BulkCreateTableRowsWithBody request with any body
 	BulkCreateTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -20419,10 +20494,15 @@ type ClientInterface interface {
 
 	QueryTableRows(ctx context.Context, tableId TableIDParam, body QueryTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateTableRowWithBody request with any body
-	CreateTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// SearchTableRowsWithBody request with any body
+	SearchTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	CreateTableRow(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	SearchTableRows(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpsertTableRowWithBody request with any body
+	UpsertTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	UpsertTableRow(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteTableRow request
 	DeleteTableRow(ctx context.Context, tableId TableIDParam, rowId string, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20435,18 +20515,8 @@ type ClientInterface interface {
 
 	UpdateTableRow(ctx context.Context, tableId TableIDParam, rowId string, body UpdateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// SearchTableRowsWithBody request with any body
-	SearchTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	SearchTableRows(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
-
 	// GetTableStats request
 	GetTableStats(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	// UpsertTableRowWithBody request with any body
-	UpsertTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
-
-	UpsertTableRow(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTableViews request
 	ListTableViews(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -20469,30 +20539,6 @@ type ClientInterface interface {
 
 	// OpenWorkerSocket request
 	OpenWorkerSocket(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
-}
-
-func (c *Client) ListActionInvocations(ctx context.Context, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListActionInvocationsRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetActionInvocation(ctx context.Context, jobId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetActionInvocationRequest(c.Server, jobId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
 }
 
 func (c *Client) CreateActionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -20639,8 +20685,8 @@ func (c *Client) ListDeletedAgents(ctx context.Context, params *ListDeletedAgent
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteAgent(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAgentRequest(c.Server, resourceId)
+func (c *Client) DeleteAgent(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAgentRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20651,8 +20697,8 @@ func (c *Client) DeleteAgent(ctx context.Context, resourceId IDParam, reqEditors
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgent(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentRequest(c.Server, resourceId)
+func (c *Client) GetAgent(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20663,8 +20709,8 @@ func (c *Client) GetAgent(ctx context.Context, resourceId IDParam, reqEditors ..
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdateAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) UpdateAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20675,8 +20721,8 @@ func (c *Client) UpdateAgentWithBody(ctx context.Context, resourceId IDParam, co
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdateAgent(ctx context.Context, resourceId IDParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentRequest(c.Server, resourceId, body)
+func (c *Client) UpdateAgent(ctx context.Context, agentId AgentPathParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20687,8 +20733,8 @@ func (c *Client) UpdateAgent(ctx context.Context, resourceId IDParam, body Updat
 	return c.Client.Do(req)
 }
 
-func (c *Client) CopyAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCopyAgentRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) CopyAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyAgentRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20699,8 +20745,8 @@ func (c *Client) CopyAgentWithBody(ctx context.Context, resourceId IDParam, cont
 	return c.Client.Do(req)
 }
 
-func (c *Client) CopyAgent(ctx context.Context, resourceId IDParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCopyAgentRequest(c.Server, resourceId, body)
+func (c *Client) CopyAgent(ctx context.Context, agentId AgentPathParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyAgentRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20711,8 +20757,8 @@ func (c *Client) CopyAgent(ctx context.Context, resourceId IDParam, body CopyAge
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentInbox(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentInboxRequest(c.Server, resourceId)
+func (c *Client) GetAgentInbox(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentInboxRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20723,8 +20769,8 @@ func (c *Client) GetAgentInbox(ctx context.Context, resourceId IDParam, reqEdito
 	return c.Client.Do(req)
 }
 
-func (c *Client) ProvisionAgentInbox(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewProvisionAgentInboxRequest(c.Server, resourceId)
+func (c *Client) ProvisionAgentInbox(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProvisionAgentInboxRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20735,8 +20781,8 @@ func (c *Client) ProvisionAgentInbox(ctx context.Context, resourceId IDParam, re
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentInboxMessages(ctx context.Context, resourceId IDParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentInboxMessagesRequest(c.Server, resourceId, params)
+func (c *Client) ListAgentInboxMessages(ctx context.Context, agentId AgentPathParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentInboxMessagesRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20747,8 +20793,8 @@ func (c *Client) ListAgentInboxMessages(ctx context.Context, resourceId IDParam,
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAgentInboxMessageRequest(c.Server, resourceId, messageId)
+func (c *Client) DeleteAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAgentInboxMessageRequest(c.Server, agentId, messageId)
 	if err != nil {
 		return nil, err
 	}
@@ -20759,8 +20805,8 @@ func (c *Client) DeleteAgentInboxMessage(ctx context.Context, resourceId IDParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentInboxMessageRequest(c.Server, resourceId, messageId)
+func (c *Client) GetAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentInboxMessageRequest(c.Server, agentId, messageId)
 	if err != nil {
 		return nil, err
 	}
@@ -20771,8 +20817,8 @@ func (c *Client) GetAgentInboxMessage(ctx context.Context, resourceId IDParam, m
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdateAgentInboxMessageWithBody(ctx context.Context, resourceId IDParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentInboxMessageRequestWithBody(c.Server, resourceId, messageId, contentType, body)
+func (c *Client) UpdateAgentInboxMessageWithBody(ctx context.Context, agentId AgentPathParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentInboxMessageRequestWithBody(c.Server, agentId, messageId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20783,8 +20829,8 @@ func (c *Client) UpdateAgentInboxMessageWithBody(ctx context.Context, resourceId
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdateAgentInboxMessage(ctx context.Context, resourceId IDParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateAgentInboxMessageRequest(c.Server, resourceId, messageId, body)
+func (c *Client) UpdateAgentInboxMessage(ctx context.Context, agentId AgentPathParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateAgentInboxMessageRequest(c.Server, agentId, messageId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20795,8 +20841,8 @@ func (c *Client) UpdateAgentInboxMessage(ctx context.Context, resourceId IDParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentInboxThread(ctx context.Context, resourceId IDParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentInboxThreadRequest(c.Server, resourceId, threadKey, params)
+func (c *Client) GetAgentInboxThread(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentInboxThreadRequest(c.Server, agentId, threadKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20807,8 +20853,8 @@ func (c *Client) GetAgentInboxThread(ctx context.Context, resourceId IDParam, th
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMembers(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMembersRequest(c.Server, resourceId)
+func (c *Client) ListAgentMembers(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMembersRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20819,8 +20865,8 @@ func (c *Client) ListAgentMembers(ctx context.Context, resourceId IDParam, reqEd
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentMemory(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentMemoryRequest(c.Server, resourceId)
+func (c *Client) GetAgentMemory(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentMemoryRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20831,8 +20877,8 @@ func (c *Client) GetAgentMemory(ctx context.Context, resourceId IDParam, reqEdit
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMemoryChanges(ctx context.Context, resourceId IDParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMemoryChangesRequest(c.Server, resourceId, params)
+func (c *Client) ListAgentMemoryChanges(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMemoryChangesRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20843,8 +20889,8 @@ func (c *Client) ListAgentMemoryChanges(ctx context.Context, resourceId IDParam,
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMemoryEntries(ctx context.Context, resourceId IDParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMemoryEntriesRequest(c.Server, resourceId, params)
+func (c *Client) ListAgentMemoryEntries(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMemoryEntriesRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20855,8 +20901,8 @@ func (c *Client) ListAgentMemoryEntries(ctx context.Context, resourceId IDParam,
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeleteAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAgentMemoryEntryRequest(c.Server, resourceId, memoryKey, params)
+func (c *Client) DeleteAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAgentMemoryEntryRequest(c.Server, agentId, memoryKey, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20867,8 +20913,8 @@ func (c *Client) DeleteAgentMemoryEntry(ctx context.Context, resourceId IDParam,
 	return c.Client.Do(req)
 }
 
-func (c *Client) SaveAgentMemoryEntryWithBody(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSaveAgentMemoryEntryRequestWithBody(c.Server, resourceId, memoryKey, contentType, body)
+func (c *Client) SaveAgentMemoryEntryWithBody(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveAgentMemoryEntryRequestWithBody(c.Server, agentId, memoryKey, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20879,8 +20925,8 @@ func (c *Client) SaveAgentMemoryEntryWithBody(ctx context.Context, resourceId ID
 	return c.Client.Do(req)
 }
 
-func (c *Client) SaveAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSaveAgentMemoryEntryRequest(c.Server, resourceId, memoryKey, body)
+func (c *Client) SaveAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveAgentMemoryEntryRequest(c.Server, agentId, memoryKey, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20891,8 +20937,8 @@ func (c *Client) SaveAgentMemoryEntry(ctx context.Context, resourceId IDParam, m
 	return c.Client.Do(req)
 }
 
-func (c *Client) RevertAgentMemoryPromotion(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRevertAgentMemoryPromotionRequest(c.Server, resourceId, memoryKey)
+func (c *Client) RevertAgentMemoryPromotion(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertAgentMemoryPromotionRequest(c.Server, agentId, memoryKey)
 	if err != nil {
 		return nil, err
 	}
@@ -20903,8 +20949,8 @@ func (c *Client) RevertAgentMemoryPromotion(ctx context.Context, resourceId IDPa
 	return c.Client.Do(req)
 }
 
-func (c *Client) PromoteAgentMemoryEntryWithBody(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPromoteAgentMemoryEntryRequestWithBody(c.Server, resourceId, memoryKey, contentType, body)
+func (c *Client) PromoteAgentMemoryEntryWithBody(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteAgentMemoryEntryRequestWithBody(c.Server, agentId, memoryKey, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20915,8 +20961,8 @@ func (c *Client) PromoteAgentMemoryEntryWithBody(ctx context.Context, resourceId
 	return c.Client.Do(req)
 }
 
-func (c *Client) PromoteAgentMemoryEntry(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPromoteAgentMemoryEntryRequest(c.Server, resourceId, memoryKey, body)
+func (c *Client) PromoteAgentMemoryEntry(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPromoteAgentMemoryEntryRequest(c.Server, agentId, memoryKey, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20927,8 +20973,8 @@ func (c *Client) PromoteAgentMemoryEntry(ctx context.Context, resourceId IDParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentMessagingBindings(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentMessagingBindingsRequest(c.Server, resourceId)
+func (c *Client) ListAgentMessagingBindings(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentMessagingBindingsRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20939,8 +20985,8 @@ func (c *Client) ListAgentMessagingBindings(ctx context.Context, resourceId IDPa
 	return c.Client.Do(req)
 }
 
-func (c *Client) SaveAgentMessagingBindingWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSaveAgentMessagingBindingRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) SaveAgentMessagingBindingWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveAgentMessagingBindingRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20951,8 +20997,8 @@ func (c *Client) SaveAgentMessagingBindingWithBody(ctx context.Context, resource
 	return c.Client.Do(req)
 }
 
-func (c *Client) SaveAgentMessagingBinding(ctx context.Context, resourceId IDParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSaveAgentMessagingBindingRequest(c.Server, resourceId, body)
+func (c *Client) SaveAgentMessagingBinding(ctx context.Context, agentId AgentPathParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSaveAgentMessagingBindingRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20963,8 +21009,8 @@ func (c *Client) SaveAgentMessagingBinding(ctx context.Context, resourceId IDPar
 	return c.Client.Do(req)
 }
 
-func (c *Client) RestoreAgentWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRestoreAgentRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) RestoreAgentWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreAgentRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20975,8 +21021,8 @@ func (c *Client) RestoreAgentWithBody(ctx context.Context, resourceId IDParam, c
 	return c.Client.Do(req)
 }
 
-func (c *Client) RestoreAgent(ctx context.Context, resourceId IDParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRestoreAgentRequest(c.Server, resourceId, body)
+func (c *Client) RestoreAgent(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreAgentRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20987,8 +21033,8 @@ func (c *Client) RestoreAgent(ctx context.Context, resourceId IDParam, body Rest
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentSkillAssignments(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentSkillAssignmentsRequest(c.Server, resourceId)
+func (c *Client) ListAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentSkillAssignmentsRequest(c.Server, agentId)
 	if err != nil {
 		return nil, err
 	}
@@ -20999,8 +21045,8 @@ func (c *Client) ListAgentSkillAssignments(ctx context.Context, resourceId IDPar
 	return c.Client.Do(req)
 }
 
-func (c *Client) ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReplaceAgentSkillAssignmentsRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceAgentSkillAssignmentsRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21011,8 +21057,8 @@ func (c *Client) ReplaceAgentSkillAssignmentsWithBody(ctx context.Context, resou
 	return c.Client.Do(req)
 }
 
-func (c *Client) ReplaceAgentSkillAssignments(ctx context.Context, resourceId IDParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewReplaceAgentSkillAssignmentsRequest(c.Server, resourceId, body)
+func (c *Client) ReplaceAgentSkillAssignments(ctx context.Context, agentId AgentPathParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceAgentSkillAssignmentsRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21023,8 +21069,8 @@ func (c *Client) ReplaceAgentSkillAssignments(ctx context.Context, resourceId ID
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentTools(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentToolsRequest(c.Server, resourceId, params)
+func (c *Client) GetAgentTools(ctx context.Context, agentId AgentPathParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentToolsRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21035,8 +21081,8 @@ func (c *Client) GetAgentTools(ctx context.Context, resourceId IDParam, params *
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListAgentTurns(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAgentTurnsRequest(c.Server, resourceId, params)
+func (c *Client) ListAgentTurns(ctx context.Context, agentId AgentPathParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAgentTurnsRequest(c.Server, agentId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -21047,8 +21093,8 @@ func (c *Client) ListAgentTurns(ctx context.Context, resourceId IDParam, params 
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateLocalAgentTurnWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateLocalAgentTurnRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) CreateLocalAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLocalAgentTurnRequestWithBody(c.Server, agentId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21059,8 +21105,8 @@ func (c *Client) CreateLocalAgentTurnWithBody(ctx context.Context, resourceId ID
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateLocalAgentTurn(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateLocalAgentTurnRequest(c.Server, resourceId, body)
+func (c *Client) CreateLocalAgentTurn(ctx context.Context, agentId AgentPathParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateLocalAgentTurnRequest(c.Server, agentId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21071,8 +21117,8 @@ func (c *Client) CreateLocalAgentTurn(ctx context.Context, resourceId IDParam, b
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetAgentTurnRequest(c.Server, resourceId, turnId)
+func (c *Client) GetAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentTurnRequest(c.Server, agentId, turnId)
 	if err != nil {
 		return nil, err
 	}
@@ -21083,8 +21129,8 @@ func (c *Client) GetAgentTurn(ctx context.Context, resourceId IDParam, turnId Ag
 	return c.Client.Do(req)
 }
 
-func (c *Client) AcceptAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAcceptAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) AcceptAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptAgentTurnRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21095,8 +21141,8 @@ func (c *Client) AcceptAgentTurnWithBody(ctx context.Context, resourceId IDParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) AcceptAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewAcceptAgentTurnRequest(c.Server, resourceId, turnId, body)
+func (c *Client) AcceptAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptAgentTurnRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21107,8 +21153,8 @@ func (c *Client) AcceptAgentTurn(ctx context.Context, resourceId IDParam, turnId
 	return c.Client.Do(req)
 }
 
-func (c *Client) CompleteAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCompleteAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) CompleteAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAgentTurnRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21119,8 +21165,8 @@ func (c *Client) CompleteAgentTurnWithBody(ctx context.Context, resourceId IDPar
 	return c.Client.Do(req)
 }
 
-func (c *Client) CompleteAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCompleteAgentTurnRequest(c.Server, resourceId, turnId, body)
+func (c *Client) CompleteAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAgentTurnRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21131,8 +21177,8 @@ func (c *Client) CompleteAgentTurn(ctx context.Context, resourceId IDParam, turn
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeclineAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeclineAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) DeclineAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineAgentTurnRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21143,8 +21189,8 @@ func (c *Client) DeclineAgentTurnWithBody(ctx context.Context, resourceId IDPara
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeclineAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeclineAgentTurnRequest(c.Server, resourceId, turnId, body)
+func (c *Client) DeclineAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeclineAgentTurnRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21155,8 +21201,8 @@ func (c *Client) DeclineAgentTurn(ctx context.Context, resourceId IDParam, turnI
 	return c.Client.Do(req)
 }
 
-func (c *Client) FailAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFailAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) FailAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFailAgentTurnRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21167,8 +21213,8 @@ func (c *Client) FailAgentTurnWithBody(ctx context.Context, resourceId IDParam, 
 	return c.Client.Do(req)
 }
 
-func (c *Client) FailAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewFailAgentTurnRequest(c.Server, resourceId, turnId, body)
+func (c *Client) FailAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFailAgentTurnRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21179,8 +21225,8 @@ func (c *Client) FailAgentTurn(ctx context.Context, resourceId IDParam, turnId A
 	return c.Client.Do(req)
 }
 
-func (c *Client) HoldAgentTurnWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewHoldAgentTurnRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) HoldAgentTurnWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHoldAgentTurnRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21191,8 +21237,8 @@ func (c *Client) HoldAgentTurnWithBody(ctx context.Context, resourceId IDParam, 
 	return c.Client.Do(req)
 }
 
-func (c *Client) HoldAgentTurn(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewHoldAgentTurnRequest(c.Server, resourceId, turnId, body)
+func (c *Client) HoldAgentTurn(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHoldAgentTurnRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21203,8 +21249,8 @@ func (c *Client) HoldAgentTurn(ctx context.Context, resourceId IDParam, turnId A
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpsertAgentTurnMessagesWithBody(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpsertAgentTurnMessagesRequestWithBody(c.Server, resourceId, turnId, contentType, body)
+func (c *Client) UpsertAgentTurnMessagesWithBody(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertAgentTurnMessagesRequestWithBody(c.Server, agentId, turnId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21215,56 +21261,8 @@ func (c *Client) UpsertAgentTurnMessagesWithBody(ctx context.Context, resourceId
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpsertAgentTurnMessages(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpsertAgentTurnMessagesRequest(c.Server, resourceId, turnId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListAPIKeys(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListAPIKeysRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAPIKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAPIKeyRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateAPIKey(ctx context.Context, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateAPIKeyRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteAPIKey(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteAPIKeyRequest(c.Server, resourceId)
+func (c *Client) UpsertAgentTurnMessages(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertAgentTurnMessagesRequest(c.Server, agentId, turnId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21323,18 +21321,6 @@ func (c *Client) GetArtifact(ctx context.Context, artifactId ArtifactIdParam, re
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListArtifactVersionsRequest(c.Server, artifactId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetArtifactContent(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetArtifactContentRequest(c.Server, artifactId)
 	if err != nil {
@@ -21359,8 +21345,8 @@ func (c *Client) CreateArtifactSignedUrl(ctx context.Context, artifactId Artifac
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListBillingUsageEvents(ctx context.Context, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBillingUsageEventsRequest(c.Server, params)
+func (c *Client) ListArtifactVersions(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListArtifactVersionsRequest(c.Server, artifactId)
 	if err != nil {
 		return nil, err
 	}
@@ -21409,6 +21395,18 @@ func (c *Client) ListCatalogEvents(ctx context.Context, reqEditors ...RequestEdi
 
 func (c *Client) ListCatalogModels(ctx context.Context, params *ListCatalogModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListCatalogModelsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListOrgPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListOrgPermissionsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -21899,8 +21897,8 @@ func (c *Client) CreateInteraction(ctx context.Context, body CreateInteractionJS
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetInteraction(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetInteractionRequest(c.Server, resourceId)
+func (c *Client) GetInteraction(ctx context.Context, interactionId InteractionPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInteractionRequest(c.Server, interactionId)
 	if err != nil {
 		return nil, err
 	}
@@ -21911,8 +21909,8 @@ func (c *Client) GetInteraction(ctx context.Context, resourceId IDParam, reqEdit
 	return c.Client.Do(req)
 }
 
-func (c *Client) CancelInteractionWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCancelInteractionRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) CancelInteractionWithBody(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelInteractionRequestWithBody(c.Server, interactionId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21923,8 +21921,8 @@ func (c *Client) CancelInteractionWithBody(ctx context.Context, resourceId IDPar
 	return c.Client.Do(req)
 }
 
-func (c *Client) CancelInteraction(ctx context.Context, resourceId IDParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCancelInteractionRequest(c.Server, resourceId, body)
+func (c *Client) CancelInteraction(ctx context.Context, interactionId InteractionPathParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelInteractionRequest(c.Server, interactionId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21935,8 +21933,8 @@ func (c *Client) CancelInteraction(ctx context.Context, resourceId IDParam, body
 	return c.Client.Do(req)
 }
 
-func (c *Client) RespondToInteractionWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRespondToInteractionRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) RespondToInteractionWithBody(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRespondToInteractionRequestWithBody(c.Server, interactionId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21947,8 +21945,8 @@ func (c *Client) RespondToInteractionWithBody(ctx context.Context, resourceId ID
 	return c.Client.Do(req)
 }
 
-func (c *Client) RespondToInteraction(ctx context.Context, resourceId IDParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewRespondToInteractionRequest(c.Server, resourceId, body)
+func (c *Client) RespondToInteraction(ctx context.Context, interactionId InteractionPathParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRespondToInteractionRequest(c.Server, interactionId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22223,6 +22221,54 @@ func (c *Client) MoveLibraryFolder(ctx context.Context, body MoveLibraryFolderJS
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoutineProposalRequest(c.Server, proposalId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveRoutineProposalWithBody(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveRoutineProposalRequestWithBody(c.Server, proposalId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ApproveRoutineProposal(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveRoutineProposalRequest(c.Server, proposalId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DismissRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDismissRoutineProposalRequest(c.Server, proposalId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ScheduleOrgDeletionWithBody(ctx context.Context, orgId OrgIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewScheduleOrgDeletionRequestWithBody(c.Server, orgId, contentType, body)
 	if err != nil {
@@ -22237,6 +22283,90 @@ func (c *Client) ScheduleOrgDeletionWithBody(ctx context.Context, orgId OrgIDPar
 
 func (c *Client) ScheduleOrgDeletion(ctx context.Context, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewScheduleOrgDeletionRequest(c.Server, orgId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListActionInvocations(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListActionInvocationsRequest(c.Server, orgId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetActionInvocation(ctx context.Context, orgId OrgPathParam, jobId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetActionInvocationRequest(c.Server, orgId, jobId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListAPIKeys(ctx context.Context, orgId OrgPathParam, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAPIKeysRequest(c.Server, orgId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateAPIKeyWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAPIKeyRequestWithBody(c.Server, orgId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateAPIKey(ctx context.Context, orgId OrgPathParam, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAPIKeyRequest(c.Server, orgId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteAPIKey(ctx context.Context, orgId OrgPathParam, apiKeyId APIKeyPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteAPIKeyRequest(c.Server, orgId, apiKeyId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListBillingUsageEvents(ctx context.Context, orgId OrgPathParam, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBillingUsageEventsRequest(c.Server, orgId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -22307,8 +22437,8 @@ func (c *Client) GetOrgDeletion(ctx context.Context, orgId OrgIDParam, reqEditor
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListOrgPermissions(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListOrgPermissionsRequest(c.Server)
+func (c *Client) ListPrincipals(ctx context.Context, orgId OrgPathParam, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPrincipalsRequest(c.Server, orgId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -22319,8 +22449,8 @@ func (c *Client) ListOrgPermissions(ctx context.Context, reqEditors ...RequestEd
 	return c.Client.Do(req)
 }
 
-func (c *Client) ListPrincipals(ctx context.Context, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListPrincipalsRequest(c.Server, params)
+func (c *Client) CreatePrincipalWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePrincipalRequestWithBody(c.Server, orgId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22331,8 +22461,8 @@ func (c *Client) ListPrincipals(ctx context.Context, params *ListPrincipalsParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreatePrincipalWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreatePrincipalRequestWithBody(c.Server, contentType, body)
+func (c *Client) CreatePrincipal(ctx context.Context, orgId OrgPathParam, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePrincipalRequest(c.Server, orgId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22343,8 +22473,8 @@ func (c *Client) CreatePrincipalWithBody(ctx context.Context, contentType string
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreatePrincipal(ctx context.Context, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreatePrincipalRequest(c.Server, body)
+func (c *Client) DeletePrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePrincipalRequest(c.Server, orgId, principalId)
 	if err != nil {
 		return nil, err
 	}
@@ -22355,8 +22485,8 @@ func (c *Client) CreatePrincipal(ctx context.Context, body CreatePrincipalJSONRe
 	return c.Client.Do(req)
 }
 
-func (c *Client) DeletePrincipal(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeletePrincipalRequest(c.Server, resourceId)
+func (c *Client) GetPrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPrincipalRequest(c.Server, orgId, principalId)
 	if err != nil {
 		return nil, err
 	}
@@ -22367,8 +22497,8 @@ func (c *Client) DeletePrincipal(ctx context.Context, resourceId IDParam, reqEdi
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetPrincipal(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetPrincipalRequest(c.Server, resourceId)
+func (c *Client) UpdatePrincipalWithBody(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePrincipalRequestWithBody(c.Server, orgId, principalId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22379,8 +22509,8 @@ func (c *Client) GetPrincipal(ctx context.Context, resourceId IDParam, reqEditor
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdatePrincipalWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdatePrincipalRequestWithBody(c.Server, resourceId, contentType, body)
+func (c *Client) UpdatePrincipal(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePrincipalRequest(c.Server, orgId, principalId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22391,8 +22521,140 @@ func (c *Client) UpdatePrincipalWithBody(ctx context.Context, resourceId IDParam
 	return c.Client.Do(req)
 }
 
-func (c *Client) UpdatePrincipal(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdatePrincipalRequest(c.Server, resourceId, body)
+func (c *Client) ListRoleAssignments(ctx context.Context, orgId OrgPathParam, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRoleAssignmentsRequest(c.Server, orgId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateRoleAssignmentWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleAssignmentRequestWithBody(c.Server, orgId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateRoleAssignment(ctx context.Context, orgId OrgPathParam, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleAssignmentRequest(c.Server, orgId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteRoleAssignment(ctx context.Context, orgId OrgPathParam, roleAssignmentId RoleAssignmentPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRoleAssignmentRequest(c.Server, orgId, roleAssignmentId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListRoles(ctx context.Context, orgId OrgPathParam, params *ListRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRolesRequest(c.Server, orgId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateRoleWithBody(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleRequestWithBody(c.Server, orgId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateRole(ctx context.Context, orgId OrgPathParam, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleRequest(c.Server, orgId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) DeleteRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRoleRequest(c.Server, orgId, roleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoleRequest(c.Server, orgId, roleId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateRoleWithBody(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRoleRequestWithBody(c.Server, orgId, roleId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpdateRole(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRoleRequest(c.Server, orgId, roleId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetArtifactStorageQuota(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetArtifactStorageQuotaRequest(c.Server, orgId)
 	if err != nil {
 		return nil, err
 	}
@@ -22429,138 +22691,6 @@ func (c *Client) GetProject(ctx context.Context, projectId ProjectID, reqEditors
 
 func (c *Client) SearchProject(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchProjectRequest(c.Server, projectId, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListRoleAssignments(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRoleAssignmentsRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateRoleAssignmentWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRoleAssignmentRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateRoleAssignment(ctx context.Context, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRoleAssignmentRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteRoleAssignment(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteRoleAssignmentRequest(c.Server, resourceId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListRoles(ctx context.Context, params *ListRolesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRolesRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateRoleWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRoleRequestWithBody(c.Server, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) CreateRole(ctx context.Context, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateRoleRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DeleteRole(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteRoleRequest(c.Server, resourceId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetRole(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetRoleRequest(c.Server, resourceId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateRoleWithBody(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateRoleRequestWithBody(c.Server, resourceId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateRole(ctx context.Context, resourceId IDParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateRoleRequest(c.Server, resourceId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -22621,78 +22751,6 @@ func (c *Client) PreviewRoutineFollowKeyWithBody(ctx context.Context, contentTyp
 
 func (c *Client) PreviewRoutineFollowKey(ctx context.Context, body PreviewRoutineFollowKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPreviewRoutineFollowKeyRequest(c.Server, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ListRoutineOccurrences(ctx context.Context, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListRoutineOccurrencesRequest(c.Server, params)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetRoutineOccurrence(ctx context.Context, occurrenceId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetRoutineOccurrenceRequest(c.Server, occurrenceId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) GetRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetRoutineProposalRequest(c.Server, proposalId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ApproveRoutineProposalWithBody(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewApproveRoutineProposalRequestWithBody(c.Server, proposalId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) ApproveRoutineProposal(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewApproveRoutineProposalRequest(c.Server, proposalId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) DismissRoutineProposal(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDismissRoutineProposalRequest(c.Server, proposalId)
 	if err != nil {
 		return nil, err
 	}
@@ -22775,6 +22833,30 @@ func (c *Client) ListRoutineChanges(ctx context.Context, routineId RoutineID, pa
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListRoutineOccurrences(ctx context.Context, routineId RoutineIDOrAny, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRoutineOccurrencesRequest(c.Server, routineId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetRoutineOccurrence(ctx context.Context, routineId RoutineIDOrAny, occurrenceId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRoutineOccurrenceRequest(c.Server, routineId, occurrenceId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) PauseRoutine(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPauseRoutineRequest(c.Server, routineId)
 	if err != nil {
@@ -22835,8 +22917,8 @@ func (c *Client) RemoveRoutinePrincipal(ctx context.Context, routineId RoutineID
 	return c.Client.Do(req)
 }
 
-func (c *Client) MarkRoutineRead(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMarkRoutineReadRequest(c.Server, routineId)
+func (c *Client) UpdateRoutineReadState(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRoutineReadStateRequest(c.Server, routineId)
 	if err != nil {
 		return nil, err
 	}
@@ -23183,8 +23265,8 @@ func (c *Client) CancelNudge(ctx context.Context, sessionId SessionIdParam, nudg
 	return c.Client.Do(req)
 }
 
-func (c *Client) MarkSessionRead(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMarkSessionReadRequest(c.Server, sessionId)
+func (c *Client) UpdateSessionReadState(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateSessionReadStateRequest(c.Server, sessionId)
 	if err != nil {
 		return nil, err
 	}
@@ -23291,18 +23373,6 @@ func (c *Client) CancelTurn(ctx context.Context, sessionId SessionIdParam, turnI
 	return c.Client.Do(req)
 }
 
-func (c *Client) GetArtifactStorageQuota(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetArtifactStorageQuotaRequest(c.Server)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) ListSkills(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListSkillsRequest(c.Server, params)
 	if err != nil {
@@ -23377,30 +23447,6 @@ func (c *Client) DeleteSkill(ctx context.Context, skillId string, reqEditors ...
 
 func (c *Client) GetSkill(ctx context.Context, skillId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetSkillRequest(c.Server, skillId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateSkillProjectWithBody(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateSkillProjectRequestWithBody(c.Server, skillId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpdateSkillProject(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateSkillProjectRequest(c.Server, skillId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23519,6 +23565,30 @@ func (c *Client) UpdateTable(ctx context.Context, tableId TableIDParam, body Upd
 	return c.Client.Do(req)
 }
 
+func (c *Client) CreateTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTableRowRequestWithBody(c.Server, tableId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateTableRow(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTableRowRequest(c.Server, tableId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) BulkCreateTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewBulkCreateTableRowsRequestWithBody(c.Server, tableId, contentType, body)
 	if err != nil {
@@ -23567,8 +23637,8 @@ func (c *Client) QueryTableRows(ctx context.Context, tableId TableIDParam, body 
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateTableRowRequestWithBody(c.Server, tableId, contentType, body)
+func (c *Client) SearchTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchTableRowsRequestWithBody(c.Server, tableId, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23579,8 +23649,32 @@ func (c *Client) CreateTableRowWithBody(ctx context.Context, tableId TableIDPara
 	return c.Client.Do(req)
 }
 
-func (c *Client) CreateTableRow(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateTableRowRequest(c.Server, tableId, body)
+func (c *Client) SearchTableRows(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchTableRowsRequest(c.Server, tableId, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpsertTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertTableRowRequestWithBody(c.Server, tableId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) UpsertTableRow(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpsertTableRowRequest(c.Server, tableId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23639,56 +23733,8 @@ func (c *Client) UpdateTableRow(ctx context.Context, tableId TableIDParam, rowId
 	return c.Client.Do(req)
 }
 
-func (c *Client) SearchTableRowsWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSearchTableRowsRequestWithBody(c.Server, tableId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) SearchTableRows(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewSearchTableRowsRequest(c.Server, tableId, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
 func (c *Client) GetTableStats(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetTableStatsRequest(c.Server, tableId)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpsertTableRowWithBody(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpsertTableRowRequestWithBody(c.Server, tableId, contentType, body)
-	if err != nil {
-		return nil, err
-	}
-	req = req.WithContext(ctx)
-	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
-		return nil, err
-	}
-	return c.Client.Do(req)
-}
-
-func (c *Client) UpsertTableRow(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpsertTableRowRequest(c.Server, tableId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -23793,310 +23839,6 @@ func (c *Client) OpenWorkerSocket(ctx context.Context, reqEditors ...RequestEdit
 		return nil, err
 	}
 	return c.Client.Do(req)
-}
-
-// NewListActionInvocationsRequest generates requests for ListActionInvocations
-func NewListActionInvocationsRequest(server string, params *ListActionInvocationsParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/action-invocations")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.JobId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "job_id", *params.JobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ProjectId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.OrgOnly != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org_only", *params.OrgOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ComputerId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "computer_id", *params.ComputerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ActionName != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action_name", *params.ActionName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ActionId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action_id", *params.ActionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Integration != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "integration", *params.Integration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.AgentId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agent_id", *params.AgentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.StartedAfter != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "started_after", *params.StartedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.StartedBefore != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "started_before", *params.StartedBefore, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.DefinitionScope != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "definition_scope", *params.DefinitionScope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.SecretVersion != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "secret_version", *params.SecretVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.DeliveryId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "delivery_id", *params.DeliveryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.CorrelationId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "correlation_id", *params.CorrelationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ConnectionId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "connection_id", *params.ConnectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Status != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.IncludeSystem != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_system", *params.IncludeSystem, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetActionInvocationRequest generates requests for GetActionInvocation
-func NewGetActionInvocationRequest(server string, jobId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/action-invocations/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
 }
 
 // NewCreateActionRequest calls the generic CreateAction builder with application/json body
@@ -24546,12 +24288,12 @@ func NewListDeletedAgentsRequest(server string, params *ListDeletedAgentsParams)
 }
 
 // NewDeleteAgentRequest generates requests for DeleteAgent
-func NewDeleteAgentRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewDeleteAgentRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24580,12 +24322,12 @@ func NewDeleteAgentRequest(server string, resourceId IDParam) (*http.Request, er
 }
 
 // NewGetAgentRequest generates requests for GetAgent
-func NewGetAgentRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewGetAgentRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24614,23 +24356,23 @@ func NewGetAgentRequest(server string, resourceId IDParam) (*http.Request, error
 }
 
 // NewUpdateAgentRequest calls the generic UpdateAgent builder with application/json body
-func NewUpdateAgentRequest(server string, resourceId IDParam, body UpdateAgentJSONRequestBody) (*http.Request, error) {
+func NewUpdateAgentRequest(server string, agentId AgentPathParam, body UpdateAgentJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpdateAgentRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewUpdateAgentRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewUpdateAgentRequestWithBody generates requests for UpdateAgent with any type of body
-func NewUpdateAgentRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateAgentRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24661,23 +24403,23 @@ func NewUpdateAgentRequestWithBody(server string, resourceId IDParam, contentTyp
 }
 
 // NewCopyAgentRequest calls the generic CopyAgent builder with application/json body
-func NewCopyAgentRequest(server string, resourceId IDParam, body CopyAgentJSONRequestBody) (*http.Request, error) {
+func NewCopyAgentRequest(server string, agentId AgentPathParam, body CopyAgentJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCopyAgentRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewCopyAgentRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewCopyAgentRequestWithBody generates requests for CopyAgent with any type of body
-func NewCopyAgentRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewCopyAgentRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24708,12 +24450,12 @@ func NewCopyAgentRequestWithBody(server string, resourceId IDParam, contentType 
 }
 
 // NewGetAgentInboxRequest generates requests for GetAgentInbox
-func NewGetAgentInboxRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewGetAgentInboxRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24742,12 +24484,12 @@ func NewGetAgentInboxRequest(server string, resourceId IDParam) (*http.Request, 
 }
 
 // NewProvisionAgentInboxRequest generates requests for ProvisionAgentInbox
-func NewProvisionAgentInboxRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewProvisionAgentInboxRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24776,12 +24518,12 @@ func NewProvisionAgentInboxRequest(server string, resourceId IDParam) (*http.Req
 }
 
 // NewListAgentInboxMessagesRequest generates requests for ListAgentInboxMessages
-func NewListAgentInboxMessagesRequest(server string, resourceId IDParam, params *ListAgentInboxMessagesParams) (*http.Request, error) {
+func NewListAgentInboxMessagesRequest(server string, agentId AgentPathParam, params *ListAgentInboxMessagesParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24921,12 +24663,12 @@ func NewListAgentInboxMessagesRequest(server string, resourceId IDParam, params 
 }
 
 // NewDeleteAgentInboxMessageRequest generates requests for DeleteAgentInboxMessage
-func NewDeleteAgentInboxMessageRequest(server string, resourceId IDParam, messageId string) (*http.Request, error) {
+func NewDeleteAgentInboxMessageRequest(server string, agentId AgentPathParam, messageId string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -24962,12 +24704,12 @@ func NewDeleteAgentInboxMessageRequest(server string, resourceId IDParam, messag
 }
 
 // NewGetAgentInboxMessageRequest generates requests for GetAgentInboxMessage
-func NewGetAgentInboxMessageRequest(server string, resourceId IDParam, messageId string) (*http.Request, error) {
+func NewGetAgentInboxMessageRequest(server string, agentId AgentPathParam, messageId string) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25003,23 +24745,23 @@ func NewGetAgentInboxMessageRequest(server string, resourceId IDParam, messageId
 }
 
 // NewUpdateAgentInboxMessageRequest calls the generic UpdateAgentInboxMessage builder with application/json body
-func NewUpdateAgentInboxMessageRequest(server string, resourceId IDParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody) (*http.Request, error) {
+func NewUpdateAgentInboxMessageRequest(server string, agentId AgentPathParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpdateAgentInboxMessageRequestWithBody(server, resourceId, messageId, "application/json", bodyReader)
+	return NewUpdateAgentInboxMessageRequestWithBody(server, agentId, messageId, "application/json", bodyReader)
 }
 
 // NewUpdateAgentInboxMessageRequestWithBody generates requests for UpdateAgentInboxMessage with any type of body
-func NewUpdateAgentInboxMessageRequestWithBody(server string, resourceId IDParam, messageId string, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateAgentInboxMessageRequestWithBody(server string, agentId AgentPathParam, messageId string, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25057,12 +24799,12 @@ func NewUpdateAgentInboxMessageRequestWithBody(server string, resourceId IDParam
 }
 
 // NewGetAgentInboxThreadRequest generates requests for GetAgentInboxThread
-func NewGetAgentInboxThreadRequest(server string, resourceId IDParam, threadKey string, params *GetAgentInboxThreadParams) (*http.Request, error) {
+func NewGetAgentInboxThreadRequest(server string, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25137,12 +24879,12 @@ func NewGetAgentInboxThreadRequest(server string, resourceId IDParam, threadKey 
 }
 
 // NewListAgentMembersRequest generates requests for ListAgentMembers
-func NewListAgentMembersRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewListAgentMembersRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25171,12 +24913,12 @@ func NewListAgentMembersRequest(server string, resourceId IDParam) (*http.Reques
 }
 
 // NewGetAgentMemoryRequest generates requests for GetAgentMemory
-func NewGetAgentMemoryRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewGetAgentMemoryRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25205,12 +24947,12 @@ func NewGetAgentMemoryRequest(server string, resourceId IDParam) (*http.Request,
 }
 
 // NewListAgentMemoryChangesRequest generates requests for ListAgentMemoryChanges
-func NewListAgentMemoryChangesRequest(server string, resourceId IDParam, params *ListAgentMemoryChangesParams) (*http.Request, error) {
+func NewListAgentMemoryChangesRequest(server string, agentId AgentPathParam, params *ListAgentMemoryChangesParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25278,12 +25020,12 @@ func NewListAgentMemoryChangesRequest(server string, resourceId IDParam, params 
 }
 
 // NewListAgentMemoryEntriesRequest generates requests for ListAgentMemoryEntries
-func NewListAgentMemoryEntriesRequest(server string, resourceId IDParam, params *ListAgentMemoryEntriesParams) (*http.Request, error) {
+func NewListAgentMemoryEntriesRequest(server string, agentId AgentPathParam, params *ListAgentMemoryEntriesParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25387,12 +25129,12 @@ func NewListAgentMemoryEntriesRequest(server string, resourceId IDParam, params 
 }
 
 // NewDeleteAgentMemoryEntryRequest generates requests for DeleteAgentMemoryEntry
-func NewDeleteAgentMemoryEntryRequest(server string, resourceId IDParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams) (*http.Request, error) {
+func NewDeleteAgentMemoryEntryRequest(server string, agentId AgentPathParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25455,23 +25197,23 @@ func NewDeleteAgentMemoryEntryRequest(server string, resourceId IDParam, memoryK
 }
 
 // NewSaveAgentMemoryEntryRequest calls the generic SaveAgentMemoryEntry builder with application/json body
-func NewSaveAgentMemoryEntryRequest(server string, resourceId IDParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody) (*http.Request, error) {
+func NewSaveAgentMemoryEntryRequest(server string, agentId AgentPathParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewSaveAgentMemoryEntryRequestWithBody(server, resourceId, memoryKey, "application/json", bodyReader)
+	return NewSaveAgentMemoryEntryRequestWithBody(server, agentId, memoryKey, "application/json", bodyReader)
 }
 
 // NewSaveAgentMemoryEntryRequestWithBody generates requests for SaveAgentMemoryEntry with any type of body
-func NewSaveAgentMemoryEntryRequestWithBody(server string, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewSaveAgentMemoryEntryRequestWithBody(server string, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25509,12 +25251,12 @@ func NewSaveAgentMemoryEntryRequestWithBody(server string, resourceId IDParam, m
 }
 
 // NewRevertAgentMemoryPromotionRequest generates requests for RevertAgentMemoryPromotion
-func NewRevertAgentMemoryPromotionRequest(server string, resourceId IDParam, memoryKey MemoryKeyParam) (*http.Request, error) {
+func NewRevertAgentMemoryPromotionRequest(server string, agentId AgentPathParam, memoryKey MemoryKeyParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25550,23 +25292,23 @@ func NewRevertAgentMemoryPromotionRequest(server string, resourceId IDParam, mem
 }
 
 // NewPromoteAgentMemoryEntryRequest calls the generic PromoteAgentMemoryEntry builder with application/json body
-func NewPromoteAgentMemoryEntryRequest(server string, resourceId IDParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody) (*http.Request, error) {
+func NewPromoteAgentMemoryEntryRequest(server string, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewPromoteAgentMemoryEntryRequestWithBody(server, resourceId, memoryKey, "application/json", bodyReader)
+	return NewPromoteAgentMemoryEntryRequestWithBody(server, agentId, memoryKey, "application/json", bodyReader)
 }
 
 // NewPromoteAgentMemoryEntryRequestWithBody generates requests for PromoteAgentMemoryEntry with any type of body
-func NewPromoteAgentMemoryEntryRequestWithBody(server string, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewPromoteAgentMemoryEntryRequestWithBody(server string, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25604,12 +25346,12 @@ func NewPromoteAgentMemoryEntryRequestWithBody(server string, resourceId IDParam
 }
 
 // NewListAgentMessagingBindingsRequest generates requests for ListAgentMessagingBindings
-func NewListAgentMessagingBindingsRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewListAgentMessagingBindingsRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25638,23 +25380,23 @@ func NewListAgentMessagingBindingsRequest(server string, resourceId IDParam) (*h
 }
 
 // NewSaveAgentMessagingBindingRequest calls the generic SaveAgentMessagingBinding builder with application/json body
-func NewSaveAgentMessagingBindingRequest(server string, resourceId IDParam, body SaveAgentMessagingBindingJSONRequestBody) (*http.Request, error) {
+func NewSaveAgentMessagingBindingRequest(server string, agentId AgentPathParam, body SaveAgentMessagingBindingJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewSaveAgentMessagingBindingRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewSaveAgentMessagingBindingRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewSaveAgentMessagingBindingRequestWithBody generates requests for SaveAgentMessagingBinding with any type of body
-func NewSaveAgentMessagingBindingRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewSaveAgentMessagingBindingRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25685,23 +25427,23 @@ func NewSaveAgentMessagingBindingRequestWithBody(server string, resourceId IDPar
 }
 
 // NewRestoreAgentRequest calls the generic RestoreAgent builder with application/json body
-func NewRestoreAgentRequest(server string, resourceId IDParam, body RestoreAgentJSONRequestBody) (*http.Request, error) {
+func NewRestoreAgentRequest(server string, agentId AgentPathParam, body RestoreAgentJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewRestoreAgentRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewRestoreAgentRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewRestoreAgentRequestWithBody generates requests for RestoreAgent with any type of body
-func NewRestoreAgentRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewRestoreAgentRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25732,12 +25474,12 @@ func NewRestoreAgentRequestWithBody(server string, resourceId IDParam, contentTy
 }
 
 // NewListAgentSkillAssignmentsRequest generates requests for ListAgentSkillAssignments
-func NewListAgentSkillAssignmentsRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewListAgentSkillAssignmentsRequest(server string, agentId AgentPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25747,7 +25489,7 @@ func NewListAgentSkillAssignmentsRequest(server string, resourceId IDParam) (*ht
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/agents/%s/skill-assignments", pathParam0)
+	operationPath := fmt.Sprintf("/v1/agents/%s/skills", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -25766,23 +25508,23 @@ func NewListAgentSkillAssignmentsRequest(server string, resourceId IDParam) (*ht
 }
 
 // NewReplaceAgentSkillAssignmentsRequest calls the generic ReplaceAgentSkillAssignments builder with application/json body
-func NewReplaceAgentSkillAssignmentsRequest(server string, resourceId IDParam, body ReplaceAgentSkillAssignmentsJSONRequestBody) (*http.Request, error) {
+func NewReplaceAgentSkillAssignmentsRequest(server string, agentId AgentPathParam, body ReplaceAgentSkillAssignmentsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewReplaceAgentSkillAssignmentsRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewReplaceAgentSkillAssignmentsRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewReplaceAgentSkillAssignmentsRequestWithBody generates requests for ReplaceAgentSkillAssignments with any type of body
-func NewReplaceAgentSkillAssignmentsRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewReplaceAgentSkillAssignmentsRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25792,7 +25534,7 @@ func NewReplaceAgentSkillAssignmentsRequestWithBody(server string, resourceId ID
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/agents/%s/skill-assignments", pathParam0)
+	operationPath := fmt.Sprintf("/v1/agents/%s/skills", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -25813,12 +25555,12 @@ func NewReplaceAgentSkillAssignmentsRequestWithBody(server string, resourceId ID
 }
 
 // NewGetAgentToolsRequest generates requests for GetAgentTools
-func NewGetAgentToolsRequest(server string, resourceId IDParam, params *GetAgentToolsParams) (*http.Request, error) {
+func NewGetAgentToolsRequest(server string, agentId AgentPathParam, params *GetAgentToolsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25886,12 +25628,12 @@ func NewGetAgentToolsRequest(server string, resourceId IDParam, params *GetAgent
 }
 
 // NewListAgentTurnsRequest generates requests for ListAgentTurns
-func NewListAgentTurnsRequest(server string, resourceId IDParam, params *ListAgentTurnsParams) (*http.Request, error) {
+func NewListAgentTurnsRequest(server string, agentId AgentPathParam, params *ListAgentTurnsParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -25971,23 +25713,23 @@ func NewListAgentTurnsRequest(server string, resourceId IDParam, params *ListAge
 }
 
 // NewCreateLocalAgentTurnRequest calls the generic CreateLocalAgentTurn builder with application/json body
-func NewCreateLocalAgentTurnRequest(server string, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewCreateLocalAgentTurnRequest(server string, agentId AgentPathParam, body CreateLocalAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateLocalAgentTurnRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewCreateLocalAgentTurnRequestWithBody(server, agentId, "application/json", bodyReader)
 }
 
 // NewCreateLocalAgentTurnRequestWithBody generates requests for CreateLocalAgentTurn with any type of body
-func NewCreateLocalAgentTurnRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreateLocalAgentTurnRequestWithBody(server string, agentId AgentPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26018,12 +25760,12 @@ func NewCreateLocalAgentTurnRequestWithBody(server string, resourceId IDParam, c
 }
 
 // NewGetAgentTurnRequest generates requests for GetAgentTurn
-func NewGetAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam) (*http.Request, error) {
+func NewGetAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26059,23 +25801,23 @@ func NewGetAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnI
 }
 
 // NewAcceptAgentTurnRequest calls the generic AcceptAgentTurn builder with application/json body
-func NewAcceptAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewAcceptAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewAcceptAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewAcceptAgentTurnRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewAcceptAgentTurnRequestWithBody generates requests for AcceptAgentTurn with any type of body
-func NewAcceptAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewAcceptAgentTurnRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26113,23 +25855,23 @@ func NewAcceptAgentTurnRequestWithBody(server string, resourceId IDParam, turnId
 }
 
 // NewCompleteAgentTurnRequest calls the generic CompleteAgentTurn builder with application/json body
-func NewCompleteAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewCompleteAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCompleteAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewCompleteAgentTurnRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewCompleteAgentTurnRequestWithBody generates requests for CompleteAgentTurn with any type of body
-func NewCompleteAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewCompleteAgentTurnRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26167,23 +25909,23 @@ func NewCompleteAgentTurnRequestWithBody(server string, resourceId IDParam, turn
 }
 
 // NewDeclineAgentTurnRequest calls the generic DeclineAgentTurn builder with application/json body
-func NewDeclineAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewDeclineAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewDeclineAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewDeclineAgentTurnRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewDeclineAgentTurnRequestWithBody generates requests for DeclineAgentTurn with any type of body
-func NewDeclineAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewDeclineAgentTurnRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26221,23 +25963,23 @@ func NewDeclineAgentTurnRequestWithBody(server string, resourceId IDParam, turnI
 }
 
 // NewFailAgentTurnRequest calls the generic FailAgentTurn builder with application/json body
-func NewFailAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewFailAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewFailAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewFailAgentTurnRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewFailAgentTurnRequestWithBody generates requests for FailAgentTurn with any type of body
-func NewFailAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewFailAgentTurnRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26275,23 +26017,23 @@ func NewFailAgentTurnRequestWithBody(server string, resourceId IDParam, turnId A
 }
 
 // NewHoldAgentTurnRequest calls the generic HoldAgentTurn builder with application/json body
-func NewHoldAgentTurnRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody) (*http.Request, error) {
+func NewHoldAgentTurnRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewHoldAgentTurnRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewHoldAgentTurnRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewHoldAgentTurnRequestWithBody generates requests for HoldAgentTurn with any type of body
-func NewHoldAgentTurnRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewHoldAgentTurnRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26329,23 +26071,23 @@ func NewHoldAgentTurnRequestWithBody(server string, resourceId IDParam, turnId A
 }
 
 // NewUpsertAgentTurnMessagesRequest calls the generic UpsertAgentTurnMessages builder with application/json body
-func NewUpsertAgentTurnMessagesRequest(server string, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody) (*http.Request, error) {
+func NewUpsertAgentTurnMessagesRequest(server string, agentId AgentPathParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpsertAgentTurnMessagesRequestWithBody(server, resourceId, turnId, "application/json", bodyReader)
+	return NewUpsertAgentTurnMessagesRequestWithBody(server, agentId, turnId, "application/json", bodyReader)
 }
 
 // NewUpsertAgentTurnMessagesRequestWithBody generates requests for UpsertAgentTurnMessages with any type of body
-func NewUpsertAgentTurnMessagesRequestWithBody(server string, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpsertAgentTurnMessagesRequestWithBody(server string, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "agent_id", agentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -26378,146 +26120,6 @@ func NewUpsertAgentTurnMessagesRequestWithBody(server string, resourceId IDParam
 	}
 
 	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListAPIKeysRequest generates requests for ListAPIKeys
-func NewListAPIKeysRequest(server string, params *ListAPIKeysParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/api-keys")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateAPIKeyRequest calls the generic CreateAPIKey builder with application/json body
-func NewCreateAPIKeyRequest(server string, body CreateAPIKeyJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateAPIKeyRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateAPIKeyRequestWithBody generates requests for CreateAPIKey with any type of body
-func NewCreateAPIKeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/api-keys")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteAPIKeyRequest generates requests for DeleteAPIKey
-func NewDeleteAPIKeyRequest(server string, resourceId IDParam) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/api-keys/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
 
 	return req, nil
 }
@@ -26819,40 +26421,6 @@ func NewGetArtifactRequest(server string, artifactId ArtifactIdParam) (*http.Req
 	return req, nil
 }
 
-// NewListArtifactVersionsRequest generates requests for ListArtifactVersions
-func NewListArtifactVersionsRequest(server string, artifactId ArtifactIdParam) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifact_id", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/artifacts/%s/artifact-versions", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewGetArtifactContentRequest generates requests for GetArtifactContent
 func NewGetArtifactContentRequest(server string, artifactId ArtifactIdParam) (*http.Request, error) {
 	var err error
@@ -26960,16 +26528,23 @@ func NewCreateArtifactSignedUrlRequest(server string, artifactId ArtifactIdParam
 	return req, nil
 }
 
-// NewListBillingUsageEventsRequest generates requests for ListBillingUsageEvents
-func NewListBillingUsageEventsRequest(server string, params *ListBillingUsageEventsParams) (*http.Request, error) {
+// NewListArtifactVersionsRequest generates requests for ListArtifactVersions
+func NewListArtifactVersionsRequest(server string, artifactId ArtifactIdParam) (*http.Request, error) {
 	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "artifact_id", artifactId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/billing/usage-events")
+	operationPath := fmt.Sprintf("/v1/artifacts/%s/versions", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -26977,153 +26552,6 @@ func NewListBillingUsageEventsRequest(server string, params *ListBillingUsageEve
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.PeriodStart != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "period_start", *params.PeriodStart, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.RecordedAfter != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "recorded_after", *params.RecordedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Counter != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counter", *params.Counter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.SourceType != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "source_type", *params.SourceType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.SourceId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "source_id", *params.SourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.JobId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "job_id", *params.JobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ApiKeyId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "api_key_id", *params.ApiKeyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ChargedOnly != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "charged_only", *params.ChargedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ProjectId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -27293,6 +26721,33 @@ func NewListCatalogModelsRequest(server string, params *ListCatalogModelsParams)
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
 		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListOrgPermissionsRequest generates requests for ListOrgPermissions
+func NewListOrgPermissionsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/catalog/permissions")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -28766,12 +28221,12 @@ func NewCreateInteractionRequestWithBody(server string, contentType string, body
 }
 
 // NewGetInteractionRequest generates requests for GetInteraction
-func NewGetInteractionRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewGetInteractionRequest(server string, interactionId InteractionPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interaction_id", interactionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -28800,23 +28255,23 @@ func NewGetInteractionRequest(server string, resourceId IDParam) (*http.Request,
 }
 
 // NewCancelInteractionRequest calls the generic CancelInteraction builder with application/json body
-func NewCancelInteractionRequest(server string, resourceId IDParam, body CancelInteractionJSONRequestBody) (*http.Request, error) {
+func NewCancelInteractionRequest(server string, interactionId InteractionPathParam, body CancelInteractionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCancelInteractionRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewCancelInteractionRequestWithBody(server, interactionId, "application/json", bodyReader)
 }
 
 // NewCancelInteractionRequestWithBody generates requests for CancelInteraction with any type of body
-func NewCancelInteractionRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewCancelInteractionRequestWithBody(server string, interactionId InteractionPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interaction_id", interactionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -28847,23 +28302,23 @@ func NewCancelInteractionRequestWithBody(server string, resourceId IDParam, cont
 }
 
 // NewRespondToInteractionRequest calls the generic RespondToInteraction builder with application/json body
-func NewRespondToInteractionRequest(server string, resourceId IDParam, body RespondToInteractionJSONRequestBody) (*http.Request, error) {
+func NewRespondToInteractionRequest(server string, interactionId InteractionPathParam, body RespondToInteractionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewRespondToInteractionRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewRespondToInteractionRequestWithBody(server, interactionId, "application/json", bodyReader)
 }
 
 // NewRespondToInteractionRequestWithBody generates requests for RespondToInteraction with any type of body
-func NewRespondToInteractionRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewRespondToInteractionRequestWithBody(server string, interactionId InteractionPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "interaction_id", interactionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -29736,6 +29191,121 @@ func NewMoveLibraryFolderRequestWithBody(server string, contentType string, body
 	return req, nil
 }
 
+// NewGetRoutineProposalRequest generates requests for GetRoutineProposal
+func NewGetRoutineProposalRequest(server string, proposalId RoutineProposalID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/routine-proposals/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApproveRoutineProposalRequest calls the generic ApproveRoutineProposal builder with application/json body
+func NewApproveRoutineProposalRequest(server string, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveRoutineProposalRequestWithBody(server, proposalId, "application/json", bodyReader)
+}
+
+// NewApproveRoutineProposalRequestWithBody generates requests for ApproveRoutineProposal with any type of body
+func NewApproveRoutineProposalRequestWithBody(server string, proposalId RoutineProposalID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/routine-proposals/%s/approve", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDismissRoutineProposalRequest generates requests for DismissRoutineProposal
+func NewDismissRoutineProposalRequest(server string, proposalId RoutineProposalID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/me/routine-proposals/%s/dismiss", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewScheduleOrgDeletionRequest calls the generic ScheduleOrgDeletion builder with application/json body
 func NewScheduleOrgDeletionRequest(server string, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -29779,6 +29349,666 @@ func NewScheduleOrgDeletionRequestWithBody(server string, orgId OrgIDParam, cont
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListActionInvocationsRequest generates requests for ListActionInvocations
+func NewListActionInvocationsRequest(server string, orgId OrgPathParam, params *ListActionInvocationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/action-invocations", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.JobId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "job_id", *params.JobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OrgOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "org_only", *params.OrgOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ComputerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "computer_id", *params.ComputerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActionName != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action_name", *params.ActionName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action_id", *params.ActionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Integration != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "integration", *params.Integration, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.AgentId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agent_id", *params.AgentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartedAfter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "started_after", *params.StartedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.StartedBefore != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "started_before", *params.StartedBefore, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DefinitionScope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "definition_scope", *params.DefinitionScope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SecretVersion != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "secret_version", *params.SecretVersion, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DeliveryId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "delivery_id", *params.DeliveryId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.CorrelationId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "correlation_id", *params.CorrelationId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ConnectionId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "connection_id", *params.ConnectionId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.IncludeSystem != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "include_system", *params.IncludeSystem, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetActionInvocationRequest generates requests for GetActionInvocation
+func NewGetActionInvocationRequest(server string, orgId OrgPathParam, jobId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "job_id", jobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/action-invocations/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAPIKeysRequest generates requests for ListAPIKeys
+func NewListAPIKeysRequest(server string, orgId OrgPathParam, params *ListAPIKeysParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/api-keys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAPIKeyRequest calls the generic CreateAPIKey builder with application/json body
+func NewCreateAPIKeyRequest(server string, orgId OrgPathParam, body CreateAPIKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAPIKeyRequestWithBody(server, orgId, "application/json", bodyReader)
+}
+
+// NewCreateAPIKeyRequestWithBody generates requests for CreateAPIKey with any type of body
+func NewCreateAPIKeyRequestWithBody(server string, orgId OrgPathParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/api-keys", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteAPIKeyRequest generates requests for DeleteAPIKey
+func NewDeleteAPIKeyRequest(server string, orgId OrgPathParam, apiKeyId APIKeyPathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "api_key_id", apiKeyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/api-keys/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBillingUsageEventsRequest generates requests for ListBillingUsageEvents
+func NewListBillingUsageEventsRequest(server string, orgId OrgPathParam, params *ListBillingUsageEventsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/billing/usage-events", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PeriodStart != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "period_start", *params.PeriodStart, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RecordedAfter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "recorded_after", *params.RecordedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Counter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "counter", *params.Counter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SourceType != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "source_type", *params.SourceType, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SourceId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "source_id", *params.SourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.JobId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "job_id", *params.JobId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ApiKeyId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "api_key_id", *params.ApiKeyId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ChargedOnly != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "charged_only", *params.ChargedOnly, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -29932,43 +30162,23 @@ func NewGetOrgDeletionRequest(server string, orgId OrgIDParam) (*http.Request, e
 	return req, nil
 }
 
-// NewListOrgPermissionsRequest generates requests for ListOrgPermissions
-func NewListOrgPermissionsRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/permissions")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListPrincipalsRequest generates requests for ListPrincipals
-func NewListPrincipalsRequest(server string, params *ListPrincipalsParams) (*http.Request, error) {
+func NewListPrincipalsRequest(server string, orgId OrgPathParam, params *ListPrincipalsParams) (*http.Request, error) {
 	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/principals")
+	operationPath := fmt.Sprintf("/v1/orgs/%s/principals", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30038,26 +30248,33 @@ func NewListPrincipalsRequest(server string, params *ListPrincipalsParams) (*htt
 }
 
 // NewCreatePrincipalRequest calls the generic CreatePrincipal builder with application/json body
-func NewCreatePrincipalRequest(server string, body CreatePrincipalJSONRequestBody) (*http.Request, error) {
+func NewCreatePrincipalRequest(server string, orgId OrgPathParam, body CreatePrincipalJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreatePrincipalRequestWithBody(server, "application/json", bodyReader)
+	return NewCreatePrincipalRequestWithBody(server, orgId, "application/json", bodyReader)
 }
 
 // NewCreatePrincipalRequestWithBody generates requests for CreatePrincipal with any type of body
-func NewCreatePrincipalRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreatePrincipalRequestWithBody(server string, orgId OrgPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
 
 	serverURL, err := url.Parse(server)
 	if err != nil {
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/principals")
+	operationPath := fmt.Sprintf("/v1/orgs/%s/principals", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30078,12 +30295,19 @@ func NewCreatePrincipalRequestWithBody(server string, contentType string, body i
 }
 
 // NewDeletePrincipalRequest generates requests for DeletePrincipal
-func NewDeletePrincipalRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewDeletePrincipalRequest(server string, orgId OrgPathParam, principalId PrincipalPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "principal_id", principalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -30093,7 +30317,7 @@ func NewDeletePrincipalRequest(server string, resourceId IDParam) (*http.Request
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/principals/%s", pathParam0)
+	operationPath := fmt.Sprintf("/v1/orgs/%s/principals/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30112,12 +30336,19 @@ func NewDeletePrincipalRequest(server string, resourceId IDParam) (*http.Request
 }
 
 // NewGetPrincipalRequest generates requests for GetPrincipal
-func NewGetPrincipalRequest(server string, resourceId IDParam) (*http.Request, error) {
+func NewGetPrincipalRequest(server string, orgId OrgPathParam, principalId PrincipalPathParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "principal_id", principalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -30127,7 +30358,7 @@ func NewGetPrincipalRequest(server string, resourceId IDParam) (*http.Request, e
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/principals/%s", pathParam0)
+	operationPath := fmt.Sprintf("/v1/orgs/%s/principals/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30146,23 +30377,30 @@ func NewGetPrincipalRequest(server string, resourceId IDParam) (*http.Request, e
 }
 
 // NewUpdatePrincipalRequest calls the generic UpdatePrincipal builder with application/json body
-func NewUpdatePrincipalRequest(server string, resourceId IDParam, body UpdatePrincipalJSONRequestBody) (*http.Request, error) {
+func NewUpdatePrincipalRequest(server string, orgId OrgPathParam, principalId PrincipalPathParam, body UpdatePrincipalJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpdatePrincipalRequestWithBody(server, resourceId, "application/json", bodyReader)
+	return NewUpdatePrincipalRequestWithBody(server, orgId, principalId, "application/json", bodyReader)
 }
 
 // NewUpdatePrincipalRequestWithBody generates requests for UpdatePrincipal with any type of body
-func NewUpdatePrincipalRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdatePrincipalRequestWithBody(server string, orgId OrgPathParam, principalId PrincipalPathParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
 
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "principal_id", principalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
 	if err != nil {
 		return nil, err
 	}
@@ -30172,7 +30410,7 @@ func NewUpdatePrincipalRequestWithBody(server string, resourceId IDParam, conten
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/principals/%s", pathParam0)
+	operationPath := fmt.Sprintf("/v1/orgs/%s/principals/%s", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -30188,6 +30426,457 @@ func NewUpdatePrincipalRequestWithBody(server string, resourceId IDParam, conten
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListRoleAssignmentsRequest generates requests for ListRoleAssignments
+func NewListRoleAssignmentsRequest(server string, orgId OrgPathParam, params *ListRoleAssignmentsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/role-assignments", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.PrincipalId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principal_id", *params.PrincipalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RoleId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "role_id", *params.RoleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateRoleAssignmentRequest calls the generic CreateRoleAssignment builder with application/json body
+func NewCreateRoleAssignmentRequest(server string, orgId OrgPathParam, body CreateRoleAssignmentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateRoleAssignmentRequestWithBody(server, orgId, "application/json", bodyReader)
+}
+
+// NewCreateRoleAssignmentRequestWithBody generates requests for CreateRoleAssignment with any type of body
+func NewCreateRoleAssignmentRequestWithBody(server string, orgId OrgPathParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/role-assignments", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteRoleAssignmentRequest generates requests for DeleteRoleAssignment
+func NewDeleteRoleAssignmentRequest(server string, orgId OrgPathParam, roleAssignmentId RoleAssignmentPathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_assignment_id", roleAssignmentId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/role-assignments/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRolesRequest generates requests for ListRoles
+func NewListRolesRequest(server string, orgId OrgPathParam, params *ListRolesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/roles", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateRoleRequest calls the generic CreateRole builder with application/json body
+func NewCreateRoleRequest(server string, orgId OrgPathParam, body CreateRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateRoleRequestWithBody(server, orgId, "application/json", bodyReader)
+}
+
+// NewCreateRoleRequestWithBody generates requests for CreateRole with any type of body
+func NewCreateRoleRequestWithBody(server string, orgId OrgPathParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/roles", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteRoleRequest generates requests for DeleteRole
+func NewDeleteRoleRequest(server string, orgId OrgPathParam, roleId RolePathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_id", roleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRoleRequest generates requests for GetRole
+func NewGetRoleRequest(server string, orgId OrgPathParam, roleId RolePathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_id", roleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateRoleRequest calls the generic UpdateRole builder with application/json body
+func NewUpdateRoleRequest(server string, orgId OrgPathParam, roleId RolePathParam, body UpdateRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateRoleRequestWithBody(server, orgId, roleId, "application/json", bodyReader)
+}
+
+// NewUpdateRoleRequestWithBody generates requests for UpdateRole with any type of body
+func NewUpdateRoleRequestWithBody(server string, orgId OrgPathParam, roleId RolePathParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "role_id", roleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/roles/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetArtifactStorageQuotaRequest generates requests for GetArtifactStorageQuota
+func NewGetArtifactStorageQuotaRequest(server string, orgId OrgPathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s/storage-quota", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -30393,367 +31082,6 @@ func NewSearchProjectRequest(server string, projectId ProjectID, params *SearchP
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewListRoleAssignmentsRequest generates requests for ListRoleAssignments
-func NewListRoleAssignmentsRequest(server string, params *ListRoleAssignmentsParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/role-assignments")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.PrincipalId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principal_id", *params.PrincipalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.RoleId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "role_id", *params.RoleId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateRoleAssignmentRequest calls the generic CreateRoleAssignment builder with application/json body
-func NewCreateRoleAssignmentRequest(server string, body CreateRoleAssignmentJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateRoleAssignmentRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateRoleAssignmentRequestWithBody generates requests for CreateRoleAssignment with any type of body
-func NewCreateRoleAssignmentRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/role-assignments")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteRoleAssignmentRequest generates requests for DeleteRoleAssignment
-func NewDeleteRoleAssignmentRequest(server string, resourceId IDParam) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/role-assignments/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewListRolesRequest generates requests for ListRoles
-func NewListRolesRequest(server string, params *ListRolesParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/roles")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewCreateRoleRequest calls the generic CreateRole builder with application/json body
-func NewCreateRoleRequest(server string, body CreateRoleJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewCreateRoleRequestWithBody(server, "application/json", bodyReader)
-}
-
-// NewCreateRoleRequestWithBody generates requests for CreateRole with any type of body
-func NewCreateRoleRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/roles")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDeleteRoleRequest generates requests for DeleteRole
-func NewDeleteRoleRequest(server string, resourceId IDParam) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/roles/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetRoleRequest generates requests for GetRole
-func NewGetRoleRequest(server string, resourceId IDParam) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/roles/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewUpdateRoleRequest calls the generic UpdateRole builder with application/json body
-func NewUpdateRoleRequest(server string, resourceId IDParam, body UpdateRoleJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateRoleRequestWithBody(server, resourceId, "application/json", bodyReader)
-}
-
-// NewUpdateRoleRequestWithBody generates requests for UpdateRole with any type of body
-func NewUpdateRoleRequestWithBody(server string, resourceId IDParam, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "resource_id", resourceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/roles/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -30972,305 +31300,6 @@ func NewPreviewRoutineFollowKeyRequestWithBody(server string, contentType string
 	}
 
 	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewListRoutineOccurrencesRequest generates requests for ListRoutineOccurrences
-func NewListRoutineOccurrencesRequest(server string, params *ListRoutineOccurrencesParams) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/routines/occurrences")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	if params != nil {
-		// queryValues collects non-styled parameters (passthrough, JSON)
-		// that are safe to round-trip through url.Values.Encode().
-		queryValues := queryURL.Query()
-		// rawQueryFragments collects pre-encoded query fragments from
-		// styled parameters, preserving literal commas as delimiters
-		// per the OpenAPI spec (e.g. "color=blue,black,brown").
-		var rawQueryFragments []string
-
-		if params.ThreadKey != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread_key", *params.ThreadKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.RoutineId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "routine_id", *params.RoutineId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.OwnerId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id", *params.OwnerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.ProjectId != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Status != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Since != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Until != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Limit != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if params.Cursor != nil {
-
-			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
-				return nil, err
-			} else {
-				for _, qp := range strings.Split(queryFrag, "&") {
-					rawQueryFragments = append(rawQueryFragments, qp)
-				}
-			}
-
-		}
-
-		if encoded := queryValues.Encode(); encoded != "" {
-			rawQueryFragments = append(rawQueryFragments, encoded)
-		}
-		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetRoutineOccurrenceRequest generates requests for GetRoutineOccurrence
-func NewGetRoutineOccurrenceRequest(server string, occurrenceId string) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "occurrence_id", occurrenceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/routines/occurrences/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewGetRoutineProposalRequest generates requests for GetRoutineProposal
-func NewGetRoutineProposalRequest(server string, proposalId RoutineProposalID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/routines/proposals/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
-// NewApproveRoutineProposalRequest calls the generic ApproveRoutineProposal builder with application/json body
-func NewApproveRoutineProposalRequest(server string, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewApproveRoutineProposalRequestWithBody(server, proposalId, "application/json", bodyReader)
-}
-
-// NewApproveRoutineProposalRequestWithBody generates requests for ApproveRoutineProposal with any type of body
-func NewApproveRoutineProposalRequestWithBody(server string, proposalId RoutineProposalID, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/routines/proposals/%s/approve", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
-// NewDismissRoutineProposalRequest generates requests for DismissRoutineProposal
-func NewDismissRoutineProposalRequest(server string, proposalId RoutineProposalID) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "proposal_id", proposalId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/routines/proposals/%s/dismiss", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
 
 	return req, nil
 }
@@ -31497,6 +31526,192 @@ func NewListRoutineChangesRequest(server string, routineId RoutineID, params *Li
 	return req, nil
 }
 
+// NewListRoutineOccurrencesRequest generates requests for ListRoutineOccurrences
+func NewListRoutineOccurrencesRequest(server string, routineId RoutineIDOrAny, params *ListRoutineOccurrencesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "routine_id", routineId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/routines/%s/occurrences", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ThreadKey != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "thread_key", *params.ThreadKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.OwnerId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "owner_id", *params.OwnerId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Since != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "since", *params.Since, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Until != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "until", *params.Until, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRoutineOccurrenceRequest generates requests for GetRoutineOccurrence
+func NewGetRoutineOccurrenceRequest(server string, routineId RoutineIDOrAny, occurrenceId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "routine_id", routineId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "occurrence_id", occurrenceId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/routines/%s/occurrences/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewPauseRoutineRequest generates requests for PauseRoutine
 func NewPauseRoutineRequest(server string, routineId RoutineID) (*http.Request, error) {
 	var err error
@@ -31680,8 +31895,8 @@ func NewRemoveRoutinePrincipalRequest(server string, routineId RoutineID, princi
 	return req, nil
 }
 
-// NewMarkRoutineReadRequest generates requests for MarkRoutineRead
-func NewMarkRoutineReadRequest(server string, routineId RoutineID) (*http.Request, error) {
+// NewUpdateRoutineReadStateRequest generates requests for UpdateRoutineReadState
+func NewUpdateRoutineReadStateRequest(server string, routineId RoutineID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -31696,7 +31911,7 @@ func NewMarkRoutineReadRequest(server string, routineId RoutineID) (*http.Reques
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/routines/%s/read-mark", pathParam0)
+	operationPath := fmt.Sprintf("/v1/routines/%s/read-state", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -31706,7 +31921,7 @@ func NewMarkRoutineReadRequest(server string, routineId RoutineID) (*http.Reques
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -32678,7 +32893,7 @@ func NewStopSessionEventSubscriptionsRequest(server string, sessionId SessionIdP
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/sessions/%s/event-subscriptions/stop", pathParam0)
+	operationPath := fmt.Sprintf("/v1/sessions/%s/event-subscriptions/cancel", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -32719,7 +32934,7 @@ func NewUnsubscribeSessionEventSubscriptionRequest(server string, sessionId Sess
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/sessions/%s/event-subscriptions/%s/unsubscribe", pathParam0, pathParam1)
+	operationPath := fmt.Sprintf("/v1/sessions/%s/event-subscriptions/%s/cancel", pathParam0, pathParam1)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -33084,8 +33299,8 @@ func NewCancelNudgeRequest(server string, sessionId SessionIdParam, nudgeId Nudg
 	return req, nil
 }
 
-// NewMarkSessionReadRequest generates requests for MarkSessionRead
-func NewMarkSessionReadRequest(server string, sessionId SessionIdParam) (*http.Request, error) {
+// NewUpdateSessionReadStateRequest generates requests for UpdateSessionReadState
+func NewUpdateSessionReadStateRequest(server string, sessionId SessionIdParam) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -33100,7 +33315,7 @@ func NewMarkSessionReadRequest(server string, sessionId SessionIdParam) (*http.R
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/sessions/%s/read-mark", pathParam0)
+	operationPath := fmt.Sprintf("/v1/sessions/%s/read-state", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -33110,7 +33325,7 @@ func NewMarkSessionReadRequest(server string, sessionId SessionIdParam) (*http.R
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -33558,33 +33773,6 @@ func NewCancelTurnRequest(server string, sessionId SessionIdParam, turnId TurnId
 	return req, nil
 }
 
-// NewGetArtifactStorageQuotaRequest generates requests for GetArtifactStorageQuota
-func NewGetArtifactStorageQuotaRequest(server string) (*http.Request, error) {
-	var err error
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/settings/artifact-storage/quota")
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
-	if err != nil {
-		return nil, err
-	}
-
-	return req, nil
-}
-
 // NewListSkillsRequest generates requests for ListSkills
 func NewListSkillsRequest(server string, params *ListSkillsParams) (*http.Request, error) {
 	var err error
@@ -33811,53 +33999,6 @@ func NewGetSkillRequest(server string, skillId string) (*http.Request, error) {
 	return req, nil
 }
 
-// NewUpdateSkillProjectRequest calls the generic UpdateSkillProject builder with application/json body
-func NewUpdateSkillProjectRequest(server string, skillId string, body UpdateSkillProjectJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpdateSkillProjectRequestWithBody(server, skillId, "application/json", bodyReader)
-}
-
-// NewUpdateSkillProjectRequestWithBody generates requests for UpdateSkillProject with any type of body
-func NewUpdateSkillProjectRequestWithBody(server string, skillId string, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "skill_id", skillId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/skills/%s", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewUpdateSkillRequest calls the generic UpdateSkill builder with application/json body
 func NewUpdateSkillRequest(server string, skillId string, body UpdateSkillJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -33895,7 +34036,7 @@ func NewUpdateSkillRequestWithBody(server string, skillId string, contentType st
 		return nil, err
 	}
 
-	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -34150,6 +34291,53 @@ func NewUpdateTableRequestWithBody(server string, tableId TableIDParam, contentT
 	return req, nil
 }
 
+// NewCreateTableRowRequest calls the generic CreateTableRow builder with application/json body
+func NewCreateTableRowRequest(server string, tableId TableIDParam, body CreateTableRowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTableRowRequestWithBody(server, tableId, "application/json", bodyReader)
+}
+
+// NewCreateTableRowRequestWithBody generates requests for CreateTableRow with any type of body
+func NewCreateTableRowRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "table_id", tableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/tables/%s/rows", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewBulkCreateTableRowsRequest calls the generic BulkCreateTableRows builder with application/json body
 func NewBulkCreateTableRowsRequest(server string, tableId TableIDParam, body BulkCreateTableRowsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -34177,7 +34365,7 @@ func NewBulkCreateTableRowsRequestWithBody(server string, tableId TableIDParam, 
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/tables/%s/bulk", pathParam0)
+	operationPath := fmt.Sprintf("/v1/tables/%s/rows/bulk", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -34224,7 +34412,7 @@ func NewQueryTableRowsRequestWithBody(server string, tableId TableIDParam, conte
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/tables/%s/query", pathParam0)
+	operationPath := fmt.Sprintf("/v1/tables/%s/rows/query", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -34244,19 +34432,19 @@ func NewQueryTableRowsRequestWithBody(server string, tableId TableIDParam, conte
 	return req, nil
 }
 
-// NewCreateTableRowRequest calls the generic CreateTableRow builder with application/json body
-func NewCreateTableRowRequest(server string, tableId TableIDParam, body CreateTableRowJSONRequestBody) (*http.Request, error) {
+// NewSearchTableRowsRequest calls the generic SearchTableRows builder with application/json body
+func NewSearchTableRowsRequest(server string, tableId TableIDParam, body SearchTableRowsJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateTableRowRequestWithBody(server, tableId, "application/json", bodyReader)
+	return NewSearchTableRowsRequestWithBody(server, tableId, "application/json", bodyReader)
 }
 
-// NewCreateTableRowRequestWithBody generates requests for CreateTableRow with any type of body
-func NewCreateTableRowRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
+// NewSearchTableRowsRequestWithBody generates requests for SearchTableRows with any type of body
+func NewSearchTableRowsRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -34271,7 +34459,54 @@ func NewCreateTableRowRequestWithBody(server string, tableId TableIDParam, conte
 		return nil, err
 	}
 
-	operationPath := fmt.Sprintf("/v1/tables/%s/rows", pathParam0)
+	operationPath := fmt.Sprintf("/v1/tables/%s/rows/search", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUpsertTableRowRequest calls the generic UpsertTableRow builder with application/json body
+func NewUpsertTableRowRequest(server string, tableId TableIDParam, body UpsertTableRowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpsertTableRowRequestWithBody(server, tableId, "application/json", bodyReader)
+}
+
+// NewUpsertTableRowRequestWithBody generates requests for UpsertTableRow with any type of body
+func NewUpsertTableRowRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "table_id", tableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/tables/%s/rows/upsert", pathParam0)
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -34427,53 +34662,6 @@ func NewUpdateTableRowRequestWithBody(server string, tableId TableIDParam, rowId
 	return req, nil
 }
 
-// NewSearchTableRowsRequest calls the generic SearchTableRows builder with application/json body
-func NewSearchTableRowsRequest(server string, tableId TableIDParam, body SearchTableRowsJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewSearchTableRowsRequestWithBody(server, tableId, "application/json", bodyReader)
-}
-
-// NewSearchTableRowsRequestWithBody generates requests for SearchTableRows with any type of body
-func NewSearchTableRowsRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "table_id", tableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/tables/%s/search", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
-
-	return req, nil
-}
-
 // NewGetTableStatsRequest generates requests for GetTableStats
 func NewGetTableStatsRequest(server string, tableId TableIDParam) (*http.Request, error) {
 	var err error
@@ -34504,53 +34692,6 @@ func NewGetTableStatsRequest(server string, tableId TableIDParam) (*http.Request
 	if err != nil {
 		return nil, err
 	}
-
-	return req, nil
-}
-
-// NewUpsertTableRowRequest calls the generic UpsertTableRow builder with application/json body
-func NewUpsertTableRowRequest(server string, tableId TableIDParam, body UpsertTableRowJSONRequestBody) (*http.Request, error) {
-	var bodyReader io.Reader
-	buf, err := json.Marshal(body)
-	if err != nil {
-		return nil, err
-	}
-	bodyReader = bytes.NewReader(buf)
-	return NewUpsertTableRowRequestWithBody(server, tableId, "application/json", bodyReader)
-}
-
-// NewUpsertTableRowRequestWithBody generates requests for UpsertTableRow with any type of body
-func NewUpsertTableRowRequestWithBody(server string, tableId TableIDParam, contentType string, body io.Reader) (*http.Request, error) {
-	var err error
-
-	var pathParam0 string
-
-	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "table_id", tableId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
-	if err != nil {
-		return nil, err
-	}
-
-	serverURL, err := url.Parse(server)
-	if err != nil {
-		return nil, err
-	}
-
-	operationPath := fmt.Sprintf("/v1/tables/%s/upsert", pathParam0)
-	if operationPath[0] == '/' {
-		operationPath = "." + operationPath
-	}
-
-	queryURL, err := serverURL.Parse(operationPath)
-	if err != nil {
-		return nil, err
-	}
-
-	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
-	if err != nil {
-		return nil, err
-	}
-
-	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -34842,12 +34983,6 @@ func WithBaseURL(baseURL string) ClientOption {
 
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
-	// ListActionInvocationsWithResponse request
-	ListActionInvocationsWithResponse(ctx context.Context, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error)
-
-	// GetActionInvocationWithResponse request
-	GetActionInvocationWithResponse(ctx context.Context, jobId string, reqEditors ...RequestEditorFn) (*GetActionInvocationResponse, error)
-
 	// CreateActionWithBodyWithResponse request with any body
 	CreateActionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateActionResponse, error)
 
@@ -34881,147 +35016,136 @@ type ClientWithResponsesInterface interface {
 	ListDeletedAgentsWithResponse(ctx context.Context, params *ListDeletedAgentsParams, reqEditors ...RequestEditorFn) (*ListDeletedAgentsResponse, error)
 
 	// DeleteAgentWithResponse request
-	DeleteAgentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error)
+	DeleteAgentWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error)
 
 	// GetAgentWithResponse request
-	GetAgentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentResponse, error)
+	GetAgentWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentResponse, error)
 
 	// UpdateAgentWithBodyWithResponse request with any body
-	UpdateAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
+	UpdateAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
 
-	UpdateAgentWithResponse(ctx context.Context, resourceId IDParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
+	UpdateAgentWithResponse(ctx context.Context, agentId AgentPathParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
 
 	// CopyAgentWithBodyWithResponse request with any body
-	CopyAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error)
+	CopyAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error)
 
-	CopyAgentWithResponse(ctx context.Context, resourceId IDParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error)
+	CopyAgentWithResponse(ctx context.Context, agentId AgentPathParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error)
 
 	// GetAgentInboxWithResponse request
-	GetAgentInboxWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentInboxResponse, error)
+	GetAgentInboxWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentInboxResponse, error)
 
 	// ProvisionAgentInboxWithResponse request
-	ProvisionAgentInboxWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ProvisionAgentInboxResponse, error)
+	ProvisionAgentInboxWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ProvisionAgentInboxResponse, error)
 
 	// ListAgentInboxMessagesWithResponse request
-	ListAgentInboxMessagesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*ListAgentInboxMessagesResponse, error)
+	ListAgentInboxMessagesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*ListAgentInboxMessagesResponse, error)
 
 	// DeleteAgentInboxMessageWithResponse request
-	DeleteAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*DeleteAgentInboxMessageResponse, error)
+	DeleteAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*DeleteAgentInboxMessageResponse, error)
 
 	// GetAgentInboxMessageWithResponse request
-	GetAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*GetAgentInboxMessageResponse, error)
+	GetAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*GetAgentInboxMessageResponse, error)
 
 	// UpdateAgentInboxMessageWithBodyWithResponse request with any body
-	UpdateAgentInboxMessageWithBodyWithResponse(ctx context.Context, resourceId IDParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error)
+	UpdateAgentInboxMessageWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error)
 
-	UpdateAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error)
+	UpdateAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error)
 
 	// GetAgentInboxThreadWithResponse request
-	GetAgentInboxThreadWithResponse(ctx context.Context, resourceId IDParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*GetAgentInboxThreadResponse, error)
+	GetAgentInboxThreadWithResponse(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*GetAgentInboxThreadResponse, error)
 
 	// ListAgentMembersWithResponse request
-	ListAgentMembersWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error)
+	ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error)
 
 	// GetAgentMemoryWithResponse request
-	GetAgentMemoryWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error)
+	GetAgentMemoryWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error)
 
 	// ListAgentMemoryChangesWithResponse request
-	ListAgentMemoryChangesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryChangesResponse, error)
+	ListAgentMemoryChangesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryChangesResponse, error)
 
 	// ListAgentMemoryEntriesWithResponse request
-	ListAgentMemoryEntriesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryEntriesResponse, error)
+	ListAgentMemoryEntriesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryEntriesResponse, error)
 
 	// DeleteAgentMemoryEntryWithResponse request
-	DeleteAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*DeleteAgentMemoryEntryResponse, error)
+	DeleteAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*DeleteAgentMemoryEntryResponse, error)
 
 	// SaveAgentMemoryEntryWithBodyWithResponse request with any body
-	SaveAgentMemoryEntryWithBodyWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error)
+	SaveAgentMemoryEntryWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error)
 
-	SaveAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error)
+	SaveAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error)
 
 	// RevertAgentMemoryPromotionWithResponse request
-	RevertAgentMemoryPromotionWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*RevertAgentMemoryPromotionResponse, error)
+	RevertAgentMemoryPromotionWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*RevertAgentMemoryPromotionResponse, error)
 
 	// PromoteAgentMemoryEntryWithBodyWithResponse request with any body
-	PromoteAgentMemoryEntryWithBodyWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error)
+	PromoteAgentMemoryEntryWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error)
 
-	PromoteAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error)
+	PromoteAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error)
 
 	// ListAgentMessagingBindingsWithResponse request
-	ListAgentMessagingBindingsWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error)
+	ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error)
 
 	// SaveAgentMessagingBindingWithBodyWithResponse request with any body
-	SaveAgentMessagingBindingWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error)
+	SaveAgentMessagingBindingWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error)
 
-	SaveAgentMessagingBindingWithResponse(ctx context.Context, resourceId IDParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error)
+	SaveAgentMessagingBindingWithResponse(ctx context.Context, agentId AgentPathParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error)
 
 	// RestoreAgentWithBodyWithResponse request with any body
-	RestoreAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error)
+	RestoreAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error)
 
-	RestoreAgentWithResponse(ctx context.Context, resourceId IDParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error)
+	RestoreAgentWithResponse(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error)
 
 	// ListAgentSkillAssignmentsWithResponse request
-	ListAgentSkillAssignmentsWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error)
+	ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error)
 
 	// ReplaceAgentSkillAssignmentsWithBodyWithResponse request with any body
-	ReplaceAgentSkillAssignmentsWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error)
+	ReplaceAgentSkillAssignmentsWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error)
 
-	ReplaceAgentSkillAssignmentsWithResponse(ctx context.Context, resourceId IDParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error)
+	ReplaceAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error)
 
 	// GetAgentToolsWithResponse request
-	GetAgentToolsWithResponse(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*GetAgentToolsResponse, error)
+	GetAgentToolsWithResponse(ctx context.Context, agentId AgentPathParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*GetAgentToolsResponse, error)
 
 	// ListAgentTurnsWithResponse request
-	ListAgentTurnsWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error)
+	ListAgentTurnsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error)
 
 	// CreateLocalAgentTurnWithBodyWithResponse request with any body
-	CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
+	CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
 
-	CreateLocalAgentTurnWithResponse(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
+	CreateLocalAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error)
 
 	// GetAgentTurnWithResponse request
-	GetAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error)
+	GetAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error)
 
 	// AcceptAgentTurnWithBodyWithResponse request with any body
-	AcceptAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
+	AcceptAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
 
-	AcceptAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
+	AcceptAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error)
 
 	// CompleteAgentTurnWithBodyWithResponse request with any body
-	CompleteAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
+	CompleteAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
 
-	CompleteAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
+	CompleteAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error)
 
 	// DeclineAgentTurnWithBodyWithResponse request with any body
-	DeclineAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
+	DeclineAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
 
-	DeclineAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
+	DeclineAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error)
 
 	// FailAgentTurnWithBodyWithResponse request with any body
-	FailAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
+	FailAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
 
-	FailAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
+	FailAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error)
 
 	// HoldAgentTurnWithBodyWithResponse request with any body
-	HoldAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
+	HoldAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
 
-	HoldAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
+	HoldAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error)
 
 	// UpsertAgentTurnMessagesWithBodyWithResponse request with any body
-	UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
+	UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
 
-	UpsertAgentTurnMessagesWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
-
-	// ListAPIKeysWithResponse request
-	ListAPIKeysWithResponse(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error)
-
-	// CreateAPIKeyWithBodyWithResponse request with any body
-	CreateAPIKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error)
-
-	CreateAPIKeyWithResponse(ctx context.Context, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error)
-
-	// DeleteAPIKeyWithResponse request
-	DeleteAPIKeyWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteAPIKeyResponse, error)
+	UpsertAgentTurnMessagesWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error)
 
 	// ListArtifactsWithResponse request
 	ListArtifactsWithResponse(ctx context.Context, params *ListArtifactsParams, reqEditors ...RequestEditorFn) (*ListArtifactsResponse, error)
@@ -35035,17 +35159,14 @@ type ClientWithResponsesInterface interface {
 	// GetArtifactWithResponse request
 	GetArtifactWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*GetArtifactResponse, error)
 
-	// ListArtifactVersionsWithResponse request
-	ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error)
-
 	// GetArtifactContentWithResponse request
 	GetArtifactContentWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*GetArtifactContentResponse, error)
 
 	// CreateArtifactSignedUrlWithResponse request
 	CreateArtifactSignedUrlWithResponse(ctx context.Context, artifactId ArtifactIdParam, params *CreateArtifactSignedUrlParams, reqEditors ...RequestEditorFn) (*CreateArtifactSignedUrlResponse, error)
 
-	// ListBillingUsageEventsWithResponse request
-	ListBillingUsageEventsWithResponse(ctx context.Context, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*ListBillingUsageEventsResponse, error)
+	// ListArtifactVersionsWithResponse request
+	ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error)
 
 	// ListCatalogActionsWithResponse request
 	ListCatalogActionsWithResponse(ctx context.Context, params *ListCatalogActionsParams, reqEditors ...RequestEditorFn) (*ListCatalogActionsResponse, error)
@@ -35058,6 +35179,9 @@ type ClientWithResponsesInterface interface {
 
 	// ListCatalogModelsWithResponse request
 	ListCatalogModelsWithResponse(ctx context.Context, params *ListCatalogModelsParams, reqEditors ...RequestEditorFn) (*ListCatalogModelsResponse, error)
+
+	// ListOrgPermissionsWithResponse request
+	ListOrgPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOrgPermissionsResponse, error)
 
 	// ListCatalogProvidersWithResponse request
 	ListCatalogProvidersWithResponse(ctx context.Context, params *ListCatalogProvidersParams, reqEditors ...RequestEditorFn) (*ListCatalogProvidersResponse, error)
@@ -35168,17 +35292,17 @@ type ClientWithResponsesInterface interface {
 	CreateInteractionWithResponse(ctx context.Context, body CreateInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInteractionResponse, error)
 
 	// GetInteractionWithResponse request
-	GetInteractionWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetInteractionResponse, error)
+	GetInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, reqEditors ...RequestEditorFn) (*GetInteractionResponse, error)
 
 	// CancelInteractionWithBodyWithResponse request with any body
-	CancelInteractionWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error)
+	CancelInteractionWithBodyWithResponse(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error)
 
-	CancelInteractionWithResponse(ctx context.Context, resourceId IDParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error)
+	CancelInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error)
 
 	// RespondToInteractionWithBodyWithResponse request with any body
-	RespondToInteractionWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error)
+	RespondToInteractionWithBodyWithResponse(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error)
 
-	RespondToInteractionWithResponse(ctx context.Context, resourceId IDParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error)
+	RespondToInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error)
 
 	// ListLibraryFilesWithResponse request
 	ListLibraryFilesWithResponse(ctx context.Context, params *ListLibraryFilesParams, reqEditors ...RequestEditorFn) (*ListLibraryFilesResponse, error)
@@ -35239,10 +35363,41 @@ type ClientWithResponsesInterface interface {
 
 	MoveLibraryFolderWithResponse(ctx context.Context, body MoveLibraryFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveLibraryFolderResponse, error)
 
+	// GetRoutineProposalWithResponse request
+	GetRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*GetRoutineProposalResponse, error)
+
+	// ApproveRoutineProposalWithBodyWithResponse request with any body
+	ApproveRoutineProposalWithBodyWithResponse(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error)
+
+	ApproveRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error)
+
+	// DismissRoutineProposalWithResponse request
+	DismissRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*DismissRoutineProposalResponse, error)
+
 	// ScheduleOrgDeletionWithBodyWithResponse request with any body
 	ScheduleOrgDeletionWithBodyWithResponse(ctx context.Context, orgId OrgIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScheduleOrgDeletionResponse, error)
 
 	ScheduleOrgDeletionWithResponse(ctx context.Context, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*ScheduleOrgDeletionResponse, error)
+
+	// ListActionInvocationsWithResponse request
+	ListActionInvocationsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error)
+
+	// GetActionInvocationWithResponse request
+	GetActionInvocationWithResponse(ctx context.Context, orgId OrgPathParam, jobId string, reqEditors ...RequestEditorFn) (*GetActionInvocationResponse, error)
+
+	// ListAPIKeysWithResponse request
+	ListAPIKeysWithResponse(ctx context.Context, orgId OrgPathParam, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error)
+
+	// CreateAPIKeyWithBodyWithResponse request with any body
+	CreateAPIKeyWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error)
+
+	CreateAPIKeyWithResponse(ctx context.Context, orgId OrgPathParam, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error)
+
+	// DeleteAPIKeyWithResponse request
+	DeleteAPIKeyWithResponse(ctx context.Context, orgId OrgPathParam, apiKeyId APIKeyPathParam, reqEditors ...RequestEditorFn) (*DeleteAPIKeyResponse, error)
+
+	// ListBillingUsageEventsWithResponse request
+	ListBillingUsageEventsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*ListBillingUsageEventsResponse, error)
 
 	// GetOrgContextWithResponse request
 	GetOrgContextWithResponse(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*GetOrgContextResponse, error)
@@ -35258,27 +35413,57 @@ type ClientWithResponsesInterface interface {
 	// GetOrgDeletionWithResponse request
 	GetOrgDeletionWithResponse(ctx context.Context, orgId OrgIDParam, reqEditors ...RequestEditorFn) (*GetOrgDeletionResponse, error)
 
-	// ListOrgPermissionsWithResponse request
-	ListOrgPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOrgPermissionsResponse, error)
-
 	// ListPrincipalsWithResponse request
-	ListPrincipalsWithResponse(ctx context.Context, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*ListPrincipalsResponse, error)
+	ListPrincipalsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*ListPrincipalsResponse, error)
 
 	// CreatePrincipalWithBodyWithResponse request with any body
-	CreatePrincipalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error)
+	CreatePrincipalWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error)
 
-	CreatePrincipalWithResponse(ctx context.Context, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error)
+	CreatePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error)
 
 	// DeletePrincipalWithResponse request
-	DeletePrincipalWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeletePrincipalResponse, error)
+	DeletePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*DeletePrincipalResponse, error)
 
 	// GetPrincipalWithResponse request
-	GetPrincipalWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error)
+	GetPrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error)
 
 	// UpdatePrincipalWithBodyWithResponse request with any body
-	UpdatePrincipalWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error)
+	UpdatePrincipalWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error)
 
-	UpdatePrincipalWithResponse(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error)
+	UpdatePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error)
+
+	// ListRoleAssignmentsWithResponse request
+	ListRoleAssignmentsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*ListRoleAssignmentsResponse, error)
+
+	// CreateRoleAssignmentWithBodyWithResponse request with any body
+	CreateRoleAssignmentWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error)
+
+	CreateRoleAssignmentWithResponse(ctx context.Context, orgId OrgPathParam, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error)
+
+	// DeleteRoleAssignmentWithResponse request
+	DeleteRoleAssignmentWithResponse(ctx context.Context, orgId OrgPathParam, roleAssignmentId RoleAssignmentPathParam, reqEditors ...RequestEditorFn) (*DeleteRoleAssignmentResponse, error)
+
+	// ListRolesWithResponse request
+	ListRolesWithResponse(ctx context.Context, orgId OrgPathParam, params *ListRolesParams, reqEditors ...RequestEditorFn) (*ListRolesResponse, error)
+
+	// CreateRoleWithBodyWithResponse request with any body
+	CreateRoleWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
+
+	CreateRoleWithResponse(ctx context.Context, orgId OrgPathParam, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
+
+	// DeleteRoleWithResponse request
+	DeleteRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error)
+
+	// GetRoleWithResponse request
+	GetRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*GetRoleResponse, error)
+
+	// UpdateRoleWithBodyWithResponse request with any body
+	UpdateRoleWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
+
+	UpdateRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
+
+	// GetArtifactStorageQuotaWithResponse request
+	GetArtifactStorageQuotaWithResponse(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*GetArtifactStorageQuotaResponse, error)
 
 	// ListProjectsWithResponse request
 	ListProjectsWithResponse(ctx context.Context, params *ListProjectsParams, reqEditors ...RequestEditorFn) (*ListProjectsResponse, error)
@@ -35288,36 +35473,6 @@ type ClientWithResponsesInterface interface {
 
 	// SearchProjectWithResponse request
 	SearchProjectWithResponse(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*SearchProjectResponse, error)
-
-	// ListRoleAssignmentsWithResponse request
-	ListRoleAssignmentsWithResponse(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*ListRoleAssignmentsResponse, error)
-
-	// CreateRoleAssignmentWithBodyWithResponse request with any body
-	CreateRoleAssignmentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error)
-
-	CreateRoleAssignmentWithResponse(ctx context.Context, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error)
-
-	// DeleteRoleAssignmentWithResponse request
-	DeleteRoleAssignmentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteRoleAssignmentResponse, error)
-
-	// ListRolesWithResponse request
-	ListRolesWithResponse(ctx context.Context, params *ListRolesParams, reqEditors ...RequestEditorFn) (*ListRolesResponse, error)
-
-	// CreateRoleWithBodyWithResponse request with any body
-	CreateRoleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
-
-	CreateRoleWithResponse(ctx context.Context, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
-
-	// DeleteRoleWithResponse request
-	DeleteRoleWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error)
-
-	// GetRoleWithResponse request
-	GetRoleWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetRoleResponse, error)
-
-	// UpdateRoleWithBodyWithResponse request with any body
-	UpdateRoleWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
-
-	UpdateRoleWithResponse(ctx context.Context, resourceId IDParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
 
 	// ListRoutinesWithResponse request
 	ListRoutinesWithResponse(ctx context.Context, params *ListRoutinesParams, reqEditors ...RequestEditorFn) (*ListRoutinesResponse, error)
@@ -35331,23 +35486,6 @@ type ClientWithResponsesInterface interface {
 	PreviewRoutineFollowKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewRoutineFollowKeyResponse, error)
 
 	PreviewRoutineFollowKeyWithResponse(ctx context.Context, body PreviewRoutineFollowKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewRoutineFollowKeyResponse, error)
-
-	// ListRoutineOccurrencesWithResponse request
-	ListRoutineOccurrencesWithResponse(ctx context.Context, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*ListRoutineOccurrencesResponse, error)
-
-	// GetRoutineOccurrenceWithResponse request
-	GetRoutineOccurrenceWithResponse(ctx context.Context, occurrenceId string, reqEditors ...RequestEditorFn) (*GetRoutineOccurrenceResponse, error)
-
-	// GetRoutineProposalWithResponse request
-	GetRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*GetRoutineProposalResponse, error)
-
-	// ApproveRoutineProposalWithBodyWithResponse request with any body
-	ApproveRoutineProposalWithBodyWithResponse(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error)
-
-	ApproveRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error)
-
-	// DismissRoutineProposalWithResponse request
-	DismissRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*DismissRoutineProposalResponse, error)
 
 	// DeleteRoutineWithResponse request
 	DeleteRoutineWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*DeleteRoutineResponse, error)
@@ -35366,6 +35504,12 @@ type ClientWithResponsesInterface interface {
 	// ListRoutineChangesWithResponse request
 	ListRoutineChangesWithResponse(ctx context.Context, routineId RoutineID, params *ListRoutineChangesParams, reqEditors ...RequestEditorFn) (*ListRoutineChangesResponse, error)
 
+	// ListRoutineOccurrencesWithResponse request
+	ListRoutineOccurrencesWithResponse(ctx context.Context, routineId RoutineIDOrAny, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*ListRoutineOccurrencesResponse, error)
+
+	// GetRoutineOccurrenceWithResponse request
+	GetRoutineOccurrenceWithResponse(ctx context.Context, routineId RoutineIDOrAny, occurrenceId string, reqEditors ...RequestEditorFn) (*GetRoutineOccurrenceResponse, error)
+
 	// PauseRoutineWithResponse request
 	PauseRoutineWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*PauseRoutineResponse, error)
 
@@ -35380,8 +35524,8 @@ type ClientWithResponsesInterface interface {
 	// RemoveRoutinePrincipalWithResponse request
 	RemoveRoutinePrincipalWithResponse(ctx context.Context, routineId RoutineID, principalId string, params *RemoveRoutinePrincipalParams, reqEditors ...RequestEditorFn) (*RemoveRoutinePrincipalResponse, error)
 
-	// MarkRoutineReadWithResponse request
-	MarkRoutineReadWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*MarkRoutineReadResponse, error)
+	// UpdateRoutineReadStateWithResponse request
+	UpdateRoutineReadStateWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*UpdateRoutineReadStateResponse, error)
 
 	// ResumeRoutineWithResponse request
 	ResumeRoutineWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*ResumeRoutineResponse, error)
@@ -35462,8 +35606,8 @@ type ClientWithResponsesInterface interface {
 	// CancelNudgeWithResponse request
 	CancelNudgeWithResponse(ctx context.Context, sessionId SessionIdParam, nudgeId NudgeIdParam, reqEditors ...RequestEditorFn) (*CancelNudgeResponse, error)
 
-	// MarkSessionReadWithResponse request
-	MarkSessionReadWithResponse(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*MarkSessionReadResponse, error)
+	// UpdateSessionReadStateWithResponse request
+	UpdateSessionReadStateWithResponse(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*UpdateSessionReadStateResponse, error)
 
 	// CreateSessionArtifactReferenceWithBodyWithResponse request with any body
 	CreateSessionArtifactReferenceWithBodyWithResponse(ctx context.Context, sessionId SessionIdParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSessionArtifactReferenceResponse, error)
@@ -35488,9 +35632,6 @@ type ClientWithResponsesInterface interface {
 	// CancelTurnWithResponse request
 	CancelTurnWithResponse(ctx context.Context, sessionId SessionIdParam, turnId TurnIdParam, reqEditors ...RequestEditorFn) (*CancelTurnResponse, error)
 
-	// GetArtifactStorageQuotaWithResponse request
-	GetArtifactStorageQuotaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetArtifactStorageQuotaResponse, error)
-
 	// ListSkillsWithResponse request
 	ListSkillsWithResponse(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error)
 
@@ -35509,11 +35650,6 @@ type ClientWithResponsesInterface interface {
 
 	// GetSkillWithResponse request
 	GetSkillWithResponse(ctx context.Context, skillId string, reqEditors ...RequestEditorFn) (*GetSkillResponse, error)
-
-	// UpdateSkillProjectWithBodyWithResponse request with any body
-	UpdateSkillProjectWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error)
-
-	UpdateSkillProjectWithResponse(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error)
 
 	// UpdateSkillWithBodyWithResponse request with any body
 	UpdateSkillWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillResponse, error)
@@ -35539,6 +35675,11 @@ type ClientWithResponsesInterface interface {
 
 	UpdateTableWithResponse(ctx context.Context, tableId TableIDParam, body UpdateTableJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTableResponse, error)
 
+	// CreateTableRowWithBodyWithResponse request with any body
+	CreateTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error)
+
+	CreateTableRowWithResponse(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error)
+
 	// BulkCreateTableRowsWithBodyWithResponse request with any body
 	BulkCreateTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkCreateTableRowsResponse, error)
 
@@ -35549,10 +35690,15 @@ type ClientWithResponsesInterface interface {
 
 	QueryTableRowsWithResponse(ctx context.Context, tableId TableIDParam, body QueryTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*QueryTableRowsResponse, error)
 
-	// CreateTableRowWithBodyWithResponse request with any body
-	CreateTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error)
+	// SearchTableRowsWithBodyWithResponse request with any body
+	SearchTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error)
 
-	CreateTableRowWithResponse(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error)
+	SearchTableRowsWithResponse(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error)
+
+	// UpsertTableRowWithBodyWithResponse request with any body
+	UpsertTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error)
+
+	UpsertTableRowWithResponse(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error)
 
 	// DeleteTableRowWithResponse request
 	DeleteTableRowWithResponse(ctx context.Context, tableId TableIDParam, rowId string, reqEditors ...RequestEditorFn) (*DeleteTableRowResponse, error)
@@ -35565,18 +35711,8 @@ type ClientWithResponsesInterface interface {
 
 	UpdateTableRowWithResponse(ctx context.Context, tableId TableIDParam, rowId string, body UpdateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTableRowResponse, error)
 
-	// SearchTableRowsWithBodyWithResponse request with any body
-	SearchTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error)
-
-	SearchTableRowsWithResponse(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error)
-
 	// GetTableStatsWithResponse request
 	GetTableStatsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*GetTableStatsResponse, error)
-
-	// UpsertTableRowWithBodyWithResponse request with any body
-	UpsertTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error)
-
-	UpsertTableRowWithResponse(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error)
 
 	// ListTableViewsWithResponse request
 	ListTableViewsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*ListTableViewsResponse, error)
@@ -35599,70 +35735,6 @@ type ClientWithResponsesInterface interface {
 
 	// OpenWorkerSocketWithResponse request
 	OpenWorkerSocketWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*OpenWorkerSocketResponse, error)
-}
-
-type ListActionInvocationsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ActionInvocationListResponse
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-}
-
-// Status returns HTTPResponse.Status
-func (r ListActionInvocationsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListActionInvocationsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListActionInvocationsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetActionInvocationResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ActionInvocationResult
-	JSON401      *Unauthorized
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r GetActionInvocationResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetActionInvocationResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetActionInvocationResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
 }
 
 type CreateActionResponse struct {
@@ -35776,6 +35848,7 @@ type InvokeActionResponse struct {
 	JSON202      *ActionInvocationResult
 	JSON400      *BadRequest
 	JSON401      *Unauthorized
+	JSON402      *ErrorResponse
 	JSON403      *Forbidden
 	JSON404      *NotFound
 	JSON409      *Conflict
@@ -37110,109 +37183,6 @@ func (r UpsertAgentTurnMessagesResponse) ContentType() string {
 	return ""
 }
 
-type ListAPIKeysResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *APIKeyListResponse
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-}
-
-// Status returns HTTPResponse.Status
-func (r ListAPIKeysResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListAPIKeysResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListAPIKeysResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type CreateAPIKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON201      *APIKeyCreateResult
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-	JSON429      *TooManyRequests
-}
-
-// Status returns HTTPResponse.Status
-func (r CreateAPIKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r CreateAPIKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateAPIKeyResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type DeleteAPIKeyResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON429      *TooManyRequests
-}
-
-// Status returns HTTPResponse.Status
-func (r DeleteAPIKeyResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DeleteAPIKeyResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DeleteAPIKeyResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListArtifactsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37349,40 +37319,6 @@ func (r GetArtifactResponse) ContentType() string {
 	return ""
 }
 
-type ListArtifactVersionsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ArtifactVersionList
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r ListArtifactVersionsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListArtifactVersionsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListArtifactVersionsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type GetArtifactContentResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -37452,17 +37388,18 @@ func (r CreateArtifactSignedUrlResponse) ContentType() string {
 	return ""
 }
 
-type ListBillingUsageEventsResponse struct {
+type ListArtifactVersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON200      *BillingUsageEventListResponse
+	JSON200      *ArtifactVersionList
 	JSON400      *BadRequest
 	JSON401      *Unauthorized
 	JSON403      *Forbidden
+	JSON404      *NotFound
 }
 
 // Status returns HTTPResponse.Status
-func (r ListBillingUsageEventsResponse) Status() string {
+func (r ListArtifactVersionsResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -37470,7 +37407,7 @@ func (r ListBillingUsageEventsResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r ListBillingUsageEventsResponse) StatusCode() int {
+func (r ListArtifactVersionsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -37478,7 +37415,7 @@ func (r ListBillingUsageEventsResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListBillingUsageEventsResponse) ContentType() string {
+func (r ListArtifactVersionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37609,6 +37546,39 @@ func (r ListCatalogModelsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListCatalogModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListOrgPermissionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *PermissionCatalogResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListOrgPermissionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListOrgPermissionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListOrgPermissionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39176,6 +39146,106 @@ func (r MoveLibraryFolderResponse) ContentType() string {
 	return ""
 }
 
+type GetRoutineProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RoutineProposal
+	JSON401      *Unauthorized
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRoutineProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRoutineProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRoutineProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveRoutineProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Routine
+	JSON201      *Routine
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveRoutineProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveRoutineProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveRoutineProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DismissRoutineProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RoutineProposal
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r DismissRoutineProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DismissRoutineProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DismissRoutineProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ScheduleOrgDeletionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39205,6 +39275,206 @@ func (r ScheduleOrgDeletionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ScheduleOrgDeletionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListActionInvocationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ActionInvocationListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+}
+
+// Status returns HTTPResponse.Status
+func (r ListActionInvocationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListActionInvocationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListActionInvocationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetActionInvocationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ActionInvocationResult
+	JSON401      *Unauthorized
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetActionInvocationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetActionInvocationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetActionInvocationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAPIKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *APIKeyListResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAPIKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAPIKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAPIKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAPIKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *APIKeyCreateResult
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAPIKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAPIKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAPIKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteAPIKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteAPIKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteAPIKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteAPIKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBillingUsageEventsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *BillingUsageEventListResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBillingUsageEventsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBillingUsageEventsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBillingUsageEventsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39337,39 +39607,6 @@ func (r GetOrgDeletionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOrgDeletionResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListOrgPermissionsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *PermissionCatalogResponse
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r ListOrgPermissionsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListOrgPermissionsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListOrgPermissionsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39538,108 +39775,6 @@ func (r UpdatePrincipalResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdatePrincipalResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListProjectsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ProjectListResponse
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r ListProjectsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListProjectsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListProjectsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetProjectResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *Project
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r GetProjectResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetProjectResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetProjectResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type SearchProjectResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ProjectSearchResponse
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON429      *TooManyRequests
-	JSON503      *ServiceUnavailable
-}
-
-// Status returns HTTPResponse.Status
-func (r SearchProjectResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SearchProjectResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SearchProjectResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -39911,6 +40046,140 @@ func (r UpdateRoleResponse) ContentType() string {
 	return ""
 }
 
+type GetArtifactStorageQuotaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ArtifactQuotaUsage
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+}
+
+// Status returns HTTPResponse.Status
+func (r GetArtifactStorageQuotaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetArtifactStorageQuotaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetArtifactStorageQuotaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProjectsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProjectsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProjectsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProjectsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Project
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchProjectResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ProjectSearchResponse
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+	JSON503      *ServiceUnavailable
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchProjectResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchProjectResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRoutinesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40006,173 +40275,6 @@ func (r PreviewRoutineFollowKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PreviewRoutineFollowKeyResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ListRoutineOccurrencesResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *RoutineOccurrenceList
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r ListRoutineOccurrencesResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ListRoutineOccurrencesResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ListRoutineOccurrencesResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetRoutineOccurrenceResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *RoutineOccurrence
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r GetRoutineOccurrenceResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetRoutineOccurrenceResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetRoutineOccurrenceResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type GetRoutineProposalResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *RoutineProposal
-	JSON401      *Unauthorized
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r GetRoutineProposalResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetRoutineProposalResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetRoutineProposalResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type ApproveRoutineProposalResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *Routine
-	JSON201      *Routine
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-}
-
-// Status returns HTTPResponse.Status
-func (r ApproveRoutineProposalResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r ApproveRoutineProposalResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r ApproveRoutineProposalResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type DismissRoutineProposalResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *RoutineProposal
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-}
-
-// Status returns HTTPResponse.Status
-func (r DismissRoutineProposalResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r DismissRoutineProposalResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r DismissRoutineProposalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -40344,6 +40446,73 @@ func (r ListRoutineChangesResponse) ContentType() string {
 	return ""
 }
 
+type ListRoutineOccurrencesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RoutineOccurrenceList
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRoutineOccurrencesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRoutineOccurrencesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRoutineOccurrencesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRoutineOccurrenceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *RoutineOccurrence
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRoutineOccurrenceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRoutineOccurrenceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRoutineOccurrenceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type PauseRoutineResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40477,7 +40646,7 @@ func (r RemoveRoutinePrincipalResponse) ContentType() string {
 	return ""
 }
 
-type MarkRoutineReadResponse struct {
+type UpdateRoutineReadStateResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON401      *Unauthorized
@@ -40486,7 +40655,7 @@ type MarkRoutineReadResponse struct {
 }
 
 // Status returns HTTPResponse.Status
-func (r MarkRoutineReadResponse) Status() string {
+func (r UpdateRoutineReadStateResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -40494,7 +40663,7 @@ func (r MarkRoutineReadResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r MarkRoutineReadResponse) StatusCode() int {
+func (r UpdateRoutineReadStateResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -40502,7 +40671,7 @@ func (r MarkRoutineReadResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r MarkRoutineReadResponse) ContentType() string {
+func (r UpdateRoutineReadStateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41294,7 +41463,7 @@ func (r CancelNudgeResponse) ContentType() string {
 	return ""
 }
 
-type MarkSessionReadResponse struct {
+type UpdateSessionReadStateResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	JSON401      *Unauthorized
@@ -41303,7 +41472,7 @@ type MarkSessionReadResponse struct {
 }
 
 // Status returns HTTPResponse.Status
-func (r MarkSessionReadResponse) Status() string {
+func (r UpdateSessionReadStateResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -41311,7 +41480,7 @@ func (r MarkSessionReadResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r MarkSessionReadResponse) StatusCode() int {
+func (r UpdateSessionReadStateResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -41319,7 +41488,7 @@ func (r MarkSessionReadResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r MarkSessionReadResponse) ContentType() string {
+func (r UpdateSessionReadStateResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -41564,38 +41733,6 @@ func (r CancelTurnResponse) ContentType() string {
 	return ""
 }
 
-type GetArtifactStorageQuotaResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *ArtifactQuotaUsage
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-}
-
-// Status returns HTTPResponse.Status
-func (r GetArtifactStorageQuotaResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r GetArtifactStorageQuotaResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r GetArtifactStorageQuotaResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type ListSkillsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41762,42 +41899,6 @@ func (r GetSkillResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetSkillResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UpdateSkillProjectResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *Skill
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-	JSON429      *TooManyRequests
-}
-
-// Status returns HTTPResponse.Status
-func (r UpdateSkillProjectResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpdateSkillProjectResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UpdateSkillProjectResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42009,6 +42110,41 @@ func (r UpdateTableResponse) ContentType() string {
 	return ""
 }
 
+type CreateTableRowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *TableRow
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTableRowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTableRowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTableRowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type BulkCreateTableRowsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42079,10 +42215,10 @@ func (r QueryTableRowsResponse) ContentType() string {
 	return ""
 }
 
-type CreateTableRowResponse struct {
+type SearchTableRowsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	JSON201      *TableRow
+	JSON200      *TableRowSearchListResponse
 	JSON400      *BadRequest
 	JSON401      *Unauthorized
 	JSON403      *Forbidden
@@ -42091,7 +42227,7 @@ type CreateTableRowResponse struct {
 }
 
 // Status returns HTTPResponse.Status
-func (r CreateTableRowResponse) Status() string {
+func (r SearchTableRowsResponse) Status() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Status
 	}
@@ -42099,7 +42235,7 @@ func (r CreateTableRowResponse) Status() string {
 }
 
 // StatusCode returns HTTPResponse.StatusCode
-func (r CreateTableRowResponse) StatusCode() int {
+func (r SearchTableRowsResponse) StatusCode() int {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.StatusCode
 	}
@@ -42107,7 +42243,44 @@ func (r CreateTableRowResponse) StatusCode() int {
 }
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r CreateTableRowResponse) ContentType() string {
+func (r SearchTableRowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpsertTableRowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *UpsertRowResult
+	JSON201      *UpsertRowResult
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+	JSON429      *TooManyRequests
+}
+
+// Status returns HTTPResponse.Status
+func (r UpsertTableRowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpsertTableRowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpsertTableRowResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42216,41 +42389,6 @@ func (r UpdateTableRowResponse) ContentType() string {
 	return ""
 }
 
-type SearchTableRowsResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *TableRowSearchListResponse
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON429      *TooManyRequests
-}
-
-// Status returns HTTPResponse.Status
-func (r SearchTableRowsResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r SearchTableRowsResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r SearchTableRowsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
 type GetTableStatsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42278,43 +42416,6 @@ func (r GetTableStatsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetTableStatsResponse) ContentType() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Header.Get("Content-Type")
-	}
-	return ""
-}
-
-type UpsertTableRowResponse struct {
-	Body         []byte
-	HTTPResponse *http.Response
-	JSON200      *UpsertRowResult
-	JSON201      *UpsertRowResult
-	JSON400      *BadRequest
-	JSON401      *Unauthorized
-	JSON403      *Forbidden
-	JSON404      *NotFound
-	JSON409      *Conflict
-	JSON429      *TooManyRequests
-}
-
-// Status returns HTTPResponse.Status
-func (r UpsertTableRowResponse) Status() string {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.Status
-	}
-	return http.StatusText(0)
-}
-
-// StatusCode returns HTTPResponse.StatusCode
-func (r UpsertTableRowResponse) StatusCode() int {
-	if r.HTTPResponse != nil {
-		return r.HTTPResponse.StatusCode
-	}
-	return 0
-}
-
-// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
-func (r UpsertTableRowResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42525,24 +42626,6 @@ func (r OpenWorkerSocketResponse) ContentType() string {
 	return ""
 }
 
-// ListActionInvocationsWithResponse request returning *ListActionInvocationsResponse
-func (c *ClientWithResponses) ListActionInvocationsWithResponse(ctx context.Context, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error) {
-	rsp, err := c.ListActionInvocations(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListActionInvocationsResponse(rsp)
-}
-
-// GetActionInvocationWithResponse request returning *GetActionInvocationResponse
-func (c *ClientWithResponses) GetActionInvocationWithResponse(ctx context.Context, jobId string, reqEditors ...RequestEditorFn) (*GetActionInvocationResponse, error) {
-	rsp, err := c.GetActionInvocation(ctx, jobId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetActionInvocationResponse(rsp)
-}
-
 // CreateActionWithBodyWithResponse request with arbitrary body returning *CreateActionResponse
 func (c *ClientWithResponses) CreateActionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateActionResponse, error) {
 	rsp, err := c.CreateActionWithBody(ctx, contentType, body, reqEditors...)
@@ -42648,8 +42731,8 @@ func (c *ClientWithResponses) ListDeletedAgentsWithResponse(ctx context.Context,
 }
 
 // DeleteAgentWithResponse request returning *DeleteAgentResponse
-func (c *ClientWithResponses) DeleteAgentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error) {
-	rsp, err := c.DeleteAgent(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) DeleteAgentWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*DeleteAgentResponse, error) {
+	rsp, err := c.DeleteAgent(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42657,8 +42740,8 @@ func (c *ClientWithResponses) DeleteAgentWithResponse(ctx context.Context, resou
 }
 
 // GetAgentWithResponse request returning *GetAgentResponse
-func (c *ClientWithResponses) GetAgentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentResponse, error) {
-	rsp, err := c.GetAgent(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) GetAgentWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentResponse, error) {
+	rsp, err := c.GetAgent(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42666,16 +42749,16 @@ func (c *ClientWithResponses) GetAgentWithResponse(ctx context.Context, resource
 }
 
 // UpdateAgentWithBodyWithResponse request with arbitrary body returning *UpdateAgentResponse
-func (c *ClientWithResponses) UpdateAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
-	rsp, err := c.UpdateAgentWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) UpdateAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
+	rsp, err := c.UpdateAgentWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdateAgentResponse(rsp)
 }
 
-func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, resourceId IDParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
-	rsp, err := c.UpdateAgent(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, agentId AgentPathParam, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error) {
+	rsp, err := c.UpdateAgent(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42683,16 +42766,16 @@ func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, resou
 }
 
 // CopyAgentWithBodyWithResponse request with arbitrary body returning *CopyAgentResponse
-func (c *ClientWithResponses) CopyAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error) {
-	rsp, err := c.CopyAgentWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CopyAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error) {
+	rsp, err := c.CopyAgentWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCopyAgentResponse(rsp)
 }
 
-func (c *ClientWithResponses) CopyAgentWithResponse(ctx context.Context, resourceId IDParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error) {
-	rsp, err := c.CopyAgent(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) CopyAgentWithResponse(ctx context.Context, agentId AgentPathParam, body CopyAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyAgentResponse, error) {
+	rsp, err := c.CopyAgent(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42700,8 +42783,8 @@ func (c *ClientWithResponses) CopyAgentWithResponse(ctx context.Context, resourc
 }
 
 // GetAgentInboxWithResponse request returning *GetAgentInboxResponse
-func (c *ClientWithResponses) GetAgentInboxWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentInboxResponse, error) {
-	rsp, err := c.GetAgentInbox(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) GetAgentInboxWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentInboxResponse, error) {
+	rsp, err := c.GetAgentInbox(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42709,8 +42792,8 @@ func (c *ClientWithResponses) GetAgentInboxWithResponse(ctx context.Context, res
 }
 
 // ProvisionAgentInboxWithResponse request returning *ProvisionAgentInboxResponse
-func (c *ClientWithResponses) ProvisionAgentInboxWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ProvisionAgentInboxResponse, error) {
-	rsp, err := c.ProvisionAgentInbox(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) ProvisionAgentInboxWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ProvisionAgentInboxResponse, error) {
+	rsp, err := c.ProvisionAgentInbox(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42718,8 +42801,8 @@ func (c *ClientWithResponses) ProvisionAgentInboxWithResponse(ctx context.Contex
 }
 
 // ListAgentInboxMessagesWithResponse request returning *ListAgentInboxMessagesResponse
-func (c *ClientWithResponses) ListAgentInboxMessagesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*ListAgentInboxMessagesResponse, error) {
-	rsp, err := c.ListAgentInboxMessages(ctx, resourceId, params, reqEditors...)
+func (c *ClientWithResponses) ListAgentInboxMessagesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentInboxMessagesParams, reqEditors ...RequestEditorFn) (*ListAgentInboxMessagesResponse, error) {
+	rsp, err := c.ListAgentInboxMessages(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42727,8 +42810,8 @@ func (c *ClientWithResponses) ListAgentInboxMessagesWithResponse(ctx context.Con
 }
 
 // DeleteAgentInboxMessageWithResponse request returning *DeleteAgentInboxMessageResponse
-func (c *ClientWithResponses) DeleteAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*DeleteAgentInboxMessageResponse, error) {
-	rsp, err := c.DeleteAgentInboxMessage(ctx, resourceId, messageId, reqEditors...)
+func (c *ClientWithResponses) DeleteAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*DeleteAgentInboxMessageResponse, error) {
+	rsp, err := c.DeleteAgentInboxMessage(ctx, agentId, messageId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42736,8 +42819,8 @@ func (c *ClientWithResponses) DeleteAgentInboxMessageWithResponse(ctx context.Co
 }
 
 // GetAgentInboxMessageWithResponse request returning *GetAgentInboxMessageResponse
-func (c *ClientWithResponses) GetAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, reqEditors ...RequestEditorFn) (*GetAgentInboxMessageResponse, error) {
-	rsp, err := c.GetAgentInboxMessage(ctx, resourceId, messageId, reqEditors...)
+func (c *ClientWithResponses) GetAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, reqEditors ...RequestEditorFn) (*GetAgentInboxMessageResponse, error) {
+	rsp, err := c.GetAgentInboxMessage(ctx, agentId, messageId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42745,16 +42828,16 @@ func (c *ClientWithResponses) GetAgentInboxMessageWithResponse(ctx context.Conte
 }
 
 // UpdateAgentInboxMessageWithBodyWithResponse request with arbitrary body returning *UpdateAgentInboxMessageResponse
-func (c *ClientWithResponses) UpdateAgentInboxMessageWithBodyWithResponse(ctx context.Context, resourceId IDParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error) {
-	rsp, err := c.UpdateAgentInboxMessageWithBody(ctx, resourceId, messageId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) UpdateAgentInboxMessageWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error) {
+	rsp, err := c.UpdateAgentInboxMessageWithBody(ctx, agentId, messageId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdateAgentInboxMessageResponse(rsp)
 }
 
-func (c *ClientWithResponses) UpdateAgentInboxMessageWithResponse(ctx context.Context, resourceId IDParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error) {
-	rsp, err := c.UpdateAgentInboxMessage(ctx, resourceId, messageId, body, reqEditors...)
+func (c *ClientWithResponses) UpdateAgentInboxMessageWithResponse(ctx context.Context, agentId AgentPathParam, messageId string, body UpdateAgentInboxMessageJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentInboxMessageResponse, error) {
+	rsp, err := c.UpdateAgentInboxMessage(ctx, agentId, messageId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42762,8 +42845,8 @@ func (c *ClientWithResponses) UpdateAgentInboxMessageWithResponse(ctx context.Co
 }
 
 // GetAgentInboxThreadWithResponse request returning *GetAgentInboxThreadResponse
-func (c *ClientWithResponses) GetAgentInboxThreadWithResponse(ctx context.Context, resourceId IDParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*GetAgentInboxThreadResponse, error) {
-	rsp, err := c.GetAgentInboxThread(ctx, resourceId, threadKey, params, reqEditors...)
+func (c *ClientWithResponses) GetAgentInboxThreadWithResponse(ctx context.Context, agentId AgentPathParam, threadKey string, params *GetAgentInboxThreadParams, reqEditors ...RequestEditorFn) (*GetAgentInboxThreadResponse, error) {
+	rsp, err := c.GetAgentInboxThread(ctx, agentId, threadKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42771,8 +42854,8 @@ func (c *ClientWithResponses) GetAgentInboxThreadWithResponse(ctx context.Contex
 }
 
 // ListAgentMembersWithResponse request returning *ListAgentMembersResponse
-func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error) {
-	rsp, err := c.ListAgentMembers(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMembersResponse, error) {
+	rsp, err := c.ListAgentMembers(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42780,8 +42863,8 @@ func (c *ClientWithResponses) ListAgentMembersWithResponse(ctx context.Context, 
 }
 
 // GetAgentMemoryWithResponse request returning *GetAgentMemoryResponse
-func (c *ClientWithResponses) GetAgentMemoryWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error) {
-	rsp, err := c.GetAgentMemory(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) GetAgentMemoryWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*GetAgentMemoryResponse, error) {
+	rsp, err := c.GetAgentMemory(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42789,8 +42872,8 @@ func (c *ClientWithResponses) GetAgentMemoryWithResponse(ctx context.Context, re
 }
 
 // ListAgentMemoryChangesWithResponse request returning *ListAgentMemoryChangesResponse
-func (c *ClientWithResponses) ListAgentMemoryChangesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryChangesResponse, error) {
-	rsp, err := c.ListAgentMemoryChanges(ctx, resourceId, params, reqEditors...)
+func (c *ClientWithResponses) ListAgentMemoryChangesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryChangesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryChangesResponse, error) {
+	rsp, err := c.ListAgentMemoryChanges(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42798,8 +42881,8 @@ func (c *ClientWithResponses) ListAgentMemoryChangesWithResponse(ctx context.Con
 }
 
 // ListAgentMemoryEntriesWithResponse request returning *ListAgentMemoryEntriesResponse
-func (c *ClientWithResponses) ListAgentMemoryEntriesWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryEntriesResponse, error) {
-	rsp, err := c.ListAgentMemoryEntries(ctx, resourceId, params, reqEditors...)
+func (c *ClientWithResponses) ListAgentMemoryEntriesWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentMemoryEntriesParams, reqEditors ...RequestEditorFn) (*ListAgentMemoryEntriesResponse, error) {
+	rsp, err := c.ListAgentMemoryEntries(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42807,8 +42890,8 @@ func (c *ClientWithResponses) ListAgentMemoryEntriesWithResponse(ctx context.Con
 }
 
 // DeleteAgentMemoryEntryWithResponse request returning *DeleteAgentMemoryEntryResponse
-func (c *ClientWithResponses) DeleteAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*DeleteAgentMemoryEntryResponse, error) {
-	rsp, err := c.DeleteAgentMemoryEntry(ctx, resourceId, memoryKey, params, reqEditors...)
+func (c *ClientWithResponses) DeleteAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, params *DeleteAgentMemoryEntryParams, reqEditors ...RequestEditorFn) (*DeleteAgentMemoryEntryResponse, error) {
+	rsp, err := c.DeleteAgentMemoryEntry(ctx, agentId, memoryKey, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42816,16 +42899,16 @@ func (c *ClientWithResponses) DeleteAgentMemoryEntryWithResponse(ctx context.Con
 }
 
 // SaveAgentMemoryEntryWithBodyWithResponse request with arbitrary body returning *SaveAgentMemoryEntryResponse
-func (c *ClientWithResponses) SaveAgentMemoryEntryWithBodyWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error) {
-	rsp, err := c.SaveAgentMemoryEntryWithBody(ctx, resourceId, memoryKey, contentType, body, reqEditors...)
+func (c *ClientWithResponses) SaveAgentMemoryEntryWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error) {
+	rsp, err := c.SaveAgentMemoryEntryWithBody(ctx, agentId, memoryKey, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseSaveAgentMemoryEntryResponse(rsp)
 }
 
-func (c *ClientWithResponses) SaveAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error) {
-	rsp, err := c.SaveAgentMemoryEntry(ctx, resourceId, memoryKey, body, reqEditors...)
+func (c *ClientWithResponses) SaveAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body SaveAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMemoryEntryResponse, error) {
+	rsp, err := c.SaveAgentMemoryEntry(ctx, agentId, memoryKey, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42833,8 +42916,8 @@ func (c *ClientWithResponses) SaveAgentMemoryEntryWithResponse(ctx context.Conte
 }
 
 // RevertAgentMemoryPromotionWithResponse request returning *RevertAgentMemoryPromotionResponse
-func (c *ClientWithResponses) RevertAgentMemoryPromotionWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*RevertAgentMemoryPromotionResponse, error) {
-	rsp, err := c.RevertAgentMemoryPromotion(ctx, resourceId, memoryKey, reqEditors...)
+func (c *ClientWithResponses) RevertAgentMemoryPromotionWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, reqEditors ...RequestEditorFn) (*RevertAgentMemoryPromotionResponse, error) {
+	rsp, err := c.RevertAgentMemoryPromotion(ctx, agentId, memoryKey, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42842,16 +42925,16 @@ func (c *ClientWithResponses) RevertAgentMemoryPromotionWithResponse(ctx context
 }
 
 // PromoteAgentMemoryEntryWithBodyWithResponse request with arbitrary body returning *PromoteAgentMemoryEntryResponse
-func (c *ClientWithResponses) PromoteAgentMemoryEntryWithBodyWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error) {
-	rsp, err := c.PromoteAgentMemoryEntryWithBody(ctx, resourceId, memoryKey, contentType, body, reqEditors...)
+func (c *ClientWithResponses) PromoteAgentMemoryEntryWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error) {
+	rsp, err := c.PromoteAgentMemoryEntryWithBody(ctx, agentId, memoryKey, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParsePromoteAgentMemoryEntryResponse(rsp)
 }
 
-func (c *ClientWithResponses) PromoteAgentMemoryEntryWithResponse(ctx context.Context, resourceId IDParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error) {
-	rsp, err := c.PromoteAgentMemoryEntry(ctx, resourceId, memoryKey, body, reqEditors...)
+func (c *ClientWithResponses) PromoteAgentMemoryEntryWithResponse(ctx context.Context, agentId AgentPathParam, memoryKey MemoryKeyParam, body PromoteAgentMemoryEntryJSONRequestBody, reqEditors ...RequestEditorFn) (*PromoteAgentMemoryEntryResponse, error) {
+	rsp, err := c.PromoteAgentMemoryEntry(ctx, agentId, memoryKey, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42859,8 +42942,8 @@ func (c *ClientWithResponses) PromoteAgentMemoryEntryWithResponse(ctx context.Co
 }
 
 // ListAgentMessagingBindingsWithResponse request returning *ListAgentMessagingBindingsResponse
-func (c *ClientWithResponses) ListAgentMessagingBindingsWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error) {
-	rsp, err := c.ListAgentMessagingBindings(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) ListAgentMessagingBindingsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentMessagingBindingsResponse, error) {
+	rsp, err := c.ListAgentMessagingBindings(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42868,16 +42951,16 @@ func (c *ClientWithResponses) ListAgentMessagingBindingsWithResponse(ctx context
 }
 
 // SaveAgentMessagingBindingWithBodyWithResponse request with arbitrary body returning *SaveAgentMessagingBindingResponse
-func (c *ClientWithResponses) SaveAgentMessagingBindingWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error) {
-	rsp, err := c.SaveAgentMessagingBindingWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) SaveAgentMessagingBindingWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error) {
+	rsp, err := c.SaveAgentMessagingBindingWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseSaveAgentMessagingBindingResponse(rsp)
 }
 
-func (c *ClientWithResponses) SaveAgentMessagingBindingWithResponse(ctx context.Context, resourceId IDParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error) {
-	rsp, err := c.SaveAgentMessagingBinding(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) SaveAgentMessagingBindingWithResponse(ctx context.Context, agentId AgentPathParam, body SaveAgentMessagingBindingJSONRequestBody, reqEditors ...RequestEditorFn) (*SaveAgentMessagingBindingResponse, error) {
+	rsp, err := c.SaveAgentMessagingBinding(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42885,16 +42968,16 @@ func (c *ClientWithResponses) SaveAgentMessagingBindingWithResponse(ctx context.
 }
 
 // RestoreAgentWithBodyWithResponse request with arbitrary body returning *RestoreAgentResponse
-func (c *ClientWithResponses) RestoreAgentWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error) {
-	rsp, err := c.RestoreAgentWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) RestoreAgentWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error) {
+	rsp, err := c.RestoreAgentWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseRestoreAgentResponse(rsp)
 }
 
-func (c *ClientWithResponses) RestoreAgentWithResponse(ctx context.Context, resourceId IDParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error) {
-	rsp, err := c.RestoreAgent(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) RestoreAgentWithResponse(ctx context.Context, agentId AgentPathParam, body RestoreAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreAgentResponse, error) {
+	rsp, err := c.RestoreAgent(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42902,8 +42985,8 @@ func (c *ClientWithResponses) RestoreAgentWithResponse(ctx context.Context, reso
 }
 
 // ListAgentSkillAssignmentsWithResponse request returning *ListAgentSkillAssignmentsResponse
-func (c *ClientWithResponses) ListAgentSkillAssignmentsWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error) {
-	rsp, err := c.ListAgentSkillAssignments(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) ListAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, reqEditors ...RequestEditorFn) (*ListAgentSkillAssignmentsResponse, error) {
+	rsp, err := c.ListAgentSkillAssignments(ctx, agentId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42911,16 +42994,16 @@ func (c *ClientWithResponses) ListAgentSkillAssignmentsWithResponse(ctx context.
 }
 
 // ReplaceAgentSkillAssignmentsWithBodyWithResponse request with arbitrary body returning *ReplaceAgentSkillAssignmentsResponse
-func (c *ClientWithResponses) ReplaceAgentSkillAssignmentsWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error) {
-	rsp, err := c.ReplaceAgentSkillAssignmentsWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ReplaceAgentSkillAssignmentsWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error) {
+	rsp, err := c.ReplaceAgentSkillAssignmentsWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseReplaceAgentSkillAssignmentsResponse(rsp)
 }
 
-func (c *ClientWithResponses) ReplaceAgentSkillAssignmentsWithResponse(ctx context.Context, resourceId IDParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error) {
-	rsp, err := c.ReplaceAgentSkillAssignments(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) ReplaceAgentSkillAssignmentsWithResponse(ctx context.Context, agentId AgentPathParam, body ReplaceAgentSkillAssignmentsJSONRequestBody, reqEditors ...RequestEditorFn) (*ReplaceAgentSkillAssignmentsResponse, error) {
+	rsp, err := c.ReplaceAgentSkillAssignments(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42928,8 +43011,8 @@ func (c *ClientWithResponses) ReplaceAgentSkillAssignmentsWithResponse(ctx conte
 }
 
 // GetAgentToolsWithResponse request returning *GetAgentToolsResponse
-func (c *ClientWithResponses) GetAgentToolsWithResponse(ctx context.Context, resourceId IDParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*GetAgentToolsResponse, error) {
-	rsp, err := c.GetAgentTools(ctx, resourceId, params, reqEditors...)
+func (c *ClientWithResponses) GetAgentToolsWithResponse(ctx context.Context, agentId AgentPathParam, params *GetAgentToolsParams, reqEditors ...RequestEditorFn) (*GetAgentToolsResponse, error) {
+	rsp, err := c.GetAgentTools(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42937,8 +43020,8 @@ func (c *ClientWithResponses) GetAgentToolsWithResponse(ctx context.Context, res
 }
 
 // ListAgentTurnsWithResponse request returning *ListAgentTurnsResponse
-func (c *ClientWithResponses) ListAgentTurnsWithResponse(ctx context.Context, resourceId IDParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error) {
-	rsp, err := c.ListAgentTurns(ctx, resourceId, params, reqEditors...)
+func (c *ClientWithResponses) ListAgentTurnsWithResponse(ctx context.Context, agentId AgentPathParam, params *ListAgentTurnsParams, reqEditors ...RequestEditorFn) (*ListAgentTurnsResponse, error) {
+	rsp, err := c.ListAgentTurns(ctx, agentId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42946,16 +43029,16 @@ func (c *ClientWithResponses) ListAgentTurnsWithResponse(ctx context.Context, re
 }
 
 // CreateLocalAgentTurnWithBodyWithResponse request with arbitrary body returning *CreateLocalAgentTurnResponse
-func (c *ClientWithResponses) CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
-	rsp, err := c.CreateLocalAgentTurnWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreateLocalAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
+	rsp, err := c.CreateLocalAgentTurnWithBody(ctx, agentId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCreateLocalAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) CreateLocalAgentTurnWithResponse(ctx context.Context, resourceId IDParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
-	rsp, err := c.CreateLocalAgentTurn(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) CreateLocalAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, body CreateLocalAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateLocalAgentTurnResponse, error) {
+	rsp, err := c.CreateLocalAgentTurn(ctx, agentId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42963,8 +43046,8 @@ func (c *ClientWithResponses) CreateLocalAgentTurnWithResponse(ctx context.Conte
 }
 
 // GetAgentTurnWithResponse request returning *GetAgentTurnResponse
-func (c *ClientWithResponses) GetAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error) {
-	rsp, err := c.GetAgentTurn(ctx, resourceId, turnId, reqEditors...)
+func (c *ClientWithResponses) GetAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, reqEditors ...RequestEditorFn) (*GetAgentTurnResponse, error) {
+	rsp, err := c.GetAgentTurn(ctx, agentId, turnId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42972,16 +43055,16 @@ func (c *ClientWithResponses) GetAgentTurnWithResponse(ctx context.Context, reso
 }
 
 // AcceptAgentTurnWithBodyWithResponse request with arbitrary body returning *AcceptAgentTurnResponse
-func (c *ClientWithResponses) AcceptAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
-	rsp, err := c.AcceptAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) AcceptAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
+	rsp, err := c.AcceptAgentTurnWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseAcceptAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) AcceptAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
-	rsp, err := c.AcceptAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) AcceptAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body AcceptAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptAgentTurnResponse, error) {
+	rsp, err := c.AcceptAgentTurn(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -42989,16 +43072,16 @@ func (c *ClientWithResponses) AcceptAgentTurnWithResponse(ctx context.Context, r
 }
 
 // CompleteAgentTurnWithBodyWithResponse request with arbitrary body returning *CompleteAgentTurnResponse
-func (c *ClientWithResponses) CompleteAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
-	rsp, err := c.CompleteAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CompleteAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
+	rsp, err := c.CompleteAgentTurnWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCompleteAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) CompleteAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
-	rsp, err := c.CompleteAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) CompleteAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body CompleteAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAgentTurnResponse, error) {
+	rsp, err := c.CompleteAgentTurn(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43006,16 +43089,16 @@ func (c *ClientWithResponses) CompleteAgentTurnWithResponse(ctx context.Context,
 }
 
 // DeclineAgentTurnWithBodyWithResponse request with arbitrary body returning *DeclineAgentTurnResponse
-func (c *ClientWithResponses) DeclineAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
-	rsp, err := c.DeclineAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) DeclineAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
+	rsp, err := c.DeclineAgentTurnWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseDeclineAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) DeclineAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
-	rsp, err := c.DeclineAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) DeclineAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body DeclineAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*DeclineAgentTurnResponse, error) {
+	rsp, err := c.DeclineAgentTurn(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43023,16 +43106,16 @@ func (c *ClientWithResponses) DeclineAgentTurnWithResponse(ctx context.Context, 
 }
 
 // FailAgentTurnWithBodyWithResponse request with arbitrary body returning *FailAgentTurnResponse
-func (c *ClientWithResponses) FailAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
-	rsp, err := c.FailAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) FailAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
+	rsp, err := c.FailAgentTurnWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseFailAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) FailAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
-	rsp, err := c.FailAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) FailAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body FailAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*FailAgentTurnResponse, error) {
+	rsp, err := c.FailAgentTurn(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43040,16 +43123,16 @@ func (c *ClientWithResponses) FailAgentTurnWithResponse(ctx context.Context, res
 }
 
 // HoldAgentTurnWithBodyWithResponse request with arbitrary body returning *HoldAgentTurnResponse
-func (c *ClientWithResponses) HoldAgentTurnWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
-	rsp, err := c.HoldAgentTurnWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) HoldAgentTurnWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
+	rsp, err := c.HoldAgentTurnWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseHoldAgentTurnResponse(rsp)
 }
 
-func (c *ClientWithResponses) HoldAgentTurnWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
-	rsp, err := c.HoldAgentTurn(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) HoldAgentTurnWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body HoldAgentTurnJSONRequestBody, reqEditors ...RequestEditorFn) (*HoldAgentTurnResponse, error) {
+	rsp, err := c.HoldAgentTurn(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43057,55 +43140,20 @@ func (c *ClientWithResponses) HoldAgentTurnWithResponse(ctx context.Context, res
 }
 
 // UpsertAgentTurnMessagesWithBodyWithResponse request with arbitrary body returning *UpsertAgentTurnMessagesResponse
-func (c *ClientWithResponses) UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
-	rsp, err := c.UpsertAgentTurnMessagesWithBody(ctx, resourceId, turnId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) UpsertAgentTurnMessagesWithBodyWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
+	rsp, err := c.UpsertAgentTurnMessagesWithBody(ctx, agentId, turnId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpsertAgentTurnMessagesResponse(rsp)
 }
 
-func (c *ClientWithResponses) UpsertAgentTurnMessagesWithResponse(ctx context.Context, resourceId IDParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
-	rsp, err := c.UpsertAgentTurnMessages(ctx, resourceId, turnId, body, reqEditors...)
+func (c *ClientWithResponses) UpsertAgentTurnMessagesWithResponse(ctx context.Context, agentId AgentPathParam, turnId AgentTurnIDParam, body UpsertAgentTurnMessagesJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertAgentTurnMessagesResponse, error) {
+	rsp, err := c.UpsertAgentTurnMessages(ctx, agentId, turnId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpsertAgentTurnMessagesResponse(rsp)
-}
-
-// ListAPIKeysWithResponse request returning *ListAPIKeysResponse
-func (c *ClientWithResponses) ListAPIKeysWithResponse(ctx context.Context, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error) {
-	rsp, err := c.ListAPIKeys(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListAPIKeysResponse(rsp)
-}
-
-// CreateAPIKeyWithBodyWithResponse request with arbitrary body returning *CreateAPIKeyResponse
-func (c *ClientWithResponses) CreateAPIKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error) {
-	rsp, err := c.CreateAPIKeyWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAPIKeyResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateAPIKeyWithResponse(ctx context.Context, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error) {
-	rsp, err := c.CreateAPIKey(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateAPIKeyResponse(rsp)
-}
-
-// DeleteAPIKeyWithResponse request returning *DeleteAPIKeyResponse
-func (c *ClientWithResponses) DeleteAPIKeyWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteAPIKeyResponse, error) {
-	rsp, err := c.DeleteAPIKey(ctx, resourceId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteAPIKeyResponse(rsp)
 }
 
 // ListArtifactsWithResponse request returning *ListArtifactsResponse
@@ -43144,15 +43192,6 @@ func (c *ClientWithResponses) GetArtifactWithResponse(ctx context.Context, artif
 	return ParseGetArtifactResponse(rsp)
 }
 
-// ListArtifactVersionsWithResponse request returning *ListArtifactVersionsResponse
-func (c *ClientWithResponses) ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error) {
-	rsp, err := c.ListArtifactVersions(ctx, artifactId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListArtifactVersionsResponse(rsp)
-}
-
 // GetArtifactContentWithResponse request returning *GetArtifactContentResponse
 func (c *ClientWithResponses) GetArtifactContentWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*GetArtifactContentResponse, error) {
 	rsp, err := c.GetArtifactContent(ctx, artifactId, reqEditors...)
@@ -43171,13 +43210,13 @@ func (c *ClientWithResponses) CreateArtifactSignedUrlWithResponse(ctx context.Co
 	return ParseCreateArtifactSignedUrlResponse(rsp)
 }
 
-// ListBillingUsageEventsWithResponse request returning *ListBillingUsageEventsResponse
-func (c *ClientWithResponses) ListBillingUsageEventsWithResponse(ctx context.Context, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*ListBillingUsageEventsResponse, error) {
-	rsp, err := c.ListBillingUsageEvents(ctx, params, reqEditors...)
+// ListArtifactVersionsWithResponse request returning *ListArtifactVersionsResponse
+func (c *ClientWithResponses) ListArtifactVersionsWithResponse(ctx context.Context, artifactId ArtifactIdParam, reqEditors ...RequestEditorFn) (*ListArtifactVersionsResponse, error) {
+	rsp, err := c.ListArtifactVersions(ctx, artifactId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseListBillingUsageEventsResponse(rsp)
+	return ParseListArtifactVersionsResponse(rsp)
 }
 
 // ListCatalogActionsWithResponse request returning *ListCatalogActionsResponse
@@ -43214,6 +43253,15 @@ func (c *ClientWithResponses) ListCatalogModelsWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseListCatalogModelsResponse(rsp)
+}
+
+// ListOrgPermissionsWithResponse request returning *ListOrgPermissionsResponse
+func (c *ClientWithResponses) ListOrgPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOrgPermissionsResponse, error) {
+	rsp, err := c.ListOrgPermissions(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListOrgPermissionsResponse(rsp)
 }
 
 // ListCatalogProvidersWithResponse request returning *ListCatalogProvidersResponse
@@ -43565,8 +43613,8 @@ func (c *ClientWithResponses) CreateInteractionWithResponse(ctx context.Context,
 }
 
 // GetInteractionWithResponse request returning *GetInteractionResponse
-func (c *ClientWithResponses) GetInteractionWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetInteractionResponse, error) {
-	rsp, err := c.GetInteraction(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) GetInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, reqEditors ...RequestEditorFn) (*GetInteractionResponse, error) {
+	rsp, err := c.GetInteraction(ctx, interactionId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43574,16 +43622,16 @@ func (c *ClientWithResponses) GetInteractionWithResponse(ctx context.Context, re
 }
 
 // CancelInteractionWithBodyWithResponse request with arbitrary body returning *CancelInteractionResponse
-func (c *ClientWithResponses) CancelInteractionWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error) {
-	rsp, err := c.CancelInteractionWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CancelInteractionWithBodyWithResponse(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error) {
+	rsp, err := c.CancelInteractionWithBody(ctx, interactionId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCancelInteractionResponse(rsp)
 }
 
-func (c *ClientWithResponses) CancelInteractionWithResponse(ctx context.Context, resourceId IDParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error) {
-	rsp, err := c.CancelInteraction(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) CancelInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, body CancelInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*CancelInteractionResponse, error) {
+	rsp, err := c.CancelInteraction(ctx, interactionId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43591,16 +43639,16 @@ func (c *ClientWithResponses) CancelInteractionWithResponse(ctx context.Context,
 }
 
 // RespondToInteractionWithBodyWithResponse request with arbitrary body returning *RespondToInteractionResponse
-func (c *ClientWithResponses) RespondToInteractionWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error) {
-	rsp, err := c.RespondToInteractionWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) RespondToInteractionWithBodyWithResponse(ctx context.Context, interactionId InteractionPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error) {
+	rsp, err := c.RespondToInteractionWithBody(ctx, interactionId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseRespondToInteractionResponse(rsp)
 }
 
-func (c *ClientWithResponses) RespondToInteractionWithResponse(ctx context.Context, resourceId IDParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error) {
-	rsp, err := c.RespondToInteraction(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) RespondToInteractionWithResponse(ctx context.Context, interactionId InteractionPathParam, body RespondToInteractionJSONRequestBody, reqEditors ...RequestEditorFn) (*RespondToInteractionResponse, error) {
+	rsp, err := c.RespondToInteraction(ctx, interactionId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43798,6 +43846,41 @@ func (c *ClientWithResponses) MoveLibraryFolderWithResponse(ctx context.Context,
 	return ParseMoveLibraryFolderResponse(rsp)
 }
 
+// GetRoutineProposalWithResponse request returning *GetRoutineProposalResponse
+func (c *ClientWithResponses) GetRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*GetRoutineProposalResponse, error) {
+	rsp, err := c.GetRoutineProposal(ctx, proposalId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoutineProposalResponse(rsp)
+}
+
+// ApproveRoutineProposalWithBodyWithResponse request with arbitrary body returning *ApproveRoutineProposalResponse
+func (c *ClientWithResponses) ApproveRoutineProposalWithBodyWithResponse(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error) {
+	rsp, err := c.ApproveRoutineProposalWithBody(ctx, proposalId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveRoutineProposalResponse(rsp)
+}
+
+func (c *ClientWithResponses) ApproveRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error) {
+	rsp, err := c.ApproveRoutineProposal(ctx, proposalId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveRoutineProposalResponse(rsp)
+}
+
+// DismissRoutineProposalWithResponse request returning *DismissRoutineProposalResponse
+func (c *ClientWithResponses) DismissRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*DismissRoutineProposalResponse, error) {
+	rsp, err := c.DismissRoutineProposal(ctx, proposalId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDismissRoutineProposalResponse(rsp)
+}
+
 // ScheduleOrgDeletionWithBodyWithResponse request with arbitrary body returning *ScheduleOrgDeletionResponse
 func (c *ClientWithResponses) ScheduleOrgDeletionWithBodyWithResponse(ctx context.Context, orgId OrgIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ScheduleOrgDeletionResponse, error) {
 	rsp, err := c.ScheduleOrgDeletionWithBody(ctx, orgId, contentType, body, reqEditors...)
@@ -43813,6 +43896,68 @@ func (c *ClientWithResponses) ScheduleOrgDeletionWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseScheduleOrgDeletionResponse(rsp)
+}
+
+// ListActionInvocationsWithResponse request returning *ListActionInvocationsResponse
+func (c *ClientWithResponses) ListActionInvocationsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error) {
+	rsp, err := c.ListActionInvocations(ctx, orgId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListActionInvocationsResponse(rsp)
+}
+
+// GetActionInvocationWithResponse request returning *GetActionInvocationResponse
+func (c *ClientWithResponses) GetActionInvocationWithResponse(ctx context.Context, orgId OrgPathParam, jobId string, reqEditors ...RequestEditorFn) (*GetActionInvocationResponse, error) {
+	rsp, err := c.GetActionInvocation(ctx, orgId, jobId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetActionInvocationResponse(rsp)
+}
+
+// ListAPIKeysWithResponse request returning *ListAPIKeysResponse
+func (c *ClientWithResponses) ListAPIKeysWithResponse(ctx context.Context, orgId OrgPathParam, params *ListAPIKeysParams, reqEditors ...RequestEditorFn) (*ListAPIKeysResponse, error) {
+	rsp, err := c.ListAPIKeys(ctx, orgId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAPIKeysResponse(rsp)
+}
+
+// CreateAPIKeyWithBodyWithResponse request with arbitrary body returning *CreateAPIKeyResponse
+func (c *ClientWithResponses) CreateAPIKeyWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error) {
+	rsp, err := c.CreateAPIKeyWithBody(ctx, orgId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAPIKeyResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateAPIKeyWithResponse(ctx context.Context, orgId OrgPathParam, body CreateAPIKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAPIKeyResponse, error) {
+	rsp, err := c.CreateAPIKey(ctx, orgId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAPIKeyResponse(rsp)
+}
+
+// DeleteAPIKeyWithResponse request returning *DeleteAPIKeyResponse
+func (c *ClientWithResponses) DeleteAPIKeyWithResponse(ctx context.Context, orgId OrgPathParam, apiKeyId APIKeyPathParam, reqEditors ...RequestEditorFn) (*DeleteAPIKeyResponse, error) {
+	rsp, err := c.DeleteAPIKey(ctx, orgId, apiKeyId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteAPIKeyResponse(rsp)
+}
+
+// ListBillingUsageEventsWithResponse request returning *ListBillingUsageEventsResponse
+func (c *ClientWithResponses) ListBillingUsageEventsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListBillingUsageEventsParams, reqEditors ...RequestEditorFn) (*ListBillingUsageEventsResponse, error) {
+	rsp, err := c.ListBillingUsageEvents(ctx, orgId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBillingUsageEventsResponse(rsp)
 }
 
 // GetOrgContextWithResponse request returning *GetOrgContextResponse
@@ -43859,18 +44004,9 @@ func (c *ClientWithResponses) GetOrgDeletionWithResponse(ctx context.Context, or
 	return ParseGetOrgDeletionResponse(rsp)
 }
 
-// ListOrgPermissionsWithResponse request returning *ListOrgPermissionsResponse
-func (c *ClientWithResponses) ListOrgPermissionsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListOrgPermissionsResponse, error) {
-	rsp, err := c.ListOrgPermissions(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListOrgPermissionsResponse(rsp)
-}
-
 // ListPrincipalsWithResponse request returning *ListPrincipalsResponse
-func (c *ClientWithResponses) ListPrincipalsWithResponse(ctx context.Context, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*ListPrincipalsResponse, error) {
-	rsp, err := c.ListPrincipals(ctx, params, reqEditors...)
+func (c *ClientWithResponses) ListPrincipalsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListPrincipalsParams, reqEditors ...RequestEditorFn) (*ListPrincipalsResponse, error) {
+	rsp, err := c.ListPrincipals(ctx, orgId, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43878,16 +44014,16 @@ func (c *ClientWithResponses) ListPrincipalsWithResponse(ctx context.Context, pa
 }
 
 // CreatePrincipalWithBodyWithResponse request with arbitrary body returning *CreatePrincipalResponse
-func (c *ClientWithResponses) CreatePrincipalWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error) {
-	rsp, err := c.CreatePrincipalWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreatePrincipalWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error) {
+	rsp, err := c.CreatePrincipalWithBody(ctx, orgId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseCreatePrincipalResponse(rsp)
 }
 
-func (c *ClientWithResponses) CreatePrincipalWithResponse(ctx context.Context, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error) {
-	rsp, err := c.CreatePrincipal(ctx, body, reqEditors...)
+func (c *ClientWithResponses) CreatePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, body CreatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePrincipalResponse, error) {
+	rsp, err := c.CreatePrincipal(ctx, orgId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43895,8 +44031,8 @@ func (c *ClientWithResponses) CreatePrincipalWithResponse(ctx context.Context, b
 }
 
 // DeletePrincipalWithResponse request returning *DeletePrincipalResponse
-func (c *ClientWithResponses) DeletePrincipalWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeletePrincipalResponse, error) {
-	rsp, err := c.DeletePrincipal(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) DeletePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*DeletePrincipalResponse, error) {
+	rsp, err := c.DeletePrincipal(ctx, orgId, principalId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43904,8 +44040,8 @@ func (c *ClientWithResponses) DeletePrincipalWithResponse(ctx context.Context, r
 }
 
 // GetPrincipalWithResponse request returning *GetPrincipalResponse
-func (c *ClientWithResponses) GetPrincipalWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error) {
-	rsp, err := c.GetPrincipal(ctx, resourceId, reqEditors...)
+func (c *ClientWithResponses) GetPrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error) {
+	rsp, err := c.GetPrincipal(ctx, orgId, principalId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -43913,20 +44049,125 @@ func (c *ClientWithResponses) GetPrincipalWithResponse(ctx context.Context, reso
 }
 
 // UpdatePrincipalWithBodyWithResponse request with arbitrary body returning *UpdatePrincipalResponse
-func (c *ClientWithResponses) UpdatePrincipalWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error) {
-	rsp, err := c.UpdatePrincipalWithBody(ctx, resourceId, contentType, body, reqEditors...)
+func (c *ClientWithResponses) UpdatePrincipalWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error) {
+	rsp, err := c.UpdatePrincipalWithBody(ctx, orgId, principalId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdatePrincipalResponse(rsp)
 }
 
-func (c *ClientWithResponses) UpdatePrincipalWithResponse(ctx context.Context, resourceId IDParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error) {
-	rsp, err := c.UpdatePrincipal(ctx, resourceId, body, reqEditors...)
+func (c *ClientWithResponses) UpdatePrincipalWithResponse(ctx context.Context, orgId OrgPathParam, principalId PrincipalPathParam, body UpdatePrincipalJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePrincipalResponse, error) {
+	rsp, err := c.UpdatePrincipal(ctx, orgId, principalId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
 	return ParseUpdatePrincipalResponse(rsp)
+}
+
+// ListRoleAssignmentsWithResponse request returning *ListRoleAssignmentsResponse
+func (c *ClientWithResponses) ListRoleAssignmentsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*ListRoleAssignmentsResponse, error) {
+	rsp, err := c.ListRoleAssignments(ctx, orgId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRoleAssignmentsResponse(rsp)
+}
+
+// CreateRoleAssignmentWithBodyWithResponse request with arbitrary body returning *CreateRoleAssignmentResponse
+func (c *ClientWithResponses) CreateRoleAssignmentWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error) {
+	rsp, err := c.CreateRoleAssignmentWithBody(ctx, orgId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleAssignmentResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateRoleAssignmentWithResponse(ctx context.Context, orgId OrgPathParam, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error) {
+	rsp, err := c.CreateRoleAssignment(ctx, orgId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleAssignmentResponse(rsp)
+}
+
+// DeleteRoleAssignmentWithResponse request returning *DeleteRoleAssignmentResponse
+func (c *ClientWithResponses) DeleteRoleAssignmentWithResponse(ctx context.Context, orgId OrgPathParam, roleAssignmentId RoleAssignmentPathParam, reqEditors ...RequestEditorFn) (*DeleteRoleAssignmentResponse, error) {
+	rsp, err := c.DeleteRoleAssignment(ctx, orgId, roleAssignmentId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRoleAssignmentResponse(rsp)
+}
+
+// ListRolesWithResponse request returning *ListRolesResponse
+func (c *ClientWithResponses) ListRolesWithResponse(ctx context.Context, orgId OrgPathParam, params *ListRolesParams, reqEditors ...RequestEditorFn) (*ListRolesResponse, error) {
+	rsp, err := c.ListRoles(ctx, orgId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRolesResponse(rsp)
+}
+
+// CreateRoleWithBodyWithResponse request with arbitrary body returning *CreateRoleResponse
+func (c *ClientWithResponses) CreateRoleWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
+	rsp, err := c.CreateRoleWithBody(ctx, orgId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateRoleWithResponse(ctx context.Context, orgId OrgPathParam, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
+	rsp, err := c.CreateRole(ctx, orgId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleResponse(rsp)
+}
+
+// DeleteRoleWithResponse request returning *DeleteRoleResponse
+func (c *ClientWithResponses) DeleteRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error) {
+	rsp, err := c.DeleteRole(ctx, orgId, roleId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRoleResponse(rsp)
+}
+
+// GetRoleWithResponse request returning *GetRoleResponse
+func (c *ClientWithResponses) GetRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, reqEditors ...RequestEditorFn) (*GetRoleResponse, error) {
+	rsp, err := c.GetRole(ctx, orgId, roleId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoleResponse(rsp)
+}
+
+// UpdateRoleWithBodyWithResponse request with arbitrary body returning *UpdateRoleResponse
+func (c *ClientWithResponses) UpdateRoleWithBodyWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
+	rsp, err := c.UpdateRoleWithBody(ctx, orgId, roleId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRoleResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpdateRoleWithResponse(ctx context.Context, orgId OrgPathParam, roleId RolePathParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
+	rsp, err := c.UpdateRole(ctx, orgId, roleId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRoleResponse(rsp)
+}
+
+// GetArtifactStorageQuotaWithResponse request returning *GetArtifactStorageQuotaResponse
+func (c *ClientWithResponses) GetArtifactStorageQuotaWithResponse(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*GetArtifactStorageQuotaResponse, error) {
+	rsp, err := c.GetArtifactStorageQuota(ctx, orgId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetArtifactStorageQuotaResponse(rsp)
 }
 
 // ListProjectsWithResponse request returning *ListProjectsResponse
@@ -43954,102 +44195,6 @@ func (c *ClientWithResponses) SearchProjectWithResponse(ctx context.Context, pro
 		return nil, err
 	}
 	return ParseSearchProjectResponse(rsp)
-}
-
-// ListRoleAssignmentsWithResponse request returning *ListRoleAssignmentsResponse
-func (c *ClientWithResponses) ListRoleAssignmentsWithResponse(ctx context.Context, params *ListRoleAssignmentsParams, reqEditors ...RequestEditorFn) (*ListRoleAssignmentsResponse, error) {
-	rsp, err := c.ListRoleAssignments(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListRoleAssignmentsResponse(rsp)
-}
-
-// CreateRoleAssignmentWithBodyWithResponse request with arbitrary body returning *CreateRoleAssignmentResponse
-func (c *ClientWithResponses) CreateRoleAssignmentWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error) {
-	rsp, err := c.CreateRoleAssignmentWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRoleAssignmentResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateRoleAssignmentWithResponse(ctx context.Context, body CreateRoleAssignmentJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleAssignmentResponse, error) {
-	rsp, err := c.CreateRoleAssignment(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRoleAssignmentResponse(rsp)
-}
-
-// DeleteRoleAssignmentWithResponse request returning *DeleteRoleAssignmentResponse
-func (c *ClientWithResponses) DeleteRoleAssignmentWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteRoleAssignmentResponse, error) {
-	rsp, err := c.DeleteRoleAssignment(ctx, resourceId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteRoleAssignmentResponse(rsp)
-}
-
-// ListRolesWithResponse request returning *ListRolesResponse
-func (c *ClientWithResponses) ListRolesWithResponse(ctx context.Context, params *ListRolesParams, reqEditors ...RequestEditorFn) (*ListRolesResponse, error) {
-	rsp, err := c.ListRoles(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListRolesResponse(rsp)
-}
-
-// CreateRoleWithBodyWithResponse request with arbitrary body returning *CreateRoleResponse
-func (c *ClientWithResponses) CreateRoleWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
-	rsp, err := c.CreateRoleWithBody(ctx, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRoleResponse(rsp)
-}
-
-func (c *ClientWithResponses) CreateRoleWithResponse(ctx context.Context, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
-	rsp, err := c.CreateRole(ctx, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseCreateRoleResponse(rsp)
-}
-
-// DeleteRoleWithResponse request returning *DeleteRoleResponse
-func (c *ClientWithResponses) DeleteRoleWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error) {
-	rsp, err := c.DeleteRole(ctx, resourceId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDeleteRoleResponse(rsp)
-}
-
-// GetRoleWithResponse request returning *GetRoleResponse
-func (c *ClientWithResponses) GetRoleWithResponse(ctx context.Context, resourceId IDParam, reqEditors ...RequestEditorFn) (*GetRoleResponse, error) {
-	rsp, err := c.GetRole(ctx, resourceId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetRoleResponse(rsp)
-}
-
-// UpdateRoleWithBodyWithResponse request with arbitrary body returning *UpdateRoleResponse
-func (c *ClientWithResponses) UpdateRoleWithBodyWithResponse(ctx context.Context, resourceId IDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
-	rsp, err := c.UpdateRoleWithBody(ctx, resourceId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateRoleResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpdateRoleWithResponse(ctx context.Context, resourceId IDParam, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
-	rsp, err := c.UpdateRole(ctx, resourceId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateRoleResponse(rsp)
 }
 
 // ListRoutinesWithResponse request returning *ListRoutinesResponse
@@ -44093,59 +44238,6 @@ func (c *ClientWithResponses) PreviewRoutineFollowKeyWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParsePreviewRoutineFollowKeyResponse(rsp)
-}
-
-// ListRoutineOccurrencesWithResponse request returning *ListRoutineOccurrencesResponse
-func (c *ClientWithResponses) ListRoutineOccurrencesWithResponse(ctx context.Context, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*ListRoutineOccurrencesResponse, error) {
-	rsp, err := c.ListRoutineOccurrences(ctx, params, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseListRoutineOccurrencesResponse(rsp)
-}
-
-// GetRoutineOccurrenceWithResponse request returning *GetRoutineOccurrenceResponse
-func (c *ClientWithResponses) GetRoutineOccurrenceWithResponse(ctx context.Context, occurrenceId string, reqEditors ...RequestEditorFn) (*GetRoutineOccurrenceResponse, error) {
-	rsp, err := c.GetRoutineOccurrence(ctx, occurrenceId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetRoutineOccurrenceResponse(rsp)
-}
-
-// GetRoutineProposalWithResponse request returning *GetRoutineProposalResponse
-func (c *ClientWithResponses) GetRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*GetRoutineProposalResponse, error) {
-	rsp, err := c.GetRoutineProposal(ctx, proposalId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetRoutineProposalResponse(rsp)
-}
-
-// ApproveRoutineProposalWithBodyWithResponse request with arbitrary body returning *ApproveRoutineProposalResponse
-func (c *ClientWithResponses) ApproveRoutineProposalWithBodyWithResponse(ctx context.Context, proposalId RoutineProposalID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error) {
-	rsp, err := c.ApproveRoutineProposalWithBody(ctx, proposalId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseApproveRoutineProposalResponse(rsp)
-}
-
-func (c *ClientWithResponses) ApproveRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, body ApproveRoutineProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveRoutineProposalResponse, error) {
-	rsp, err := c.ApproveRoutineProposal(ctx, proposalId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseApproveRoutineProposalResponse(rsp)
-}
-
-// DismissRoutineProposalWithResponse request returning *DismissRoutineProposalResponse
-func (c *ClientWithResponses) DismissRoutineProposalWithResponse(ctx context.Context, proposalId RoutineProposalID, reqEditors ...RequestEditorFn) (*DismissRoutineProposalResponse, error) {
-	rsp, err := c.DismissRoutineProposal(ctx, proposalId, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseDismissRoutineProposalResponse(rsp)
 }
 
 // DeleteRoutineWithResponse request returning *DeleteRoutineResponse
@@ -44201,6 +44293,24 @@ func (c *ClientWithResponses) ListRoutineChangesWithResponse(ctx context.Context
 	return ParseListRoutineChangesResponse(rsp)
 }
 
+// ListRoutineOccurrencesWithResponse request returning *ListRoutineOccurrencesResponse
+func (c *ClientWithResponses) ListRoutineOccurrencesWithResponse(ctx context.Context, routineId RoutineIDOrAny, params *ListRoutineOccurrencesParams, reqEditors ...RequestEditorFn) (*ListRoutineOccurrencesResponse, error) {
+	rsp, err := c.ListRoutineOccurrences(ctx, routineId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRoutineOccurrencesResponse(rsp)
+}
+
+// GetRoutineOccurrenceWithResponse request returning *GetRoutineOccurrenceResponse
+func (c *ClientWithResponses) GetRoutineOccurrenceWithResponse(ctx context.Context, routineId RoutineIDOrAny, occurrenceId string, reqEditors ...RequestEditorFn) (*GetRoutineOccurrenceResponse, error) {
+	rsp, err := c.GetRoutineOccurrence(ctx, routineId, occurrenceId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRoutineOccurrenceResponse(rsp)
+}
+
 // PauseRoutineWithResponse request returning *PauseRoutineResponse
 func (c *ClientWithResponses) PauseRoutineWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*PauseRoutineResponse, error) {
 	rsp, err := c.PauseRoutine(ctx, routineId, reqEditors...)
@@ -44245,13 +44355,13 @@ func (c *ClientWithResponses) RemoveRoutinePrincipalWithResponse(ctx context.Con
 	return ParseRemoveRoutinePrincipalResponse(rsp)
 }
 
-// MarkRoutineReadWithResponse request returning *MarkRoutineReadResponse
-func (c *ClientWithResponses) MarkRoutineReadWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*MarkRoutineReadResponse, error) {
-	rsp, err := c.MarkRoutineRead(ctx, routineId, reqEditors...)
+// UpdateRoutineReadStateWithResponse request returning *UpdateRoutineReadStateResponse
+func (c *ClientWithResponses) UpdateRoutineReadStateWithResponse(ctx context.Context, routineId RoutineID, reqEditors ...RequestEditorFn) (*UpdateRoutineReadStateResponse, error) {
+	rsp, err := c.UpdateRoutineReadState(ctx, routineId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseMarkRoutineReadResponse(rsp)
+	return ParseUpdateRoutineReadStateResponse(rsp)
 }
 
 // ResumeRoutineWithResponse request returning *ResumeRoutineResponse
@@ -44501,13 +44611,13 @@ func (c *ClientWithResponses) CancelNudgeWithResponse(ctx context.Context, sessi
 	return ParseCancelNudgeResponse(rsp)
 }
 
-// MarkSessionReadWithResponse request returning *MarkSessionReadResponse
-func (c *ClientWithResponses) MarkSessionReadWithResponse(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*MarkSessionReadResponse, error) {
-	rsp, err := c.MarkSessionRead(ctx, sessionId, reqEditors...)
+// UpdateSessionReadStateWithResponse request returning *UpdateSessionReadStateResponse
+func (c *ClientWithResponses) UpdateSessionReadStateWithResponse(ctx context.Context, sessionId SessionIdParam, reqEditors ...RequestEditorFn) (*UpdateSessionReadStateResponse, error) {
+	rsp, err := c.UpdateSessionReadState(ctx, sessionId, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseMarkSessionReadResponse(rsp)
+	return ParseUpdateSessionReadStateResponse(rsp)
 }
 
 // CreateSessionArtifactReferenceWithBodyWithResponse request with arbitrary body returning *CreateSessionArtifactReferenceResponse
@@ -44581,15 +44691,6 @@ func (c *ClientWithResponses) CancelTurnWithResponse(ctx context.Context, sessio
 	return ParseCancelTurnResponse(rsp)
 }
 
-// GetArtifactStorageQuotaWithResponse request returning *GetArtifactStorageQuotaResponse
-func (c *ClientWithResponses) GetArtifactStorageQuotaWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetArtifactStorageQuotaResponse, error) {
-	rsp, err := c.GetArtifactStorageQuota(ctx, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseGetArtifactStorageQuotaResponse(rsp)
-}
-
 // ListSkillsWithResponse request returning *ListSkillsResponse
 func (c *ClientWithResponses) ListSkillsWithResponse(ctx context.Context, params *ListSkillsParams, reqEditors ...RequestEditorFn) (*ListSkillsResponse, error) {
 	rsp, err := c.ListSkills(ctx, params, reqEditors...)
@@ -44649,23 +44750,6 @@ func (c *ClientWithResponses) GetSkillWithResponse(ctx context.Context, skillId 
 		return nil, err
 	}
 	return ParseGetSkillResponse(rsp)
-}
-
-// UpdateSkillProjectWithBodyWithResponse request with arbitrary body returning *UpdateSkillProjectResponse
-func (c *ClientWithResponses) UpdateSkillProjectWithBodyWithResponse(ctx context.Context, skillId string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error) {
-	rsp, err := c.UpdateSkillProjectWithBody(ctx, skillId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateSkillProjectResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpdateSkillProjectWithResponse(ctx context.Context, skillId string, body UpdateSkillProjectJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateSkillProjectResponse, error) {
-	rsp, err := c.UpdateSkillProject(ctx, skillId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpdateSkillProjectResponse(rsp)
 }
 
 // UpdateSkillWithBodyWithResponse request with arbitrary body returning *UpdateSkillResponse
@@ -44746,6 +44830,23 @@ func (c *ClientWithResponses) UpdateTableWithResponse(ctx context.Context, table
 	return ParseUpdateTableResponse(rsp)
 }
 
+// CreateTableRowWithBodyWithResponse request with arbitrary body returning *CreateTableRowResponse
+func (c *ClientWithResponses) CreateTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error) {
+	rsp, err := c.CreateTableRowWithBody(ctx, tableId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTableRowResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateTableRowWithResponse(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error) {
+	rsp, err := c.CreateTableRow(ctx, tableId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTableRowResponse(rsp)
+}
+
 // BulkCreateTableRowsWithBodyWithResponse request with arbitrary body returning *BulkCreateTableRowsResponse
 func (c *ClientWithResponses) BulkCreateTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BulkCreateTableRowsResponse, error) {
 	rsp, err := c.BulkCreateTableRowsWithBody(ctx, tableId, contentType, body, reqEditors...)
@@ -44780,21 +44881,38 @@ func (c *ClientWithResponses) QueryTableRowsWithResponse(ctx context.Context, ta
 	return ParseQueryTableRowsResponse(rsp)
 }
 
-// CreateTableRowWithBodyWithResponse request with arbitrary body returning *CreateTableRowResponse
-func (c *ClientWithResponses) CreateTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error) {
-	rsp, err := c.CreateTableRowWithBody(ctx, tableId, contentType, body, reqEditors...)
+// SearchTableRowsWithBodyWithResponse request with arbitrary body returning *SearchTableRowsResponse
+func (c *ClientWithResponses) SearchTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error) {
+	rsp, err := c.SearchTableRowsWithBody(ctx, tableId, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseCreateTableRowResponse(rsp)
+	return ParseSearchTableRowsResponse(rsp)
 }
 
-func (c *ClientWithResponses) CreateTableRowWithResponse(ctx context.Context, tableId TableIDParam, body CreateTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTableRowResponse, error) {
-	rsp, err := c.CreateTableRow(ctx, tableId, body, reqEditors...)
+func (c *ClientWithResponses) SearchTableRowsWithResponse(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error) {
+	rsp, err := c.SearchTableRows(ctx, tableId, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
-	return ParseCreateTableRowResponse(rsp)
+	return ParseSearchTableRowsResponse(rsp)
+}
+
+// UpsertTableRowWithBodyWithResponse request with arbitrary body returning *UpsertTableRowResponse
+func (c *ClientWithResponses) UpsertTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error) {
+	rsp, err := c.UpsertTableRowWithBody(ctx, tableId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpsertTableRowResponse(rsp)
+}
+
+func (c *ClientWithResponses) UpsertTableRowWithResponse(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error) {
+	rsp, err := c.UpsertTableRow(ctx, tableId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpsertTableRowResponse(rsp)
 }
 
 // DeleteTableRowWithResponse request returning *DeleteTableRowResponse
@@ -44832,23 +44950,6 @@ func (c *ClientWithResponses) UpdateTableRowWithResponse(ctx context.Context, ta
 	return ParseUpdateTableRowResponse(rsp)
 }
 
-// SearchTableRowsWithBodyWithResponse request with arbitrary body returning *SearchTableRowsResponse
-func (c *ClientWithResponses) SearchTableRowsWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error) {
-	rsp, err := c.SearchTableRowsWithBody(ctx, tableId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSearchTableRowsResponse(rsp)
-}
-
-func (c *ClientWithResponses) SearchTableRowsWithResponse(ctx context.Context, tableId TableIDParam, body SearchTableRowsJSONRequestBody, reqEditors ...RequestEditorFn) (*SearchTableRowsResponse, error) {
-	rsp, err := c.SearchTableRows(ctx, tableId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseSearchTableRowsResponse(rsp)
-}
-
 // GetTableStatsWithResponse request returning *GetTableStatsResponse
 func (c *ClientWithResponses) GetTableStatsWithResponse(ctx context.Context, tableId TableIDParam, reqEditors ...RequestEditorFn) (*GetTableStatsResponse, error) {
 	rsp, err := c.GetTableStats(ctx, tableId, reqEditors...)
@@ -44856,23 +44957,6 @@ func (c *ClientWithResponses) GetTableStatsWithResponse(ctx context.Context, tab
 		return nil, err
 	}
 	return ParseGetTableStatsResponse(rsp)
-}
-
-// UpsertTableRowWithBodyWithResponse request with arbitrary body returning *UpsertTableRowResponse
-func (c *ClientWithResponses) UpsertTableRowWithBodyWithResponse(ctx context.Context, tableId TableIDParam, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error) {
-	rsp, err := c.UpsertTableRowWithBody(ctx, tableId, contentType, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpsertTableRowResponse(rsp)
-}
-
-func (c *ClientWithResponses) UpsertTableRowWithResponse(ctx context.Context, tableId TableIDParam, body UpsertTableRowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpsertTableRowResponse, error) {
-	rsp, err := c.UpsertTableRow(ctx, tableId, body, reqEditors...)
-	if err != nil {
-		return nil, err
-	}
-	return ParseUpsertTableRowResponse(rsp)
 }
 
 // ListTableViewsWithResponse request returning *ListTableViewsResponse
@@ -44943,86 +45027,6 @@ func (c *ClientWithResponses) OpenWorkerSocketWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseOpenWorkerSocketResponse(rsp)
-}
-
-// ParseListActionInvocationsResponse parses an HTTP response from a ListActionInvocationsWithResponse call
-func ParseListActionInvocationsResponse(rsp *http.Response) (*ListActionInvocationsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListActionInvocationsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ActionInvocationListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetActionInvocationResponse parses an HTTP response from a GetActionInvocationWithResponse call
-func ParseGetActionInvocationResponse(rsp *http.Response) (*GetActionInvocationResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetActionInvocationResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ActionInvocationResult
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
 }
 
 // ParseCreateActionResponse parses an HTTP response from a CreateActionWithResponse call
@@ -45242,6 +45246,13 @@ func ParseInvokeActionResponse(rsp *http.Response) (*InvokeActionResponse, error
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 402:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON402 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
 		var dest Forbidden
@@ -47412,175 +47423,6 @@ func ParseUpsertAgentTurnMessagesResponse(rsp *http.Response) (*UpsertAgentTurnM
 	return response, nil
 }
 
-// ParseListAPIKeysResponse parses an HTTP response from a ListAPIKeysWithResponse call
-func ParseListAPIKeysResponse(rsp *http.Response) (*ListAPIKeysResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListAPIKeysResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest APIKeyListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseCreateAPIKeyResponse parses an HTTP response from a CreateAPIKeyWithResponse call
-func ParseCreateAPIKeyResponse(rsp *http.Response) (*CreateAPIKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &CreateAPIKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest APIKeyCreateResult
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDeleteAPIKeyResponse parses an HTTP response from a DeleteAPIKeyWithResponse call
-func ParseDeleteAPIKeyResponse(rsp *http.Response) (*DeleteAPIKeyResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DeleteAPIKeyResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListArtifactsResponse parses an HTTP response from a ListArtifactsWithResponse call
 func ParseListArtifactsResponse(rsp *http.Response) (*ListArtifactsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47797,60 +47639,6 @@ func ParseGetArtifactResponse(rsp *http.Response) (*GetArtifactResponse, error) 
 	return response, nil
 }
 
-// ParseListArtifactVersionsResponse parses an HTTP response from a ListArtifactVersionsWithResponse call
-func ParseListArtifactVersionsResponse(rsp *http.Response) (*ListArtifactVersionsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListArtifactVersionsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ArtifactVersionList
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseGetArtifactContentResponse parses an HTTP response from a GetArtifactContentWithResponse call
 func ParseGetArtifactContentResponse(rsp *http.Response) (*GetArtifactContentResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -47966,22 +47754,22 @@ func ParseCreateArtifactSignedUrlResponse(rsp *http.Response) (*CreateArtifactSi
 	return response, nil
 }
 
-// ParseListBillingUsageEventsResponse parses an HTTP response from a ListBillingUsageEventsWithResponse call
-func ParseListBillingUsageEventsResponse(rsp *http.Response) (*ListBillingUsageEventsResponse, error) {
+// ParseListArtifactVersionsResponse parses an HTTP response from a ListArtifactVersionsWithResponse call
+func ParseListArtifactVersionsResponse(rsp *http.Response) (*ListArtifactVersionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &ListBillingUsageEventsResponse{
+	response := &ListArtifactVersionsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest BillingUsageEventListResponse
+		var dest ArtifactVersionList
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -48007,6 +47795,13 @@ func ParseListBillingUsageEventsResponse(rsp *http.Response) (*ListBillingUsageE
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 
@@ -48156,6 +47951,53 @@ func ParseListCatalogModelsResponse(rsp *http.Response) (*ListCatalogModelsRespo
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest ModelCatalogResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListOrgPermissionsResponse parses an HTTP response from a ListOrgPermissionsWithResponse call
+func ParseListOrgPermissionsResponse(rsp *http.Response) (*ListOrgPermissionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListOrgPermissionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PermissionCatalogResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -50653,6 +50495,154 @@ func ParseMoveLibraryFolderResponse(rsp *http.Response) (*MoveLibraryFolderRespo
 	return response, nil
 }
 
+// ParseGetRoutineProposalResponse parses an HTTP response from a GetRoutineProposalWithResponse call
+func ParseGetRoutineProposalResponse(rsp *http.Response) (*GetRoutineProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRoutineProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineProposal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveRoutineProposalResponse parses an HTTP response from a ApproveRoutineProposalWithResponse call
+func ParseApproveRoutineProposalResponse(rsp *http.Response) (*ApproveRoutineProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveRoutineProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Routine
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Routine
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDismissRoutineProposalResponse parses an HTTP response from a DismissRoutineProposalWithResponse call
+func ParseDismissRoutineProposalResponse(rsp *http.Response) (*DismissRoutineProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DismissRoutineProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineProposal
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseScheduleOrgDeletionResponse parses an HTTP response from a ScheduleOrgDeletionWithResponse call
 func ParseScheduleOrgDeletionResponse(rsp *http.Response) (*ScheduleOrgDeletionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50708,6 +50698,302 @@ func ParseScheduleOrgDeletionResponse(rsp *http.Response) (*ScheduleOrgDeletionR
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListActionInvocationsResponse parses an HTTP response from a ListActionInvocationsWithResponse call
+func ParseListActionInvocationsResponse(rsp *http.Response) (*ListActionInvocationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListActionInvocationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionInvocationListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetActionInvocationResponse parses an HTTP response from a GetActionInvocationWithResponse call
+func ParseGetActionInvocationResponse(rsp *http.Response) (*GetActionInvocationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetActionInvocationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionInvocationResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAPIKeysResponse parses an HTTP response from a ListAPIKeysWithResponse call
+func ParseListAPIKeysResponse(rsp *http.Response) (*ListAPIKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAPIKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest APIKeyListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAPIKeyResponse parses an HTTP response from a CreateAPIKeyWithResponse call
+func ParseCreateAPIKeyResponse(rsp *http.Response) (*CreateAPIKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAPIKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest APIKeyCreateResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteAPIKeyResponse parses an HTTP response from a DeleteAPIKeyWithResponse call
+func ParseDeleteAPIKeyResponse(rsp *http.Response) (*DeleteAPIKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteAPIKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBillingUsageEventsResponse parses an HTTP response from a ListBillingUsageEventsWithResponse call
+func ParseListBillingUsageEventsResponse(rsp *http.Response) (*ListBillingUsageEventsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBillingUsageEventsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BillingUsageEventListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	}
 
@@ -50889,53 +51175,6 @@ func ParseGetOrgDeletionResponse(rsp *http.Response) (*GetOrgDeletionResponse, e
 			return nil, err
 		}
 		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListOrgPermissionsResponse parses an HTTP response from a ListOrgPermissionsWithResponse call
-func ParseListOrgPermissionsResponse(rsp *http.Response) (*ListOrgPermissionsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListOrgPermissionsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest PermissionCatalogResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound
@@ -51199,168 +51438,6 @@ func ParseUpdatePrincipalResponse(rsp *http.Response) (*UpdatePrincipalResponse,
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListProjectsResponse parses an HTTP response from a ListProjectsWithResponse call
-func ParseListProjectsResponse(rsp *http.Response) (*ListProjectsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListProjectsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ProjectListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetProjectResponse parses an HTTP response from a GetProjectWithResponse call
-func ParseGetProjectResponse(rsp *http.Response) (*GetProjectResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetProjectResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Project
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseSearchProjectResponse parses an HTTP response from a SearchProjectWithResponse call
-func ParseSearchProjectResponse(rsp *http.Response) (*SearchProjectResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SearchProjectResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ProjectSearchResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
-		var dest ServiceUnavailable
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON503 = &dest
 
 	}
 
@@ -51750,6 +51827,208 @@ func ParseUpdateRoleResponse(rsp *http.Response) (*UpdateRoleResponse, error) {
 	return response, nil
 }
 
+// ParseGetArtifactStorageQuotaResponse parses an HTTP response from a GetArtifactStorageQuotaWithResponse call
+func ParseGetArtifactStorageQuotaResponse(rsp *http.Response) (*GetArtifactStorageQuotaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetArtifactStorageQuotaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ArtifactQuotaUsage
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProjectsResponse parses an HTTP response from a ListProjectsWithResponse call
+func ParseListProjectsResponse(rsp *http.Response) (*ListProjectsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProjectsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProjectResponse parses an HTTP response from a GetProjectWithResponse call
+func ParseGetProjectResponse(rsp *http.Response) (*GetProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Project
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchProjectResponse parses an HTTP response from a SearchProjectWithResponse call
+func ParseSearchProjectResponse(rsp *http.Response) (*SearchProjectResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchProjectResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProjectSearchResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListRoutinesResponse parses an HTTP response from a ListRoutinesWithResponse call
 func ParseListRoutinesResponse(rsp *http.Response) (*ListRoutinesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51878,255 +52157,6 @@ func ParsePreviewRoutineFollowKeyResponse(rsp *http.Response) (*PreviewRoutineFo
 			return nil, err
 		}
 		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseListRoutineOccurrencesResponse parses an HTTP response from a ListRoutineOccurrencesWithResponse call
-func ParseListRoutineOccurrencesResponse(rsp *http.Response) (*ListRoutineOccurrencesResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ListRoutineOccurrencesResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RoutineOccurrenceList
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetRoutineOccurrenceResponse parses an HTTP response from a GetRoutineOccurrenceWithResponse call
-func ParseGetRoutineOccurrenceResponse(rsp *http.Response) (*GetRoutineOccurrenceResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetRoutineOccurrenceResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RoutineOccurrence
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseGetRoutineProposalResponse parses an HTTP response from a GetRoutineProposalWithResponse call
-func ParseGetRoutineProposalResponse(rsp *http.Response) (*GetRoutineProposalResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetRoutineProposalResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RoutineProposal
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseApproveRoutineProposalResponse parses an HTTP response from a ApproveRoutineProposalWithResponse call
-func ParseApproveRoutineProposalResponse(rsp *http.Response) (*ApproveRoutineProposalResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &ApproveRoutineProposalResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Routine
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest Routine
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseDismissRoutineProposalResponse parses an HTTP response from a DismissRoutineProposalWithResponse call
-func ParseDismissRoutineProposalResponse(rsp *http.Response) (*DismissRoutineProposalResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &DismissRoutineProposalResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RoutineProposal
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized
@@ -52389,6 +52419,107 @@ func ParseListRoutineChangesResponse(rsp *http.Response) (*ListRoutineChangesRes
 	return response, nil
 }
 
+// ParseListRoutineOccurrencesResponse parses an HTTP response from a ListRoutineOccurrencesWithResponse call
+func ParseListRoutineOccurrencesResponse(rsp *http.Response) (*ListRoutineOccurrencesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRoutineOccurrencesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineOccurrenceList
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRoutineOccurrenceResponse parses an HTTP response from a GetRoutineOccurrenceWithResponse call
+func ParseGetRoutineOccurrenceResponse(rsp *http.Response) (*GetRoutineOccurrenceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRoutineOccurrenceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoutineOccurrence
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParsePauseRoutineResponse parses an HTTP response from a PauseRoutineWithResponse call
 func ParsePauseRoutineResponse(rsp *http.Response) (*PauseRoutineResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -52584,15 +52715,15 @@ func ParseRemoveRoutinePrincipalResponse(rsp *http.Response) (*RemoveRoutinePrin
 	return response, nil
 }
 
-// ParseMarkRoutineReadResponse parses an HTTP response from a MarkRoutineReadWithResponse call
-func ParseMarkRoutineReadResponse(rsp *http.Response) (*MarkRoutineReadResponse, error) {
+// ParseUpdateRoutineReadStateResponse parses an HTTP response from a UpdateRoutineReadStateWithResponse call
+func ParseUpdateRoutineReadStateResponse(rsp *http.Response) (*UpdateRoutineReadStateResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &MarkRoutineReadResponse{
+	response := &UpdateRoutineReadStateResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -53887,15 +54018,15 @@ func ParseCancelNudgeResponse(rsp *http.Response) (*CancelNudgeResponse, error) 
 	return response, nil
 }
 
-// ParseMarkSessionReadResponse parses an HTTP response from a MarkSessionReadWithResponse call
-func ParseMarkSessionReadResponse(rsp *http.Response) (*MarkSessionReadResponse, error) {
+// ParseUpdateSessionReadStateResponse parses an HTTP response from a UpdateSessionReadStateWithResponse call
+func ParseUpdateSessionReadStateResponse(rsp *http.Response) (*UpdateSessionReadStateResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &MarkSessionReadResponse{
+	response := &UpdateSessionReadStateResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -54305,46 +54436,6 @@ func ParseCancelTurnResponse(rsp *http.Response) (*CancelTurnResponse, error) {
 	return response, nil
 }
 
-// ParseGetArtifactStorageQuotaResponse parses an HTTP response from a GetArtifactStorageQuotaWithResponse call
-func ParseGetArtifactStorageQuotaResponse(rsp *http.Response) (*GetArtifactStorageQuotaResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &GetArtifactStorageQuotaResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest ArtifactQuotaUsage
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseListSkillsResponse parses an HTTP response from a ListSkillsWithResponse call
 func ParseListSkillsResponse(rsp *http.Response) (*ListSkillsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -54623,74 +54714,6 @@ func ParseGetSkillResponse(rsp *http.Response) (*GetSkillResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpdateSkillProjectResponse parses an HTTP response from a UpdateSkillProjectWithResponse call
-func ParseUpdateSkillProjectResponse(rsp *http.Response) (*UpdateSkillProjectResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpdateSkillProjectResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest Skill
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
 
 	}
 
@@ -55028,6 +55051,67 @@ func ParseUpdateTableResponse(rsp *http.Response) (*UpdateTableResponse, error) 
 	return response, nil
 }
 
+// ParseCreateTableRowResponse parses an HTTP response from a CreateTableRowWithResponse call
+func ParseCreateTableRowResponse(rsp *http.Response) (*CreateTableRowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTableRowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TableRow
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseBulkCreateTableRowsResponse parses an HTTP response from a BulkCreateTableRowsWithResponse call
 func ParseBulkCreateTableRowsResponse(rsp *http.Response) (*BulkCreateTableRowsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55150,22 +55234,90 @@ func ParseQueryTableRowsResponse(rsp *http.Response) (*QueryTableRowsResponse, e
 	return response, nil
 }
 
-// ParseCreateTableRowResponse parses an HTTP response from a CreateTableRowWithResponse call
-func ParseCreateTableRowResponse(rsp *http.Response) (*CreateTableRowResponse, error) {
+// ParseSearchTableRowsResponse parses an HTTP response from a SearchTableRowsWithResponse call
+func ParseSearchTableRowsResponse(rsp *http.Response) (*SearchTableRowsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
 	defer func() { _ = rsp.Body.Close() }()
 	if err != nil {
 		return nil, err
 	}
 
-	response := &CreateTableRowResponse{
+	response := &SearchTableRowsResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TableRowSearchListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
+		var dest TooManyRequests
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON429 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpsertTableRowResponse parses an HTTP response from a UpsertTableRowWithResponse call
+func ParseUpsertTableRowResponse(rsp *http.Response) (*UpsertTableRowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpsertTableRowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UpsertRowResult
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest TableRow
+		var dest UpsertRowResult
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -55198,6 +55350,13 @@ func ParseCreateTableRowResponse(rsp *http.Response) (*CreateTableRowResponse, e
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
 		var dest TooManyRequests
@@ -55373,67 +55532,6 @@ func ParseUpdateTableRowResponse(rsp *http.Response) (*UpdateTableRowResponse, e
 	return response, nil
 }
 
-// ParseSearchTableRowsResponse parses an HTTP response from a SearchTableRowsWithResponse call
-func ParseSearchTableRowsResponse(rsp *http.Response) (*SearchTableRowsResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &SearchTableRowsResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest TableRowSearchListResponse
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
-
-	}
-
-	return response, nil
-}
-
 // ParseGetTableStatsResponse parses an HTTP response from a GetTableStatsWithResponse call
 func ParseGetTableStatsResponse(rsp *http.Response) (*GetTableStatsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -55475,81 +55573,6 @@ func ParseGetTableStatsResponse(rsp *http.Response) (*GetTableStatsResponse, err
 			return nil, err
 		}
 		response.JSON404 = &dest
-
-	}
-
-	return response, nil
-}
-
-// ParseUpsertTableRowResponse parses an HTTP response from a UpsertTableRowWithResponse call
-func ParseUpsertTableRowResponse(rsp *http.Response) (*UpsertTableRowResponse, error) {
-	bodyBytes, err := io.ReadAll(rsp.Body)
-	defer func() { _ = rsp.Body.Close() }()
-	if err != nil {
-		return nil, err
-	}
-
-	response := &UpsertTableRowResponse{
-		Body:         bodyBytes,
-		HTTPResponse: rsp,
-	}
-
-	switch {
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest UpsertRowResult
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON200 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
-		var dest UpsertRowResult
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON201 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
-		var dest BadRequest
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON400 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
-		var dest Unauthorized
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON401 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
-		var dest Forbidden
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON403 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
-		var dest NotFound
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON404 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
-		var dest Conflict
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON409 = &dest
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 429:
-		var dest TooManyRequests
-		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSON429 = &dest
 
 	}
 

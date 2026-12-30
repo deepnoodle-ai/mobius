@@ -673,7 +673,7 @@ class Agent(BaseModel):
     )
     email_address: str | None = Field(
         None,
-        description='Inbox address provisioned via POST /v1/agents/{resource_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent.',
+        description='Inbox address provisioned via POST /v1/agents/{agent_id}/inbox (opt-in; not created automatically at agent creation). The field is populated only after a successful provisioning call. Use this address to add the agent as a member on external platforms (Linear, GitHub, Slack, etc.) so the platform can deliver notifications to the agent.',
     )
     email_replies: AgentEmailReplies
     memory_mode: AgentMemoryMode | None = None
@@ -1642,7 +1642,8 @@ class ActionInvocationResult(BaseModel):
         None, description='Job created for this direct invocation.'
     )
     output: dict[str, Any] | None = Field(
-        None, description='Action output. Present when status is "completed".'
+        None,
+        description='Everything the action returned, unaltered. Present when status is "completed" and the action returned a value. An output that is not a JSON object, such as a list, is under `value`. A coding agent\'s own tool call gets the same output shortened for its model.',
     )
     error: str | None = Field(
         None, description='Error message. Present when status is "failed".'
@@ -3096,7 +3097,7 @@ class Role1(BaseModel):
     )
     permissions: list[str] = Field(
         ...,
-        description='Permission strings granted by this role. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.',
+        description='Permission strings granted by this role. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.',
     )
     system_defined: bool = Field(
         ...,
@@ -3163,7 +3164,7 @@ class CreateRoleRequest(BaseModel):
     )
     permissions: list[str] = Field(
         ...,
-        description='Permission strings to include. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.',
+        description='Permission strings to include. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.',
     )
     tags: TagMap | None = None
 
@@ -3175,7 +3176,7 @@ class UpdateRoleRequest(BaseModel):
     description: str | None = Field(None, description='Replacement description.')
     permissions: list[str] | None = Field(
         None,
-        description='Replaces the existing permissions array entirely. Source allowed values from `GET /v1/permissions`; legacy IDs or values not present in that catalog are rejected.',
+        description='Replaces the existing permissions array entirely. Source allowed values from `GET /v1/catalog/permissions`; legacy IDs or values not present in that catalog are rejected.',
     )
     tags: TagMap | None = None
 
@@ -3327,6 +3328,15 @@ class InteractionMode(OpenStrEnum):
     input = 'input'
 
 
+class InteractionPresentation(OpenStrEnum):
+    """
+    Optional layout mode for multi-question forms. `stepped` walks the responder through one question at a time; `stacked` shows all questions together. When omitted, each surface uses its own default.
+    """
+
+    stepped = 'stepped'
+    stacked = 'stacked'
+
+
 class InteractionOption(BaseModel):
     """
     Selectable option for `select` and `multi_select` modes.
@@ -3343,6 +3353,10 @@ class InteractionOption(BaseModel):
     )
     description: str | None = Field(
         None, description='Optional additional context shown beneath the label.'
+    )
+    recommended: bool | None = Field(
+        None,
+        description="Optional hint marking this choice as the requester's recommendation.",
     )
 
 
@@ -3459,6 +3473,10 @@ class InteractionSpec(BaseModel):
         description='The questions this interaction asks.',
         max_length=12,
         min_length=1,
+    )
+    presentation: InteractionPresentation | None = Field(
+        None,
+        description='Optional layout mode (`stepped` for one question at a time, `stacked` for all questions together).',
     )
 
 
@@ -3623,7 +3641,12 @@ class InteractionSourceConversation(BaseModel):
         ..., description="The conversation's title; empty when it has none yet."
     )
     agent_id: str | None = Field(
-        None, description='The assistant the conversation is with.'
+        None,
+        description='The assistant the conversation is with. Omitted for a coding session.',
+    )
+    coding_session_id: str | None = Field(
+        None,
+        description='The coding session whose transcript this conversation is. Open that session in place of the chat.',
     )
 
 
@@ -3640,6 +3663,10 @@ class AgentToolConsumer(BaseModel):
     held_call: bool | None = Field(
         None,
         description="True when Mobius opened this approval for tool calls it held because the assistant's approval mode asks before them, rather than a question the assistant asked. Its outcome resumes the held calls.",
+    )
+    coding_prompt_id: str | None = Field(
+        None,
+        description="Set when a coding session's CLI waits for its owner. `context.coding_prompt` holds the prompt. Approve it with `held_card_seen: true`, after all of its `detail` was shown; with `detail_truncated` it can only be declined.",
     )
 
 
@@ -3866,6 +3893,11 @@ class RespondToInteractionRequest(BaseModel):
         None,
         description="Text that replaces the held message's text when the person approves. Accepted only on an approval whose held call has `editable_text` set (a shared inbox reply), and only with an approve answer.",
         max_length=20000,
+    )
+    coding_choice: str | None = Field(
+        None,
+        description="The `id` of the option the person picked on a coding session's permission prompt, from `context.coding_prompt.choices`. The answer's `value` must agree with the option's `decision`: `approved` for `allow`, `rejected` for `deny`.",
+        max_length=64,
     )
 
 
@@ -4921,7 +4953,7 @@ class DesktopTurnStatus(OpenStrEnum):
 
 class DesktopTurnEndReason(OpenStrEnum):
     """
-    Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. Ignore a reason you do not know.
+    Why a finished turn ended without an answer. `agent_failed`: the computer called `fail`. `computer_offline`: the agent's stream stayed closed past the grace period while the turn ran. `deadline`: the turn ran past its deadline. `disconnected`: the agent was disconnected from Mobius while the turn ran. `context_shared`: the coding session's conversation turned out to have run someone else's work. Ignore a reason you do not know.
     """
 
     declined = 'declined'
@@ -4931,6 +4963,7 @@ class DesktopTurnEndReason(OpenStrEnum):
     computer_offline = 'computer_offline'
     deadline = 'deadline'
     disconnected = 'disconnected'
+    context_shared = 'context_shared'
 
 
 class DesktopTurnOriginKind(OpenStrEnum):
@@ -7325,7 +7358,7 @@ class SkillRequest(BaseModel):
     bundle: SkillBundle | None = None
     project_id: str | None = Field(
         None,
-        description='Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it.',
+        description="Create the skill in this project. The caller must manage the open project. To move it later, update the skill's `project_id`.",
     )
     allowed_actions: list[str] = Field(
         [],
@@ -7349,13 +7382,39 @@ class SkillRequest(BaseModel):
     tags: TagMap | None = Field(None, description='Labels to apply to the skill.')
 
 
-class PatchSkillRequest(BaseModel):
+class UpdateSkillRequest(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
     )
-    project_id: str = Field(
-        ...,
-        description='Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller.',
+    name: str | None = Field(
+        None, description='Human-readable skill name.', max_length=80, min_length=1
+    )
+    description: str | None = Field(
+        None,
+        description="Markdown description of the skill's purpose.",
+        max_length=1024,
+    )
+    instructions: str | None = Field(
+        None,
+        description='Markdown instructions loaded when the skill is active.',
+        min_length=1,
+    )
+    bundle: SkillBundle | None = None
+    allowed_actions: list[str] | None = Field(
+        None, description='Replaces the actions this skill permits after it is invoked.'
+    )
+    required_actions: list[str] | None = Field(
+        None,
+        description='Replaces the actions that must already be effective for this skill to be invoked.',
+    )
+    recommended_actions: list[str] | None = Field(
+        None,
+        description='Replaces the optional actions that produce warnings when absent.',
+    )
+    tags: TagMap | None = Field(None, description="Replaces the skill's labels.")
+    project_id: str | None = Field(
+        None,
+        description='Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller. Send it alone.',
     )
 
 
@@ -8705,7 +8764,7 @@ class ChannelAlertReason(OpenStrEnum):
 
 class ChannelChangeKind(OpenStrEnum):
     """
-    What changed in the channel. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
+    What changed in the channel. `channel.updated`: its settings changed, or it was unarchived. `assistant.working`: an assistant, or any other writer, started or stopped working in the thread of the frame's message; read the thread's first message again for its `live_replies`.
     """
 
     message_posted = 'message.posted'
@@ -11183,7 +11242,8 @@ class ChannelStreamFrame(BaseModel):
     kind: ChannelChangeKind | None = None
     message: ChannelMessage | None = None
     actor_principal_id: str | None = Field(
-        None, description='Who made the change, or who is typing.'
+        None,
+        description='Who made the change, or who is typing. On `member.joined` and `member.left`, this is not always who joined or left. It is the channel admin when an admin added or removed somebody. One frame can cover several people. To learn who is in the channel now, call `listChannelMembers`.',
     )
     last_read_seq: int | None = Field(
         None,
@@ -11636,7 +11696,7 @@ class Interaction(BaseModel):
     )
     asker_name: str | None = Field(
         None,
-        description='Present only when the caller is a person this interaction asks who cannot use its source conversation. The name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.',
+        description='For a coding session, who asks: the CLI, such as "Claude Code", for its own prompt, or "Coding session" for a held tool call. Otherwise present only when the caller is a person this interaction asks who cannot use its source conversation: the name of the person the asking assistant works for. Such a caller gets only id, kind, status, title, description, spec, target_user_ids, expires_at, created_at, updated_at, asker_name, reply_audience, and their own responses and lifecycle events.',
     )
     reply_audience: str | None = Field(
         None,

@@ -414,9 +414,9 @@ client.replace_agent_skill_assignments(agent_id, [skill.id])
 `ListSkills` / `list_skills` / `listSkills` follows every page and returns all
 visible skills; pass a project ID to list that project's skills instead.
 
-Updates (`UpdateSkill` / `update_skill` / `updateSkill`) are explicit full-body
-replacements — the SDKs do not fetch-and-merge, which would race concurrent
-edits.
+Updates (`UpdateSkill` / `update_skill` / `updateSkill`) change only the fields
+you set. To move a skill into a project, or out of one with an empty string, send
+`project_id` on its own.
 
 The CLI imports documents directly. Given a skill folder, or the `SKILL.md`
 inside one, it also sends the folder's supporting files and warns about any it

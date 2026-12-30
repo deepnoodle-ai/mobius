@@ -28,7 +28,7 @@ func registerSkillsCommands(app *cli.App) {
 			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
 			cli.String("name", "").Help("[required] Human-readable skill name."),
 			cli.String("owner", "").Help("The human or team responsible for this resource. Accepts JSON, @file, or @-."),
-			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
+			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. To move it later, update the skill's `project_id`."),
 			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
 			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
@@ -183,58 +183,19 @@ func registerSkillsCommands(app *cli.App) {
 			return printResponse(ctx, "listSkills", resp.StatusCode(), resp.Body)
 		})
 
-	skillsGrp.Command("move").
-		Description("Move a skill into a project, or out of one with --project-id \"\"").
-		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
-		Flags(
-			cli.String("project-id", "").Help("[required] Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller."),
-			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
-			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
-		).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := ctx.Arg(0)
-			var body api.UpdateSkillProjectJSONRequestBody
-			fileKeys, err := readJSONBodyKeys(ctx, &body)
-			if err != nil {
-				return err
-			}
-			if ctx.IsSet("project-id") {
-				body.ProjectId = ctx.String("project-id")
-			}
-			if !ctx.IsSet("project-id") && !fileKeys["project_id"] {
-				return fmt.Errorf("--project-id is required (or supply it via --file)")
-			}
-			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body)
-			}
-			resp, err := client.UpdateSkillProjectWithResponse(ctx.Context(), p0, body)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "updateSkillProject", resp.StatusCode(), resp.Body)
-		})
-
 	skillsGrp.Command("update").
 		Description("Update skill").
 		AddArg(&cli.Arg{Name: "skill-id", Description: "Skill ID.", Required: true}).
 		Flags(
-			cli.Strings("allowed-actions", "").Help("Action selectors naming the actions this skill permits after it is invoked. Empty declares nothing and narrows nothing."),
+			cli.Strings("allowed-actions", "").Help("Replaces the actions this skill permits after it is invoked."),
 			cli.String("bundle", "").Help("Supporting files and optional Agent Skills frontmatter. Omit on update to preserve the bundle, or send an empty object to remove it. Returned on individual skill reads and writes only, with content access. Accepts JSON, @file, or @-."),
 			cli.String("description", "").Help("Markdown description of the skill's purpose."),
-			cli.String("instructions", "").Help("[required] Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
-			cli.String("name", "").Help("[required] Human-readable skill name."),
-			cli.String("owner", "").Help("The human or team responsible for this resource. Accepts JSON, @file, or @-."),
-			cli.String("project-id", "").Help("Create the skill in this project. The caller must manage the open project. It cannot change after create, and an update ignores it."),
-			cli.Strings("recommended-actions", "").Help("Optional action selectors that produce warnings when absent and never select actions."),
-			cli.Strings("required-actions", "").Help("Action selectors that must already be effective for this skill to be invoked."),
+			cli.String("instructions", "").Help("Markdown instructions loaded when the skill is active. Accepts text, @file, or @-. Use @@ to escape a literal leading @."),
+			cli.String("name", "").Help("Human-readable skill name."),
+			cli.String("project-id", "").Help("Target project ID to move the skill into, or empty string to move the skill out of its project so it becomes private to the caller. Send it alone."),
+			cli.Strings("recommended-actions", "").Help("Replaces the optional actions that produce warnings when absent."),
+			cli.Strings("required-actions", "").Help("Replaces the actions that must already be effective for this skill to be invoked."),
 			cli.Strings("tag", "").Help("Tag in KEY=VALUE form. Repeatable."),
-			cli.String("visibility", "").Help("Who the custodian chose to share the resource with."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -268,15 +229,11 @@ func registerSkillsCommands(app *cli.App) {
 				if err != nil {
 					return err
 				}
-				body.Instructions = v
+				body.Instructions = &v
 			}
 			if ctx.IsSet("name") {
-				body.Name = ctx.String("name")
-			}
-			if ctx.IsSet("owner") {
-				if err := decodeFlagJSON(ctx, "owner", ctx.String("owner"), &body.Owner); err != nil {
-					return err
-				}
+				v := ctx.String("name")
+				body.Name = &v
 			}
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
@@ -296,18 +253,11 @@ func registerSkillsCommands(app *cli.App) {
 				v := api.TagMap(tags)
 				body.Tags = &v
 			}
-			if ctx.IsSet("visibility") {
-				v := api.ResourceVisibility(ctx.String("visibility"))
-				body.Visibility = &v
-			}
-			if body.Instructions == "" {
-				return fmt.Errorf("--instructions is required (or supply it via --file)")
-			}
-			if body.Name == "" {
-				return fmt.Errorf("--name is required (or supply it via --file)")
+			if ctx.String("file") == "" && !ctx.IsSet("allowed-actions") && !ctx.IsSet("bundle") && !ctx.IsSet("description") && !ctx.IsSet("instructions") && !ctx.IsSet("name") && !ctx.IsSet("project-id") && !ctx.IsSet("recommended-actions") && !ctx.IsSet("required-actions") && !ctx.IsSet("tag") {
+				return fmt.Errorf("at least one flag or --file is required")
 			}
 			if ctx.Bool("dry-run") {
-				return printDryRun(ctx, body, "bundle", "owner", "tags")
+				return printDryRun(ctx, body, "bundle", "tags")
 			}
 			resp, err := client.UpdateSkillWithResponse(ctx.Context(), p0, body)
 			if err != nil {
