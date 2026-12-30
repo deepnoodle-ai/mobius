@@ -1294,6 +1294,8 @@ func brokeredGitContext(t *testing.T, ok func(call int) bool) testClientLeasedAc
 func newPullRequestOrigin(t *testing.T) (tmp, base, prHead string) {
 	t.Helper()
 	tmp = realPath(t, t.TempDir())
+	// The clone cache goes in the workspace, which is otherwise this package's folder.
+	t.Setenv("MOBIUS_RUNTIME_WORKSPACE", tmp)
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(tmp, "gitconfig"))
 	t.Setenv("GIT_CONFIG_SYSTEM", filepath.Join(tmp, "gitconfig-system"))
 
