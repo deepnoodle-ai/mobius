@@ -61,7 +61,7 @@ func registerAgentsCommands(app *cli.App) {
 		AddArg(&cli.Arg{Name: "turn-id", Description: "The ID of one of the agent's turns.", Required: true}).
 		Flags(
 			cli.String("message-id", "").Help("[required] The client ID of an already-sent message that is the answer."),
-			cli.String("output-source", "").Help("Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback."),
+			cli.String("output-source", "").Help("Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback."),
 			cli.Int("revision", "").Help("[required] The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),

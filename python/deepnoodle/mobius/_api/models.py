@@ -5332,7 +5332,7 @@ class Skill(BaseModel):
 
 class AgentTurnOutputSource(OpenStrEnum):
     """
-    Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+    Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
     """
 
     tool = 'tool'
@@ -10260,7 +10260,7 @@ class AgentTurn(BaseModel):
     )
     output_source: AgentTurnOutputSource | None = Field(
         None,
-        description='Where `output` came from: a `dashi_submit_output` submission (`tool`) or the schema-valid final-text fallback (`text`).',
+        description='Where `output` came from: a `mobius_submit_output` submission (`tool`) or the schema-valid final-text fallback (`text`).',
     )
     usage: AgentTurnUsage | None = Field(
         None,

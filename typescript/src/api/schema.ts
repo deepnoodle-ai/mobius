@@ -7288,7 +7288,7 @@ export interface components {
             updated_at: string;
         };
         /**
-         * @description Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+         * @description Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
          * @enum {string}
          */
         AgentTurnOutputSource: "tool" | "text";
@@ -7577,7 +7577,7 @@ export interface components {
             output?: {
                 [key: string]: unknown;
             };
-            /** @description Where `output` came from: a `dashi_submit_output` submission (`tool`) or the schema-valid final-text fallback (`text`). */
+            /** @description Where `output` came from: a `mobius_submit_output` submission (`tool`) or the schema-valid final-text fallback (`text`). */
             output_source?: components["schemas"]["AgentTurnOutputSource"];
             /** @description Token usage recorded when the turn completed or failed. On a failed turn it covers the model calls that finished before the failure. Absent on turns that never reached the model, on turns that a cancel request or the reaper settled, and on a failed resumed turn whose suspended usage could not be read. */
             usage?: components["schemas"]["AgentTurnUsage"];

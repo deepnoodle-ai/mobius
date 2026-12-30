@@ -6878,7 +6878,7 @@ type AgentTurn struct {
 	// Output The validated structured output. Present only on a `completed` turn that declared an output schema. Read this instead of parsing the transcript.
 	Output *map[string]interface{} `json:"output,omitempty"`
 
-	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 
 	// RequiredSkillRevisions Skills loaded for this turn. Available on the individual turn to direct readers only.
@@ -6933,7 +6933,7 @@ type AgentTurnOperationPolicy struct {
 	TimeoutSeconds *int64 `json:"timeout_seconds,omitempty"`
 }
 
-// AgentTurnOutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+// AgentTurnOutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 type AgentTurnOutputSource string
 
 // AgentTurnStatus Agent turn lifecycle status: `queued`, `running`, `waiting`, `completed`, `failed`, or `cancelled`.
@@ -8116,7 +8116,7 @@ type CompleteDesktopTurnRequest struct {
 	// Output The structured output from the local `mobius_submit_output` tool, already validated on the computer. Mobius validates it again against the turn's `output_schema`.
 	Output *map[string]interface{} `json:"output,omitempty"`
 
-	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 
 	// Revision The newest revision of that message that the client sent. Mobius finishes the turn only when it holds exactly this revision.
@@ -8894,7 +8894,7 @@ type DesktopTurn struct {
 	// OutputSchema A JSON Schema the answer's structured output must match, or null when the turn wants no structured output.
 	OutputSchema *map[string]interface{} `json:"output_schema,omitempty"`
 
-	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 
 	// Prompt What the turn asks. `context` holds the thread's earlier messages, built when the turn is sent: at most 20 messages and 16 KB, oldest first, and never a message posted after the one that sent the turn.
@@ -13293,7 +13293,7 @@ type SessionTranscriptTurn struct {
 	// Output The validated structured output, delivered on the terminal `turn.upsert` frame. Present only on a `completed` turn that declared an output schema.
 	Output *map[string]interface{} `json:"output,omitempty"`
 
-	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 	Seq          *int                   `json:"seq,omitempty"`
 	SessionId    string                 `json:"session_id"`
@@ -13874,7 +13874,7 @@ type TurnUpsertFrame struct {
 	// Output The validated structured output, delivered on the terminal `turn.upsert` frame. Present only on a `completed` turn that declared an output schema.
 	Output *map[string]interface{} `json:"output,omitempty"`
 
-	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `dashi_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
+	// OutputSource Provenance of a completed turn's structured `output`: `tool` when the agent submitted it through the reserved `mobius_submit_output` tool, or `text` when Mobius accepted a schema-valid final message as a fallback.
 	OutputSource *AgentTurnOutputSource `json:"output_source,omitempty"`
 	Seq          *int                   `json:"seq,omitempty"`
 	SessionId    string                 `json:"session_id"`
