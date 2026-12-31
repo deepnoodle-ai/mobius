@@ -70,6 +70,7 @@ func refusedByScope(body []byte) bool {
 	var refusal struct {
 		Error struct {
 			Code    string `json:"code"`
+			Message string `json:"message"`
 			Details struct {
 				Permission string `json:"permission"`
 			} `json:"details"`
@@ -79,6 +80,11 @@ func refusedByScope(body []byte) bool {
 		return false
 	}
 	code := refusal.Error.Code
+	// An agent token's refusal has the general code `forbidden`, so only its
+	// message tells it from a disabled person's.
+	if strings.HasSuffix(refusal.Error.Message, "access token cannot call this operation.") {
+		return true
+	}
 	return code == "token_scope" || code == "project_token" ||
 		strings.HasSuffix(code, "_route_forbidden") || refusal.Error.Details.Permission != ""
 }

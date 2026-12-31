@@ -158,6 +158,7 @@ func TestAuthStatusReportsUserScopeForBrowserCredential(t *testing.T) {
 // a 403, as is a disabled person's credential, which does not work.
 func TestAuthStatusTellsALimitedCredentialFromARefusedOne(t *testing.T) {
 	for _, tc := range []struct{ body, want string }{
+		{`{"error":{"code":"forbidden","message":"An external agent's access token cannot call this operation."}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
 		{`{"error":{"code":"token_scope","message":"x"}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
 		{`{"error":{"code":"computer_key_route_forbidden","message":"x"}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
 		{`{"error":{"code":"forbidden","message":"x","details":{"permission":"mobius.resource.view"}}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
