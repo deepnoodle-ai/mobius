@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/deepnoodle-ai/mobius/internal/authstore"
 	"github.com/deepnoodle-ai/mobius/mobius"
@@ -55,12 +56,23 @@ func probeCurrentOrg(ctx context.Context, apiURL, apiKey string, timeout time.Du
 			Name string `json:"name"`
 		}
 		if err := json.Unmarshal(body, &org); err == nil {
-			out.OrgID, out.OrgName = org.ID, org.Name
+			out.OrgID, out.OrgName = printable(org.ID), printable(org.Name)
 		}
 	case http.StatusForbidden:
 		out.Limited = refusedByScope(body)
 	}
 	return out, nil
+}
+
+// printable drops control characters, which could drive the terminal the value
+// is printed to.
+func printable(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, s)
 }
 
 // refusedByScope tells a working credential that may not call one operation

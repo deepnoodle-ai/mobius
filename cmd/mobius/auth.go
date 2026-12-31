@@ -162,13 +162,15 @@ func runAuthLogin(ctx *cli.Context) error {
 		OrgID:        ctx.String("org"),
 		CreatedAt:    time.Now().UTC().Format(time.RFC3339),
 	}
-	// The browser decides the organization, so ask the server which one it is.
-	// The login stands without the answer: `auth list` asks again.
-	if probe, err := probeCurrentOrg(ctx.Context(), apiURL, token, 10*time.Second); err == nil && probe.OrgID != "" {
-		cred.OrgID, cred.OrgName = probe.OrgID, probe.OrgName
-	}
 	if err := authstore.PutProfile(profileName, cred, ctx.Bool("default")); err != nil {
 		return fmt.Errorf("save credential: %w", err)
+	}
+	// The browser decides the organization, so ask the server which one it is.
+	// The login is saved already and stands without the answer: `auth list`
+	// asks again.
+	if probe, err := probeCurrentOrg(ctx.Context(), apiURL, token, 3*time.Second); err == nil && probe.OrgID != "" {
+		cred.OrgName = probe.OrgName
+		_ = authstore.SetProfileOrg(profileName, token, probe.OrgID, probe.OrgName)
 	}
 
 	path, _ := authstore.Path()

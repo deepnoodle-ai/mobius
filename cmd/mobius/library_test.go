@@ -64,6 +64,19 @@ func TestLibraryGetFileContent(t *testing.T) {
 	}
 }
 
+// A file someone else wrote cannot drive the reader's terminal, wherever in
+// the file the escape is.
+func TestWriteToTerminalShowsControlCharacters(t *testing.T) {
+	pad := strings.Repeat("é", 5000)
+	var out strings.Builder
+	if err := writeToTerminal(&out, strings.NewReader(pad+"\x1b]52;c;x\a\u009b2J\x7f\tok\r\n")); err != nil {
+		t.Fatal(err)
+	}
+	if want := pad + "^[]52;c;x^G<U+009B>2J^?\tok\r\n"; out.String() != want {
+		t.Fatalf("wrote %q", strings.TrimPrefix(out.String(), pad))
+	}
+}
+
 func TestIsBinary(t *testing.T) {
 	for content, want := range map[string]bool{
 		"": false, "# Notes": false, `{"a":1}`: false, "<svg/>": false,

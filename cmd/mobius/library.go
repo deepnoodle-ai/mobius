@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/deepnoodle-ai/wonton/cli"
 
@@ -87,8 +88,9 @@ func downloadFileContent(ctx *cli.Context, link string) error {
 	return writeFileContent(ctx, resp.Body)
 }
 
-// writeFileContent copies the bytes to stdout unchanged. It refuses to write
-// a binary file to a terminal, which would garble it.
+// writeFileContent copies the bytes to stdout unchanged, unless stdout is a
+// terminal. There it refuses a binary file, and shows control characters
+// instead of sending them.
 func writeFileContent(ctx *cli.Context, content io.Reader) error {
 	if ctx.Bool("quiet") {
 		return nil
@@ -102,12 +104,40 @@ func writeFileContent(ctx *cli.Context, content io.Reader) error {
 		if isBinary(head) {
 			return fmt.Errorf("this is a binary file. Send it to a file (`> name`), or pass --url for a download link")
 		}
-		content = buffered
+		return writeToTerminal(ctx.Stdout(), buffered)
 	}
 	if _, err := io.Copy(ctx.Stdout(), content); err != nil {
 		return fmt.Errorf("download file: %w", err)
 	}
 	return nil
+}
+
+// writeToTerminal writes text with its control characters made visible, as
+// `cat -v` does (`^[` for escape). Someone else may have written the file, and
+// raw escape sequences can change what the reader's terminal shows or does.
+func writeToTerminal(w io.Writer, content io.Reader) error {
+	in, out := bufio.NewReader(content), bufio.NewWriter(w)
+	for {
+		r, _, err := in.ReadRune()
+		if err == io.EOF {
+			return out.Flush()
+		}
+		if err != nil {
+			_ = out.Flush()
+			return fmt.Errorf("download file: %w", err)
+		}
+		text := string(r)
+		switch {
+		case r == '\n' || r == '\t' || r == '\r' || !unicode.IsControl(r):
+		case r < 0x80:
+			text = "^" + string(r^0x40)
+		default:
+			text = fmt.Sprintf("<%U>", r)
+		}
+		if _, err := out.WriteString(text); err != nil {
+			return fmt.Errorf("download file: %w", err)
+		}
+	}
 }
 
 func isBinary(head []byte) bool {

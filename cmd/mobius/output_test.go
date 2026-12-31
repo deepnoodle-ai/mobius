@@ -142,3 +142,9 @@ func TestFormatFieldKeepsLinksWhole(t *testing.T) {
 		}
 	}
 }
+
+// A column wider than the terminal is left out only if another one remains.
+func TestPrettyListKeepsItsOnlyColumn(t *testing.T) {
+	link := "https://example.com/" + strings.Repeat("x", 200)
+	mustContain(t, prettyList(t, `{"items":[{"url":"`+link+`"}],"has_more":false}`), link)
+}

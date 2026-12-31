@@ -171,7 +171,7 @@ func printTable(ctx *cli.Context, cols []tableColumn, rows [][]string) error {
 		total += widths[i] + tableGap
 	}
 	limit := outputWidth(ctx)
-	for k := len(keep) - 1; k >= 0 && total > limit; k-- {
+	for k := len(keep) - 1; k >= 0 && len(keep) > 1 && total > limit; k-- {
 		if i := keep[k]; cols[i].Optional {
 			total -= widths[i] + tableGap
 			keep = slices.Delete(keep, k, k+1)

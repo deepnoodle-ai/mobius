@@ -268,6 +268,7 @@ func TestAuthLoginDisplaysVerificationURLFromCustomAPIURL(t *testing.T) {
 	if !result.Success() {
 		t.Fatalf("auth login failed: %v\nstderr: %s", result.Err, result.Stderr)
 	}
+	mustContain(t, result.Stdout, "Logged in to Ridgeline.")
 	if !strings.Contains(result.Stdout, "Open this URL:          "+srv.URL+"/auth/device?code=ABCD-EFGH") {
 		t.Fatalf("stdout missing custom verification URL:\n%s", result.Stdout)
 	}
