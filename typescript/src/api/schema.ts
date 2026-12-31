@@ -2595,7 +2595,7 @@ export interface paths {
         };
         /**
          * List channels
-         * @description With `scope=member` (the default), returns the unarchived channels the caller is in, with unread and mention counts. With `scope=public`, returns every unarchived public channel in the organization, joined or not. With `scope=archived`, returns the archived channels the caller administers and can unarchive, without counts; it cannot be combined with `projects=all`. Private channels never appear to non-members.
+         * @description With `scope=member` (the default), returns the unarchived channels the caller is in, with unread and mention counts. With `scope=public`, returns every unarchived public channel outside projects, joined or not; `project_id` and `projects=all` do the same for the projects the caller reaches. With `scope=archived`, returns the archived channels the caller administers and can unarchive, without counts; it cannot be combined with `projects=all`. Private channels never appear to non-members.
          */
         get: operations["listChannels"];
         put?: never;
@@ -3758,7 +3758,7 @@ export interface components {
             id: string;
             /** @description Human-readable org name. */
             name: string;
-            /** @description Whether Mobius itself runs this org, for testing or demos. Always false for a customer's org. */
+            /** @description Whether Mobius marked this org as its own, for testing or demos. Only Mobius staff can set it. */
             is_internal: boolean;
             /** @description Arbitrary key-value metadata stored alongside the org. */
             metadata?: {
@@ -9120,7 +9120,7 @@ export interface components {
             created_by?: string;
             /** @description The project the routine works in. Absent outside a project. */
             project_id?: string;
-            /** @description The project's name. Set on lists. */
+            /** @description The project's name. Lists set it; if it cannot be read, only `project_id` is present. */
             project_name?: string;
             managed_by: components["schemas"]["RoutineManagedBy"];
             /** @description The people this routine waits on. Non-empty under team custody, except on a routine installed from a blueprint that still waits for setup. */
@@ -9696,7 +9696,7 @@ export interface components {
             viewer_actions?: components["schemas"]["ViewerActions"];
             /** @description Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it. */
             project_id?: string;
-            /** @description The project's name. Set on lists. */
+            /** @description The project's name. Lists set it; if it cannot be read, only `project_id` is present. */
             project_name?: string;
             /** @description Lowercase snake_case table name, unique within its project, or within the org for a table in no project. */
             name: string;
@@ -10147,7 +10147,7 @@ export interface components {
             id: string;
             /** @description The project this channel belongs to. Absent for organization channels. */
             project_id?: string;
-            /** @description The project's name. Set on lists. */
+            /** @description The project's name. Lists set it; if it cannot be read, only `project_id` is present. */
             project_name?: string;
             /** @description True when the channel's project is closed and read-only. Absent otherwise. */
             project_closed?: boolean;

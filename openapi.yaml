@@ -6283,9 +6283,10 @@ paths:
       summary: List channels
       description: With `scope=member` (the default), returns the unarchived channels the
         caller is in, with unread and mention counts. With `scope=public`, returns every unarchived
-        public channel in the organization, joined or not. With `scope=archived`, returns
-        the archived channels the caller administers and can unarchive, without counts; it
-        cannot be combined with `projects=all`. Private channels never appear to non-members.
+        public channel outside projects, joined or not; `project_id` and `projects=all` do
+        the same for the projects the caller reaches. With `scope=archived`, returns the archived
+        channels the caller administers and can unarchive, without counts; it cannot be combined
+        with `projects=all`. Private channels never appear to non-members.
       parameters:
       - name: scope
         in: query
@@ -9263,8 +9264,8 @@ components:
           description: Human-readable org name.
         is_internal:
           type: boolean
-          description: Whether Mobius itself runs this org, for testing or demos. Always false
-            for a customer's org.
+          description: Whether Mobius marked this org as its own, for testing or demos. Only
+            Mobius staff can set it.
         metadata:
           type: object
           additionalProperties: true
@@ -19745,7 +19746,8 @@ components:
           description: The project the routine works in. Absent outside a project.
         project_name:
           type: string
-          description: The project's name. Set on lists.
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         managed_by:
           $ref: '#/components/schemas/RoutineManagedBy'
         responsible:
@@ -20865,7 +20867,8 @@ components:
             it.'
         project_name:
           type: string
-          description: The project's name. Set on lists.
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -21615,7 +21618,8 @@ components:
           description: The project this channel belongs to. Absent for organization channels.
         project_name:
           type: string
-          description: The project's name. Set on lists.
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         project_closed:
           type: boolean
           description: True when the channel's project is closed and read-only. Absent otherwise.

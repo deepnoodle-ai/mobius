@@ -7746,7 +7746,7 @@ type Channel struct {
 	// ProjectId The project this channel belongs to. Absent for organization channels.
 	ProjectId *string `json:"project_id,omitempty"`
 
-	// ProjectName The project's name. Set on lists.
+	// ProjectName The project's name. Lists set it; if it cannot be read, only `project_id` is present.
 	ProjectName *string `json:"project_name,omitempty"`
 
 	// Topic One line describing the channel. May be empty.
@@ -11448,7 +11448,7 @@ type Org struct {
 	// Id Unique identifier for this organization.
 	Id string `json:"id"`
 
-	// IsInternal Whether Mobius itself runs this org, for testing or demos. Always false for a customer's org.
+	// IsInternal Whether Mobius marked this org as its own, for testing or demos. Only Mobius staff can set it.
 	IsInternal bool `json:"is_internal"`
 
 	// ManagedByName Name of the organization that manages this one.
@@ -12207,7 +12207,7 @@ type Routine struct {
 	// ProjectId The project the routine works in. Absent outside a project.
 	ProjectId *string `json:"project_id,omitempty"`
 
-	// ProjectName The project's name. Set on lists.
+	// ProjectName The project's name. Lists set it; if it cannot be read, only `project_id` is present.
 	ProjectName *string `json:"project_name,omitempty"`
 
 	// RequiredSkillIds IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.
@@ -14052,7 +14052,7 @@ type Table struct {
 	// ProjectId Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.
 	ProjectId *string `json:"project_id,omitempty"`
 
-	// ProjectName The project's name. Set on lists.
+	// ProjectName The project's name. Lists set it; if it cannot be read, only `project_id` is present.
 	ProjectName *string `json:"project_name,omitempty"`
 
 	// Schema Column and index schema enforced for table rows.

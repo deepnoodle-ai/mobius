@@ -514,6 +514,11 @@ func printSavedCredentialStatus(ctx *cli.Context, cred *authstore.Profile) {
 // does not, and is updated when the server does.
 func printAuthVerification(ctx *cli.Context, credentialKind string, saved *authstore.Profile) {
 	auth := authFor(ctx)
+	if saved != nil && strings.TrimRight(saved.APIURL, "/") != strings.TrimRight(auth.APIURL, "/") {
+		// --api-url points at another server, whose answer is not about the
+		// profile's organization.
+		saved = nil
+	}
 	probe, err := probeCurrentOrg(ctx.Context(), auth.APIURL, auth.APIKey, 15*time.Second)
 	org := orgLabel(probe.OrgName, probe.OrgID)
 	if saved != nil {

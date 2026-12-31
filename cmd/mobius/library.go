@@ -128,7 +128,14 @@ func writeToTerminal(w io.Writer, content io.Reader) error {
 		}
 		text := string(r)
 		switch {
-		case r == '\n' || r == '\t' || r == '\r' || !unicode.IsControl(r):
+		case r == '\r':
+			// Alone, it lets later text cover what is already on the line.
+			if next, _ := in.Peek(1); string(next) != "\n" {
+				text = "^M"
+			}
+		case reordersText(r):
+			text = fmt.Sprintf("<%U>", r)
+		case r == '\n' || r == '\t' || !unicode.IsControl(r):
 		case r < 0x80:
 			text = "^" + string(r^0x40)
 		default:
@@ -138,6 +145,12 @@ func writeToTerminal(w io.Writer, content io.Reader) error {
 			return fmt.Errorf("download file: %w", err)
 		}
 	}
+}
+
+// reordersText reports the Unicode controls that make a line read in another
+// order than it is written.
+func reordersText(r rune) bool {
+	return r >= 0x202a && r <= 0x202e || r >= 0x2066 && r <= 0x2069
 }
 
 func isBinary(head []byte) bool {

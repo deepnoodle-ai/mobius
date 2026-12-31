@@ -239,6 +239,36 @@ func TestAuthStatusRefreshesTheOrganization(t *testing.T) {
 	}
 }
 
+// Checking a profile's token against another server says nothing about the
+// profile's organization, so neither one is mixed into the other.
+func TestAuthStatusOnAnotherServerLeavesTheProfileAlone(t *testing.T) {
+	unsetEnv(t, "MOBIUS_API_KEY")
+	unsetEnv(t, "MOBIUS_API_URL")
+	unsetEnv(t, "MOBIUS_PROFILE")
+	t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
+	resetActiveAuth(t)
+	status := http.StatusOK
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(`{"id":"org_other","name":"Other"}`))
+	}))
+	defer srv.Close()
+	if err := authstore.Save(&authstore.Profile{APIURL: "https://home.example.invalid", Token: "mbc_1", OrgID: "org_home", OrgName: "Home"}); err != nil {
+		t.Fatal(err)
+	}
+	run := func() string {
+		return newApp().Test(t, cli.TestArgs("auth", "status", "--api-url", srv.URL)).Stdout
+	}
+	mustContain(t, run(), "Org: Other (org_other)")
+	status = http.StatusUnauthorized
+	if out := run(); strings.Contains(out, "Home") {
+		t.Fatalf("named the profile's organization for another server:\n%s", out)
+	}
+	if saved, err := authstore.ResolveProfile("default"); err != nil || saved.OrgID != "org_home" {
+		t.Fatalf("saved profile = %+v, %v", saved, err)
+	}
+}
+
 func TestAddDeviceCodeClientInfo(t *testing.T) {
 	form := url.Values{}
 	addDeviceCodeClientInfo(form)

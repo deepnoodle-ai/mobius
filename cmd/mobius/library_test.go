@@ -69,10 +69,10 @@ func TestLibraryGetFileContent(t *testing.T) {
 func TestWriteToTerminalShowsControlCharacters(t *testing.T) {
 	pad := strings.Repeat("é", 5000)
 	var out strings.Builder
-	if err := writeToTerminal(&out, strings.NewReader(pad+"\x1b]52;c;x\a\u009b2J\x7f\tok\r\n")); err != nil {
+	if err := writeToTerminal(&out, strings.NewReader(pad+"\x1b]52;c;x\a\u009b2J\x7f\tok\r\nsafe\rrm\u202e\u2066\r")); err != nil {
 		t.Fatal(err)
 	}
-	if want := pad + "^[]52;c;x^G<U+009B>2J^?\tok\r\n"; out.String() != want {
+	if want := pad + "^[]52;c;x^G<U+009B>2J^?\tok\r\nsafe^Mrm<U+202E><U+2066>^M"; out.String() != want {
 		t.Fatalf("wrote %q", strings.TrimPrefix(out.String(), pad))
 	}
 }

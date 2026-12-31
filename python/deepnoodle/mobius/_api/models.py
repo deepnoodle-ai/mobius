@@ -319,7 +319,7 @@ class Org(BaseModel):
     name: str = Field(..., description='Human-readable org name.')
     is_internal: bool = Field(
         ...,
-        description="Whether Mobius itself runs this org, for testing or demos. Always false for a customer's org.",
+        description='Whether Mobius marked this org as its own, for testing or demos. Only Mobius staff can set it.',
     )
     metadata: dict[str, Any] | None = Field(
         None, description='Arbitrary key-value metadata stored alongside the org.'
@@ -10898,7 +10898,8 @@ class Routine(BaseModel):
         None, description='The project the routine works in. Absent outside a project.'
     )
     project_name: str | None = Field(
-        None, description="The project's name. Set on lists."
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
     )
     managed_by: RoutineManagedBy
     responsible: list[RoutinePrincipal] | None = Field(
@@ -11127,7 +11128,8 @@ class Channel(BaseModel):
         description='The project this channel belongs to. Absent for organization channels.',
     )
     project_name: str | None = Field(
-        None, description="The project's name. Set on lists."
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
     )
     project_closed: bool | None = Field(
         None,
@@ -12330,7 +12332,8 @@ class Table(BaseModel):
         description="Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.",
     )
     project_name: str | None = Field(
-        None, description="The project's name. Set on lists."
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
     )
     name: str = Field(
         ...,
