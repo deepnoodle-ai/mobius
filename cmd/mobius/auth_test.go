@@ -7,6 +7,7 @@ import (
 	"os"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/deepnoodle-ai/wonton/cli"
@@ -19,7 +20,7 @@ func TestAuthStatusReportsSavedCredentialAfterInjection(t *testing.T) {
 	unsetEnv(t, "MOBIUS_API_URL")
 	t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
 	resetActiveAuth(t)
-	srv := newAuthProbeServer(t, "mbc_saved", "/v1/agents", http.StatusOK)
+	srv := newAuthProbeServer(t, "mbc_saved", "/v1/orgs/current", http.StatusOK)
 	defer srv.Close()
 
 	err := authstore.Save(&authstore.Credential{
@@ -47,7 +48,7 @@ func TestAuthStatusReportsSavedCredentialAfterInjection(t *testing.T) {
 	if strings.Contains(result.Stdout, "MOBIUS_API_KEY environment variable") {
 		t.Fatalf("stdout incorrectly reported synthetic env var:\n%s", result.Stdout)
 	}
-	if !strings.Contains(result.Stdout, "Auth check: GET /v1/agents -> HTTP 200") {
+	if !strings.Contains(result.Stdout, "Auth check: GET /v1/orgs/current -> HTTP 200") {
 		t.Fatalf("stdout missing auth check:\n%s", result.Stdout)
 	}
 	if !strings.Contains(result.Stdout, "Authenticated: yes (browser-based CLI credential verified)") {
@@ -56,7 +57,7 @@ func TestAuthStatusReportsSavedCredentialAfterInjection(t *testing.T) {
 }
 
 func TestAuthStatusReportsRealAPIKeyEnv(t *testing.T) {
-	srv := newAuthProbeServer(t, "mbx_env", "/v1/agents", http.StatusOK)
+	srv := newAuthProbeServer(t, "mbx_env", "/v1/orgs/current", http.StatusOK)
 	defer srv.Close()
 	t.Setenv("MOBIUS_API_KEY", "mbx_env")
 	t.Setenv("MOBIUS_API_URL", srv.URL)
@@ -82,7 +83,7 @@ func TestAuthStatusReportsRealAPIKeyEnv(t *testing.T) {
 	if !strings.Contains(result.Stdout, "Auth source: MOBIUS_API_KEY environment variable") {
 		t.Fatalf("stdout missing env auth source:\n%s", result.Stdout)
 	}
-	if !strings.Contains(result.Stdout, "Auth check: GET /v1/agents -> HTTP 200") {
+	if !strings.Contains(result.Stdout, "Auth check: GET /v1/orgs/current -> HTTP 200") {
 		t.Fatalf("stdout missing auth check:\n%s", result.Stdout)
 	}
 	if !strings.Contains(result.Stdout, "Authenticated: yes (raw API key verified)") {
@@ -91,7 +92,7 @@ func TestAuthStatusReportsRealAPIKeyEnv(t *testing.T) {
 }
 
 func TestAuthStatusReportsRejectedCredential(t *testing.T) {
-	srv := newAuthProbeServer(t, "mbx_env", "/v1/agents", http.StatusUnauthorized)
+	srv := newAuthProbeServer(t, "mbx_env", "/v1/orgs/current", http.StatusUnauthorized)
 	defer srv.Close()
 	t.Setenv("MOBIUS_API_KEY", "mbx_env")
 	t.Setenv("MOBIUS_API_URL", srv.URL)
@@ -102,7 +103,7 @@ func TestAuthStatusReportsRejectedCredential(t *testing.T) {
 	if !result.Success() {
 		t.Fatalf("auth status failed: %v\nstderr: %s", result.Err, result.Stderr)
 	}
-	if !strings.Contains(result.Stdout, "Auth check: GET /v1/agents -> HTTP 401") {
+	if !strings.Contains(result.Stdout, "Auth check: GET /v1/orgs/current -> HTTP 401") {
 		t.Fatalf("stdout missing rejected auth check:\n%s", result.Stdout)
 	}
 	if !strings.Contains(result.Stdout, "Authenticated: no (raw API key rejected)") {
@@ -111,7 +112,7 @@ func TestAuthStatusReportsRejectedCredential(t *testing.T) {
 }
 
 func TestAuthStatusReportsOrgScopeForRawAPIKey(t *testing.T) {
-	srv := newAuthProbeServer(t, "mbx_env", "/v1/agents", http.StatusOK)
+	srv := newAuthProbeServer(t, "mbx_env", "/v1/orgs/current", http.StatusOK)
 	defer srv.Close()
 	t.Setenv("MOBIUS_API_KEY", "mbx_env")
 	t.Setenv("MOBIUS_API_URL", srv.URL)
@@ -132,7 +133,7 @@ func TestAuthStatusReportsUserScopeForBrowserCredential(t *testing.T) {
 	unsetEnv(t, "MOBIUS_API_URL")
 	t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
 	resetActiveAuth(t)
-	srv := newAuthProbeServer(t, "mbc_saved", "/v1/agents", http.StatusOK)
+	srv := newAuthProbeServer(t, "mbc_saved", "/v1/orgs/current", http.StatusOK)
 	defer srv.Close()
 
 	if err := authstore.Save(&authstore.Credential{
@@ -153,9 +154,87 @@ func TestAuthStatusReportsUserScopeForBrowserCredential(t *testing.T) {
 	}
 }
 
-func TestAuthProbePathIsOrgScoped(t *testing.T) {
-	if got := authProbePath(); got != "/v1/agents" {
-		t.Fatalf("authProbePath() = %q, want /v1/agents", got)
+// A coding agent's own token works but may not read the organization. That is
+// a 403, as is a disabled person's credential, which does not work.
+func TestAuthStatusTellsALimitedCredentialFromARefusedOne(t *testing.T) {
+	for _, tc := range []struct{ body, want string }{
+		{`{"error":{"code":"token_scope","message":"x"}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
+		{`{"error":{"code":"computer_key_route_forbidden","message":"x"}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
+		{`{"error":{"code":"forbidden","message":"x","details":{"permission":"mobius.resource.view"}}}`, "Authenticated: yes (raw API key verified; it may not read its organization)"},
+		{`{"error":{"code":"forbidden","message":"principal is disabled"}}`, "Authenticated: no (raw API key rejected)"},
+	} {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(tc.body))
+		}))
+		t.Setenv("MOBIUS_API_KEY", "mbx_env")
+		t.Setenv("MOBIUS_API_URL", srv.URL)
+		t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
+		resetActiveAuth(t)
+		result := newApp().Test(t, cli.TestArgs("auth", "status"))
+		srv.Close()
+		mustContain(t, result.Stdout, tc.want)
+	}
+}
+
+// Profiles saved without an organization get it from the server, once. One
+// whose server is down stays blank and does not fail the list.
+func TestAuthListFillsInOrganizations(t *testing.T) {
+	unsetEnv(t, "MOBIUS_API_KEY")
+	unsetEnv(t, "MOBIUS_API_URL")
+	unsetEnv(t, "MOBIUS_PROFILE")
+	t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
+	resetActiveAuth(t)
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		org := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer mbc_")
+		_, _ = w.Write([]byte(`{"id":"org_` + org + `","name":"The ` + org + ` company with quite a long name"}`))
+	}))
+	defer srv.Close()
+	down := httptest.NewServer(http.NotFoundHandler())
+	down.Close()
+	for name, url := range map[string]string{"acme": srv.URL, "ridgeline": srv.URL, "offline": down.URL} {
+		if err := authstore.PutProfile(name, authstore.Profile{APIURL: url, Token: "mbc_" + name}, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		result := newApp().Test(t, cli.TestArgs("auth", "list"))
+		if !result.Success() {
+			t.Fatalf("auth list failed: %v", result.Err)
+		}
+		mustContain(t, result.Stdout, "The acme company with quite a long name")
+		mustContain(t, result.Stdout, "The ridgeline company with quite a long name")
+		mustContain(t, result.Stdout, "offline")
+	}
+	if got := calls.Load(); got != 2 {
+		t.Fatalf("the server was asked %d times, want once for each profile", got)
+	}
+	saved, err := authstore.ResolveProfile("acme")
+	if err != nil || saved.OrgID != "org_acme" {
+		t.Fatalf("saved profile = %+v, %v", saved, err)
+	}
+}
+
+// A renamed organization shows its new name, and the profile keeps it.
+func TestAuthStatusRefreshesTheOrganization(t *testing.T) {
+	unsetEnv(t, "MOBIUS_API_KEY")
+	unsetEnv(t, "MOBIUS_API_URL")
+	unsetEnv(t, "MOBIUS_PROFILE")
+	t.Setenv("MOBIUS_CONFIG_DIR", t.TempDir())
+	resetActiveAuth(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"id":"org_1","name":"New name"}`))
+	}))
+	defer srv.Close()
+	if err := authstore.Save(&authstore.Profile{APIURL: srv.URL, Token: "mbc_1", OrgID: "org_1", OrgName: "Old name"}); err != nil {
+		t.Fatal(err)
+	}
+	result := newApp().Test(t, cli.TestArgs("auth", "status"))
+	mustContain(t, result.Stdout, "Org: New name (org_1)")
+	if saved, err := authstore.ResolveProfile("default"); err != nil || saved.OrgName != "New name" {
+		t.Fatalf("saved profile = %+v, %v", saved, err)
 	}
 }
 
@@ -360,6 +439,8 @@ func newDeviceLoginServer(t *testing.T) *httptest.Server {
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_, _ = w.Write([]byte(`{"access_token":"mbc_login","token_type":"Bearer","credential_id":"cred_login"}`))
+		case currentOrgPath:
+			_, _ = w.Write([]byte(`{"id":"org_login","name":"Ridgeline"}`))
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 			http.NotFound(w, r)

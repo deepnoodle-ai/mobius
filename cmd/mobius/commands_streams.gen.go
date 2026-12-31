@@ -17,7 +17,7 @@ import (
 
 // registerStreamsCommands registers every generated subcommand in the "streams" group.
 func registerStreamsCommands(app *cli.App) {
-	streamsGrp := app.Group("streams")
+	streamsGrp := app.Group("streams").Description("Live data sent to Mobius")
 	streamsGrp.Alias("stream")
 	streamsGrp.Command("ingest-live-stream-event").
 		Description("Ingest a live stream data event").

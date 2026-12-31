@@ -437,7 +437,8 @@ func registerRoutinesCommands(app *cli.App) {
 			cli.String("agent-id", "").Help("agent-id"),
 			cli.String("origin-session-id", "").Help("Filter to routines proposed in one conversation. Provenance only; it is not where they run."),
 			cli.String("attention", "").Help("Filter to persistent account-repair work assigned to the authenticated human."),
-			cli.String("project-id", "").Help("List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404."),
+			cli.String("project-id", "").Help("List one project's routines, after the member check. Without it (and without `projects=all`) the list holds only routines in no project. A project the caller does not reach answers 404. Cannot be combined with `projects`."),
+			cli.String("projects", "").Help("`all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`."),
 			cli.Strings("status", "").Help("Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named."),
 			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
@@ -469,6 +470,10 @@ func registerRoutinesCommands(app *cli.App) {
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				params.ProjectId = &v
+			}
+			if ctx.IsSet("projects") {
+				v := api.ListRoutinesParamsProjects(ctx.String("projects"))
+				params.Projects = &v
 			}
 			if ctx.IsSet("status") {
 				raw := ctx.Strings("status")

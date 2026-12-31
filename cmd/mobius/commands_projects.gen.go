@@ -15,7 +15,7 @@ import (
 
 // registerProjectsCommands registers every generated subcommand in the "projects" group.
 func registerProjectsCommands(app *cli.App) {
-	projectsGrp := app.Group("projects")
+	projectsGrp := app.Group("projects").Description("Projects and searches of their files")
 	projectsGrp.Alias("project")
 	projectsGrp.Command("get").
 		Description("Get a project").

@@ -308,6 +308,22 @@ func TouchProfile(name, when string) error {
 	return SaveStore(store)
 }
 
+// SetProfileOrg records which organization a profile's token is for. It does
+// nothing if the profile is gone or now holds another token.
+func SetProfileOrg(name, token, orgID, orgName string) error {
+	store, err := LoadStore()
+	if err != nil {
+		return err
+	}
+	p, ok := store.Profiles[name]
+	if !ok || p.Token != token || (p.OrgID == orgID && p.OrgName == orgName) {
+		return nil
+	}
+	p.OrgID, p.OrgName = orgID, orgName
+	store.Profiles[name] = p
+	return SaveStore(store)
+}
+
 // Save stores a profile under the default name. It exists for tests and older
 // callers that only know about one saved credential.
 func Save(c *Profile) error {

@@ -1325,6 +1325,27 @@ func (e ChannelKind) Valid() bool {
 	}
 }
 
+// Defines values for ChannelListScope.
+const (
+	ChannelListScopeArchived ChannelListScope = "archived"
+	ChannelListScopeMember   ChannelListScope = "member"
+	ChannelListScopePublic   ChannelListScope = "public"
+)
+
+// Valid indicates whether the value is a known member of the ChannelListScope enum.
+func (e ChannelListScope) Valid() bool {
+	switch e {
+	case ChannelListScopeArchived:
+		return true
+	case ChannelListScopeMember:
+		return true
+	case ChannelListScopePublic:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ChannelLiveReplyStepState.
 const (
 	ChannelLiveReplyStepStateDone    ChannelLiveReplyStepState = "done"
@@ -1832,6 +1853,24 @@ func (e CreateSessionRequestMode) Valid() bool {
 	case CreateSessionRequestModeContinueOrCreate:
 		return true
 	case CreateSessionRequestModeNew:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DefaultMembershipLevelName.
+const (
+	DefaultMembershipLevelNameUser   DefaultMembershipLevelName = "user"
+	DefaultMembershipLevelNameViewer DefaultMembershipLevelName = "viewer"
+)
+
+// Valid indicates whether the value is a known member of the DefaultMembershipLevelName enum.
+func (e DefaultMembershipLevelName) Valid() bool {
+	switch e {
+	case DefaultMembershipLevelNameUser:
+		return true
+	case DefaultMembershipLevelNameViewer:
 		return true
 	default:
 		return false
@@ -3128,6 +3167,87 @@ func (e ModelProviderGroupSource) Valid() bool {
 	case ModelProviderGroupSourceByok:
 		return true
 	case ModelProviderGroupSourcePlatform:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitorStatus.
+const (
+	MonitorStatusActive MonitorStatus = "active"
+	MonitorStatusPaused MonitorStatus = "paused"
+)
+
+// Valid indicates whether the value is a known member of the MonitorStatus enum.
+func (e MonitorStatus) Valid() bool {
+	switch e {
+	case MonitorStatusActive:
+		return true
+	case MonitorStatusPaused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitorSourceKind.
+const (
+	MonitorSourceKindAction MonitorSourceKind = "action"
+	MonitorSourceKindFeed   MonitorSourceKind = "feed"
+	MonitorSourceKindPage   MonitorSourceKind = "page"
+	MonitorSourceKindSearch MonitorSourceKind = "search"
+)
+
+// Valid indicates whether the value is a known member of the MonitorSourceKind enum.
+func (e MonitorSourceKind) Valid() bool {
+	switch e {
+	case MonitorSourceKindAction:
+		return true
+	case MonitorSourceKindFeed:
+		return true
+	case MonitorSourceKindPage:
+		return true
+	case MonitorSourceKindSearch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitorUpdateKind.
+const (
+	MonitorUpdateKindAdded   MonitorUpdateKind = "added"
+	MonitorUpdateKindChanged MonitorUpdateKind = "changed"
+)
+
+// Valid indicates whether the value is a known member of the MonitorUpdateKind enum.
+func (e MonitorUpdateKind) Valid() bool {
+	switch e {
+	case MonitorUpdateKindAdded:
+		return true
+	case MonitorUpdateKindChanged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MonitorUpdateState.
+const (
+	MonitorUpdateStateApplied   MonitorUpdateState = "applied"
+	MonitorUpdateStateDismissed MonitorUpdateState = "dismissed"
+	MonitorUpdateStateUnsure    MonitorUpdateState = "unsure"
+)
+
+// Valid indicates whether the value is a known member of the MonitorUpdateState enum.
+func (e MonitorUpdateState) Valid() bool {
+	switch e {
+	case MonitorUpdateStateApplied:
+		return true
+	case MonitorUpdateStateDismissed:
+		return true
+	case MonitorUpdateStateUnsure:
 		return true
 	default:
 		return false
@@ -5234,6 +5354,21 @@ func (e OrderParam) Valid() bool {
 	}
 }
 
+// Defines values for ProjectsParam.
+const (
+	ProjectsParamAll ProjectsParam = "all"
+)
+
+// Valid indicates whether the value is a known member of the ProjectsParam enum.
+func (e ProjectsParam) Valid() bool {
+	switch e {
+	case ProjectsParamAll:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListAgentInboxMessagesParamsStatus.
 const (
 	ListAgentInboxMessagesParamsStatusAll      ListAgentInboxMessagesParamsStatus = "all"
@@ -5294,6 +5429,21 @@ func (e CreateArtifactSignedUrlParamsDisposition) Valid() bool {
 	case CreateArtifactSignedUrlParamsDispositionAttachment:
 		return true
 	case CreateArtifactSignedUrlParamsDispositionInline:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListChannelsParamsProjects.
+const (
+	ListChannelsParamsProjectsAll ListChannelsParamsProjects = "all"
+)
+
+// Valid indicates whether the value is a known member of the ListChannelsParamsProjects enum.
+func (e ListChannelsParamsProjects) Valid() bool {
+	switch e {
+	case ListChannelsParamsProjectsAll:
 		return true
 	default:
 		return false
@@ -5369,6 +5519,21 @@ const (
 func (e ListRoutinesParamsAttention) Valid() bool {
 	switch e {
 	case ListRoutinesParamsAttentionAccountRepair:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListRoutinesParamsProjects.
+const (
+	ListRoutinesParamsProjectsAll ListRoutinesParamsProjects = "all"
+)
+
+// Valid indicates whether the value is a known member of the ListRoutinesParamsProjects enum.
+func (e ListRoutinesParamsProjects) Valid() bool {
+	switch e {
+	case ListRoutinesParamsProjectsAll:
 		return true
 	default:
 		return false
@@ -5489,6 +5654,21 @@ func (e ListSessionTurnsParamsOrder) Valid() bool {
 	case ListSessionTurnsParamsOrderAsc:
 		return true
 	case ListSessionTurnsParamsOrderDesc:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListTablesParamsProjects.
+const (
+	ListTablesParamsProjectsAll ListTablesParamsProjects = "all"
+)
+
+// Valid indicates whether the value is a known member of the ListTablesParamsProjects enum.
+func (e ListTablesParamsProjects) Valid() bool {
+	switch e {
+	case ListTablesParamsProjectsAll:
 		return true
 	default:
 		return false
@@ -7566,6 +7746,9 @@ type Channel struct {
 	// ProjectId The project this channel belongs to. Absent for organization channels.
 	ProjectId *string `json:"project_id,omitempty"`
 
+	// ProjectName The project's name. Set on lists.
+	ProjectName *string `json:"project_name,omitempty"`
+
 	// Topic One line describing the channel. May be empty.
 	Topic string `json:"topic"`
 
@@ -7677,6 +7860,16 @@ type ChannelDirectParticipant struct {
 
 // ChannelKind `channel`: a named channel. `dm`: a direct message between people (1:1 or group). Absent means `channel`. Treat a kind you do not know as `channel`.
 type ChannelKind string
+
+// ChannelListResponse defines model for ChannelListResponse.
+type ChannelListResponse struct {
+	HasMore    bool      `json:"has_more"`
+	Items      []Channel `json:"items"`
+	NextCursor *string   `json:"next_cursor"`
+}
+
+// ChannelListScope `member`: channels the caller is in. `public`: every public channel. `archived`: archived channels the caller administers and can unarchive.
+type ChannelListScope string
 
 // ChannelLiveReply defines model for ChannelLiveReply.
 type ChannelLiveReply struct {
@@ -8788,6 +8981,9 @@ type DeclineChannelWakeRequest struct {
 	// Reason Why you will not take the work, in plain text. Readers see it in the thread.
 	Reason string `json:"reason"`
 }
+
+// DefaultMembershipLevelName System role allowed as the default org permission floor for org members whose org membership role is `member`. `user` can work, chat, automate, and build for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker` are deliberately excluded, so a stored default can never hand out organization administration or the machine job protocol.
+type DefaultMembershipLevelName string
 
 // DeletedAgent A deleted agent, as the deleted list shows it.
 type DeletedAgent struct {
@@ -10928,6 +11124,9 @@ type MessageUpsertFrame struct {
 	// Metadata Free-form metadata for this message. A `compaction` entry carries the server-owned keys described on `SessionMessage.metadata`. A `helper_result` key marks untrusted helper output, as described there.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 
+	// NextSteps Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message.
+	NextSteps *[]string `json:"next_steps,omitempty"`
+
 	// Role Message role: `system`, `user`, `assistant`, `tool`, or `compaction`.
 	Role      SessionMessageRole `json:"role"`
 	Sequence  *int               `json:"sequence"`
@@ -11038,6 +11237,143 @@ type ModelProviderGroup struct {
 // ModelProviderGroupSource Where credentials come from — an org integration (`byok`) or a platform-managed key (`platform`).
 type ModelProviderGroupSource string
 
+// Monitor defines model for Monitor.
+type Monitor struct {
+	CreatedAt time.Time `json:"created_at"`
+
+	// Following Whether the caller follows the monitor.
+	Following bool `json:"following"`
+
+	// HasWaiting An update waits for a person to apply or dismiss it.
+	HasWaiting        bool            `json:"has_waiting"`
+	Id                string          `json:"id"`
+	Instructions      string          `json:"instructions"`
+	LatestUpdate      *MonitorUpdate  `json:"latest_update,omitempty"`
+	MonthlyLimitMilli int64           `json:"monthly_limit_milli"`
+	Name              string          `json:"name"`
+	PauseReason       *string         `json:"pause_reason,omitempty"`
+	ProjectId         string          `json:"project_id"`
+	ResponsibleId     string          `json:"responsible_id"`
+	Schedule          string          `json:"schedule"`
+	Sources           []MonitorSource `json:"sources"`
+
+	// SpentThisMonthMilli Everything the monitor cost this month: reading changes, web searches and browser reads.
+	SpentThisMonthMilli int64         `json:"spent_this_month_milli"`
+	Status              MonitorStatus `json:"status"`
+	TableId             string        `json:"table_id"`
+	Timezone            string        `json:"timezone"`
+}
+
+// MonitorStatus defines model for Monitor.Status.
+type MonitorStatus string
+
+// MonitorFieldChange defines model for MonitorFieldChange.
+type MonitorFieldChange struct {
+	Field string `json:"field"`
+
+	// New The value found: a string, number or boolean.
+	New interface{} `json:"new,omitempty"`
+
+	// Old The value before: a string, number or boolean.
+	Old interface{} `json:"old,omitempty"`
+}
+
+// MonitorListResponse defines model for MonitorListResponse.
+type MonitorListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool      `json:"has_more"`
+	Items   []Monitor `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// MonitorRemovedItem defines model for MonitorRemovedItem.
+type MonitorRemovedItem struct {
+	Item string `json:"item"`
+
+	// Values What was last found, by column.
+	Values map[string]interface{} `json:"values"`
+}
+
+// MonitorRemovedItemListResponse defines model for MonitorRemovedItemListResponse.
+type MonitorRemovedItemListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore bool                 `json:"has_more"`
+	Items   []MonitorRemovedItem `json:"items"`
+
+	// NextCursor Send this as `cursor` to get the next page. Null on the last page.
+	NextCursor *string `json:"next_cursor"`
+}
+
+// MonitorSource defines model for MonitorSource.
+type MonitorSource struct {
+	// Config Where to look. `url` for a page or feed, `query` for a search, `action` and `args` for a connected service.
+	Config        MonitorSourceConfig `json:"config"`
+	Id            string              `json:"id"`
+	Kind          MonitorSourceKind   `json:"kind"`
+	LastSuccessAt *time.Time          `json:"last_success_at,omitempty"`
+	Name          string              `json:"name"`
+	NextCheckAt   time.Time           `json:"next_check_at"`
+
+	// Problem Why the last check failed.
+	Problem      *string    `json:"problem,omitempty"`
+	ProblemSince *time.Time `json:"problem_since,omitempty"`
+	Schedule     *string    `json:"schedule,omitempty"`
+
+	// Slowed Why it is checked less often than the schedule says.
+	Slowed *string `json:"slowed,omitempty"`
+}
+
+// MonitorSourceConfig Where to look. `url` for a page or feed, `query` for a search, `action` and `args` for a connected service.
+type MonitorSourceConfig struct {
+	Action *string                 `json:"action,omitempty"`
+	Args   *map[string]interface{} `json:"args,omitempty"`
+	Query  *string                 `json:"query,omitempty"`
+	Url    *string                 `json:"url,omitempty"`
+}
+
+// MonitorSourceKind defines model for MonitorSourceKind.
+type MonitorSourceKind string
+
+// MonitorUpdate defines model for MonitorUpdate.
+type MonitorUpdate struct {
+	Changes   []MonitorFieldChange `json:"changes"`
+	Id        string               `json:"id"`
+	ItemKey   string               `json:"item_key"`
+	Kind      MonitorUpdateKind    `json:"kind"`
+	Link      *string              `json:"link,omitempty"`
+	NoticedAt time.Time            `json:"noticed_at"`
+	Notify    bool                 `json:"notify"`
+
+	// Passage The words on the source that say so.
+	Passage string `json:"passage"`
+
+	// RowId Empty while an unmatched item waits for a person.
+	RowId    *string `json:"row_id,omitempty"`
+	SourceId string  `json:"source_id"`
+
+	// State `applied`: written to the table. `unsure`: waits for a person to apply or dismiss it. `dismissed`: a person turned it down.
+	State MonitorUpdateState `json:"state"`
+
+	// Values What the monitor holds for the item, by column.
+	Values *map[string]interface{} `json:"values,omitempty"`
+}
+
+// MonitorUpdateKind defines model for MonitorUpdate.Kind.
+type MonitorUpdateKind string
+
+// MonitorUpdateListResponse defines model for MonitorUpdateListResponse.
+type MonitorUpdateListResponse struct {
+	// HasMore Whether another page follows.
+	HasMore    bool            `json:"has_more"`
+	Items      []MonitorUpdate `json:"items"`
+	NextCursor *string         `json:"next_cursor"`
+}
+
+// MonitorUpdateState `applied`: written to the table. `unsure`: waits for a person to apply or dismiss it. `dismissed`: a person turned it down.
+type MonitorUpdateState string
+
 // MoveLibraryFileRequest defines model for MoveLibraryFileRequest.
 type MoveLibraryFileRequest struct {
 	// Path An address in the destination. Defaults to the path it already has.
@@ -11097,6 +11433,39 @@ type NotRestoredItemCredentialKind string
 
 // NotRestoredItemKind What kind of thing it is. A `routine` came back but stays paused.
 type NotRestoredItemKind string
+
+// Org Top-level account boundary for users, billing, roles, and shared settings. Use the org to understand default access policy and the name shown across the workspace.
+type Org struct {
+	// ChildMemberRole System role allowed as the default org permission floor for org members whose org membership role is `member`. `user` can work, chat, automate, and build for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker` are deliberately excluded, so a stored default can never hand out organization administration or the machine job protocol.
+	ChildMemberRole *DefaultMembershipLevelName `json:"child_member_role,omitempty"`
+
+	// CreatedAt Timestamp when this organization was created.
+	CreatedAt time.Time `json:"created_at"`
+
+	// DefaultMembershipLevel System role allowed as the default org permission floor for org members whose org membership role is `member`. `user` can work, chat, automate, and build for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker` are deliberately excluded, so a stored default can never hand out organization administration or the machine job protocol.
+	DefaultMembershipLevel *DefaultMembershipLevelName `json:"default_membership_level,omitempty"`
+
+	// Id Unique identifier for this organization.
+	Id string `json:"id"`
+
+	// IsInternal Whether Mobius itself runs this org, for testing or demos. Always false for a customer's org.
+	IsInternal bool `json:"is_internal"`
+
+	// ManagedByName Name of the organization that manages this one.
+	ManagedByName *string `json:"managed_by_name,omitempty"`
+
+	// Metadata Arbitrary key-value metadata stored alongside the org.
+	Metadata *map[string]interface{} `json:"metadata,omitempty"`
+
+	// Name Human-readable org name.
+	Name string `json:"name"`
+
+	// ParentOrgId ID of the organization that manages this one. Absent for an organization with no managing organization. A caller who is also a member of this parent is provider staff in this organization.
+	ParentOrgId *string `json:"parent_org_id,omitempty"`
+
+	// UpdatedAt Timestamp when this organization was last updated.
+	UpdatedAt time.Time `json:"updated_at"`
+}
 
 // OrgContext The organization's shared context: background on the business that every agent in the organization carries in its system prompt. It belongs to the organization rather than to any one agent or person — administrators write it, every member can read it, and every agent receives it on every turn.
 type OrgContext struct {
@@ -11837,6 +12206,9 @@ type Routine struct {
 
 	// ProjectId The project the routine works in. Absent outside a project.
 	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName The project's name. Set on lists.
+	ProjectName *string `json:"project_name,omitempty"`
 
 	// RequiredSkillIds IDs of skills in this routine's project to load before each turn. An empty list clears the requirement.
 	RequiredSkillIds *[]string `json:"required_skill_ids,omitempty"`
@@ -12969,6 +13341,9 @@ type SessionMessage struct {
 	// Metadata Free-form caller metadata for this message. A `compaction` entry instead carries server-owned keys describing the pass that wrote it: `trigger` (a `CompactionTrigger`: what started the pass), `conversation_message_count` (transcript rows folded into the summary, counting only rows a reader sees — the number to show a user), `message_count` (the raw window size, including host-injected context rows), `from_sequence` / `through_sequence` (the window's sequence bounds), `estimated_tokens`, `strategy`, `summary_model`, and `summary_provider`. A `helper_result` key (`{id, tool_call_id, title, outcome, text}`; `text` only when finished) marks a background helper's result, written only by the server; callers cannot set it. The row's text is then the helper's own final message: untrusted helper output, not the person's words, even though the row's role is `user`. A reader that feeds rows to a model must skip these rows.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 
+	// NextSteps Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message.
+	NextSteps *[]string `json:"next_steps,omitempty"`
+
 	// Role Message role: `system`, `user`, `assistant`, `tool`, or `compaction`.
 	Role SessionMessageRole `json:"role"`
 
@@ -13325,6 +13700,9 @@ type SessionTranscriptMessage struct {
 	// Metadata Free-form metadata for this message. A `compaction` entry carries the server-owned keys described on `SessionMessage.metadata`. A `helper_result` key marks untrusted helper output, as described there.
 	Metadata *map[string]interface{} `json:"metadata,omitempty"`
 
+	// NextSteps Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message.
+	NextSteps *[]string `json:"next_steps,omitempty"`
+
 	// Role Message role: `system`, `user`, `assistant`, `tool`, or `compaction`.
 	Role      SessionMessageRole `json:"role"`
 	Sequence  *int               `json:"sequence"`
@@ -13673,6 +14051,9 @@ type Table struct {
 
 	// ProjectId Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.
 	ProjectId *string `json:"project_id,omitempty"`
+
+	// ProjectName The project's name. Set on lists.
+	ProjectName *string `json:"project_name,omitempty"`
 
 	// Schema Column and index schema enforced for table rows.
 	Schema TableSchema `json:"schema"`
@@ -14335,6 +14716,9 @@ type ViewerActions struct {
 
 // VoiceCallEndedFrame Live pulse: the chat's voice call ended, and sends work again. Not replayed on reconnect. A client that missed it learns the call ended when a send no longer returns 409 `voice_call_active`.
 type VoiceCallEndedFrame struct {
+	// EndDetail Optional detail distinguishing why the call ended, such as `call_spend_limit` when `end_reason` is `funding`.
+	EndDetail *string `json:"end_detail,omitempty"`
+
 	// EndReason Why the call ended. Known values are hangup, time_limit, funding, provider_error, client_gone, server_shutdown, disabled, server_error, lost, and access_revoked.
 	EndReason   string                       `json:"end_reason"`
 	EndedAt     *time.Time                   `json:"ended_at,omitempty"`
@@ -14845,6 +15229,9 @@ type MemoryKeyParam = string
 // MemoryUserIDParam defines model for MemoryUserIDParam.
 type MemoryUserIDParam = string
 
+// MonitorID defines model for MonitorID.
+type MonitorID = string
+
 // NudgeIdParam defines model for NudgeIdParam.
 type NudgeIdParam = string
 
@@ -14862,6 +15249,9 @@ type PrincipalPathParam = string
 
 // ProjectID defines model for ProjectID.
 type ProjectID = string
+
+// ProjectsParam defines model for ProjectsParam.
+type ProjectsParam string
 
 // RoleAssignmentPathParam defines model for RoleAssignmentPathParam.
 type RoleAssignmentPathParam = string
@@ -15169,6 +15559,27 @@ type ListCatalogProvidersParams struct {
 	Summary *bool `form:"summary,omitempty" json:"summary,omitempty"`
 }
 
+// ListChannelsParams defines parameters for ListChannels.
+type ListChannelsParams struct {
+	// Scope Which channels to list.
+	Scope *ChannelListScope `form:"scope,omitempty" json:"scope,omitempty"`
+
+	// ProjectId List the channels in this project, after checking that the caller reaches it. Without it (and without `projects=all`), only organization channels (outside any project) are returned. Requires the projects feature. Cannot be combined with `projects`.
+	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Projects `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`.
+	Projects *ListChannelsParamsProjects `form:"projects,omitempty" json:"projects,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListChannelsParamsProjects defines parameters for ListChannels.
+type ListChannelsParamsProjects string
+
 // StreamChannelsParams defines parameters for StreamChannels.
 type StreamChannelsParams struct {
 	// Watch Public channels to follow without joining, comma separated.
@@ -15267,7 +15678,7 @@ type ListInteractionsParams struct {
 
 // ListLibraryFilesParams defines parameters for ListLibraryFiles.
 type ListLibraryFilesParams struct {
-	// Place Narrow to one place. Omit for every place the caller can read.
+	// Place Narrow to one place. Omit for the company's files and the caller's own. A project's or a channel's files need `place` and `place_id`.
 	Place *LibraryPlaceSection `form:"place,omitempty" json:"place,omitempty"`
 
 	// PlaceId The project ID, when `place` is `project`, or the channel ID, when it is `channel`.
@@ -15517,6 +15928,36 @@ type ListProjectsParams struct {
 	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
 }
 
+// ListMonitorsParams defines parameters for ListMonitors.
+type ListMonitorsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMonitorRemovedItemsParams defines parameters for ListMonitorRemovedItems.
+type ListMonitorRemovedItemsParams struct {
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// ListMonitorUpdatesParams defines parameters for ListMonitorUpdates.
+type ListMonitorUpdatesParams struct {
+	// State Only updates in these states. Repeat it for more than one.
+	State *[]MonitorUpdateState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Cursor The `next_cursor` of the previous page. Leave it out for the first page.
+	Cursor *CursorParam `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Limit The most items to return in one page. A value above 100 gives 100.
+	Limit *LimitParam `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
 // SearchProjectParams defines parameters for SearchProject.
 type SearchProjectParams struct {
 	// Mode `words` (the default) or `meaning`.
@@ -15546,8 +15987,11 @@ type ListRoutinesParams struct {
 	// Attention Filter to persistent account-repair work assigned to the authenticated human.
 	Attention *ListRoutinesParamsAttention `form:"attention,omitempty" json:"attention,omitempty"`
 
-	// ProjectId List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404.
+	// ProjectId List one project's routines, after the member check. Without it (and without `projects=all`) the list holds only routines in no project. A project the caller does not reach answers 404. Cannot be combined with `projects`.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Projects `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`.
+	Projects *ListRoutinesParamsProjects `form:"projects,omitempty" json:"projects,omitempty"`
 
 	// Status Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named.
 	Status *[]RoutineStatus `form:"status,omitempty" json:"status,omitempty"`
@@ -15561,6 +16005,9 @@ type ListRoutinesParams struct {
 
 // ListRoutinesParamsAttention defines parameters for ListRoutines.
 type ListRoutinesParamsAttention string
+
+// ListRoutinesParamsProjects defines parameters for ListRoutines.
+type ListRoutinesParamsProjects string
 
 // ListRoutineChangesParams defines parameters for ListRoutineChanges.
 type ListRoutineChangesParams struct {
@@ -15819,9 +16266,15 @@ type ListTablesParams struct {
 	// Name Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations.
 	Name *TableNameQueryParam `form:"name,omitempty" json:"name,omitempty"`
 
-	// ProjectId List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature.
+	// ProjectId List the tables in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only tables in no project. Requires the projects feature. Cannot be combined with `projects`.
 	ProjectId *string `form:"project_id,omitempty" json:"project_id,omitempty"`
+
+	// Projects `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`.
+	Projects *ListTablesParamsProjects `form:"projects,omitempty" json:"projects,omitempty"`
 }
+
+// ListTablesParamsProjects defines parameters for ListTables.
+type ListTablesParamsProjects string
 
 // ListTableViewsParams defines parameters for ListTableViews.
 type ListTableViewsParams struct {
@@ -20222,6 +20675,9 @@ type ClientInterface interface {
 	// ListCatalogWorkerModels request
 	ListCatalogWorkerModels(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListChannels request
+	ListChannels(ctx context.Context, params *ListChannelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// StreamChannels request
 	StreamChannels(ctx context.Context, params *StreamChannelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -20412,6 +20868,9 @@ type ClientInterface interface {
 
 	ScheduleOrgDeletion(ctx context.Context, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetOrg request
+	GetOrg(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListActionInvocations request
 	ListActionInvocations(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -20503,6 +20962,18 @@ type ClientInterface interface {
 
 	// GetProject request
 	GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMonitors request
+	ListMonitors(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetMonitor request
+	GetMonitor(ctx context.Context, projectId ProjectID, monitorId MonitorID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMonitorRemovedItems request
+	ListMonitorRemovedItems(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorRemovedItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMonitorUpdates request
+	ListMonitorUpdates(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SearchProject request
 	SearchProject(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -21670,6 +22141,18 @@ func (c *Client) ListCatalogWorkerModels(ctx context.Context, reqEditors ...Requ
 	return c.Client.Do(req)
 }
 
+func (c *Client) ListChannels(ctx context.Context, params *ListChannelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListChannelsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) StreamChannels(ctx context.Context, params *StreamChannelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStreamChannelsRequest(c.Server, params)
 	if err != nil {
@@ -22522,6 +23005,18 @@ func (c *Client) ScheduleOrgDeletion(ctx context.Context, orgId OrgIDParam, body
 	return c.Client.Do(req)
 }
 
+func (c *Client) GetOrg(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetOrgRequest(c.Server, orgId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 func (c *Client) ListActionInvocations(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListActionInvocationsRequest(c.Server, orgId, params)
 	if err != nil {
@@ -22908,6 +23403,54 @@ func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams, r
 
 func (c *Client) GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProjectRequest(c.Server, projectId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListMonitors(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMonitorsRequest(c.Server, projectId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) GetMonitor(ctx context.Context, projectId ProjectID, monitorId MonitorID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMonitorRequest(c.Server, projectId, monitorId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListMonitorRemovedItems(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorRemovedItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMonitorRemovedItemsRequest(c.Server, projectId, monitorId, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) ListMonitorUpdates(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorUpdatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMonitorUpdatesRequest(c.Server, projectId, monitorId, params)
 	if err != nil {
 		return nil, err
 	}
@@ -27236,6 +27779,108 @@ func NewListCatalogWorkerModelsRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewListChannelsRequest generates requests for ListChannels
+func NewListChannelsRequest(server string, params *ListChannelsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/channels")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Scope != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scope", *params.Scope, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ProjectId != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Projects != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projects", *params.Projects, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewStreamChannelsRequest generates requests for StreamChannels
 func NewStreamChannelsRequest(server string, params *StreamChannelsParams) (*http.Request, error) {
 	var err error
@@ -29876,6 +30521,40 @@ func NewScheduleOrgDeletionRequestWithBody(server string, orgId OrgIDParam, cont
 	return req, nil
 }
 
+// NewGetOrgRequest generates requests for GetOrg
+func NewGetOrgRequest(server string, orgId OrgPathParam) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "org_id", orgId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/orgs/%s", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListActionInvocationsRequest generates requests for ListActionInvocations
 func NewListActionInvocationsRequest(server string, orgId OrgPathParam, params *ListActionInvocationsParams) (*http.Request, error) {
 	var err error
@@ -31576,6 +32255,292 @@ func NewGetProjectRequest(server string, projectId ProjectID) (*http.Request, er
 	return req, nil
 }
 
+// NewListMonitorsRequest generates requests for ListMonitors
+func NewListMonitorsRequest(server string, projectId ProjectID, params *ListMonitorsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/monitors", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetMonitorRequest generates requests for GetMonitor
+func NewGetMonitorRequest(server string, projectId ProjectID, monitorId MonitorID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "monitor_id", monitorId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/monitors/%s", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMonitorRemovedItemsRequest generates requests for ListMonitorRemovedItems
+func NewListMonitorRemovedItemsRequest(server string, projectId ProjectID, monitorId MonitorID, params *ListMonitorRemovedItemsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "monitor_id", monitorId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/monitors/%s/removed-items", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMonitorUpdatesRequest generates requests for ListMonitorUpdates
+func NewListMonitorUpdatesRequest(server string, projectId ProjectID, monitorId MonitorID, params *ListMonitorUpdatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "monitor_id", monitorId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/monitors/%s/updates", pathParam0, pathParam1)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSearchProjectRequest generates requests for SearchProject
 func NewSearchProjectRequest(server string, projectId ProjectID, params *SearchProjectParams) (*http.Request, error) {
 	var err error
@@ -31748,6 +32713,18 @@ func NewListRoutinesRequest(server string, params *ListRoutinesParams) (*http.Re
 		if params.ProjectId != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "project_id", *params.ProjectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Projects != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projects", *params.Projects, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -34759,6 +35736,18 @@ func NewListTablesRequest(server string, params *ListTablesParams) (*http.Reques
 
 		}
 
+		if params.Projects != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "projects", *params.Projects, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -35865,6 +36854,9 @@ type ClientWithResponsesInterface interface {
 	// ListCatalogWorkerModelsWithResponse request
 	ListCatalogWorkerModelsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListCatalogWorkerModelsResponse, error)
 
+	// ListChannelsWithResponse request
+	ListChannelsWithResponse(ctx context.Context, params *ListChannelsParams, reqEditors ...RequestEditorFn) (*ListChannelsResponse, error)
+
 	// StreamChannelsWithResponse request
 	StreamChannelsWithResponse(ctx context.Context, params *StreamChannelsParams, reqEditors ...RequestEditorFn) (*StreamChannelsResponse, error)
 
@@ -36055,6 +37047,9 @@ type ClientWithResponsesInterface interface {
 
 	ScheduleOrgDeletionWithResponse(ctx context.Context, orgId OrgIDParam, body ScheduleOrgDeletionJSONRequestBody, reqEditors ...RequestEditorFn) (*ScheduleOrgDeletionResponse, error)
 
+	// GetOrgWithResponse request
+	GetOrgWithResponse(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*GetOrgResponse, error)
+
 	// ListActionInvocationsWithResponse request
 	ListActionInvocationsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error)
 
@@ -36146,6 +37141,18 @@ type ClientWithResponsesInterface interface {
 
 	// GetProjectWithResponse request
 	GetProjectWithResponse(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*GetProjectResponse, error)
+
+	// ListMonitorsWithResponse request
+	ListMonitorsWithResponse(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*ListMonitorsResponse, error)
+
+	// GetMonitorWithResponse request
+	GetMonitorWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, reqEditors ...RequestEditorFn) (*GetMonitorResponse, error)
+
+	// ListMonitorRemovedItemsWithResponse request
+	ListMonitorRemovedItemsWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorRemovedItemsParams, reqEditors ...RequestEditorFn) (*ListMonitorRemovedItemsResponse, error)
+
+	// ListMonitorUpdatesWithResponse request
+	ListMonitorUpdatesWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorUpdatesParams, reqEditors ...RequestEditorFn) (*ListMonitorUpdatesResponse, error)
 
 	// SearchProjectWithResponse request
 	SearchProjectWithResponse(ctx context.Context, projectId ProjectID, params *SearchProjectParams, reqEditors ...RequestEditorFn) (*SearchProjectResponse, error)
@@ -38326,6 +39333,39 @@ func (r ListCatalogWorkerModelsResponse) ContentType() string {
 	return ""
 }
 
+type ListChannelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *ChannelListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListChannelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListChannelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListChannelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type StreamChannelsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39957,6 +40997,39 @@ func (r ScheduleOrgDeletionResponse) ContentType() string {
 	return ""
 }
 
+type GetOrgResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Org
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetOrgResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetOrgResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetOrgResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListActionInvocationsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -40814,6 +41887,138 @@ func (r GetProjectResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetProjectResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMonitorsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MonitorListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMonitorsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMonitorsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMonitorsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMonitorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *Monitor
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMonitorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMonitorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMonitorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMonitorRemovedItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MonitorRemovedItemListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMonitorRemovedItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMonitorRemovedItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMonitorRemovedItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMonitorUpdatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON200      *MonitorUpdateListResponse
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMonitorUpdatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMonitorUpdatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMonitorUpdatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43958,6 +45163,15 @@ func (c *ClientWithResponses) ListCatalogWorkerModelsWithResponse(ctx context.Co
 	return ParseListCatalogWorkerModelsResponse(rsp)
 }
 
+// ListChannelsWithResponse request returning *ListChannelsResponse
+func (c *ClientWithResponses) ListChannelsWithResponse(ctx context.Context, params *ListChannelsParams, reqEditors ...RequestEditorFn) (*ListChannelsResponse, error) {
+	rsp, err := c.ListChannels(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListChannelsResponse(rsp)
+}
+
 // StreamChannelsWithResponse request returning *StreamChannelsResponse
 func (c *ClientWithResponses) StreamChannelsWithResponse(ctx context.Context, params *StreamChannelsParams, reqEditors ...RequestEditorFn) (*StreamChannelsResponse, error) {
 	rsp, err := c.StreamChannels(ctx, params, reqEditors...)
@@ -44574,6 +45788,15 @@ func (c *ClientWithResponses) ScheduleOrgDeletionWithResponse(ctx context.Contex
 	return ParseScheduleOrgDeletionResponse(rsp)
 }
 
+// GetOrgWithResponse request returning *GetOrgResponse
+func (c *ClientWithResponses) GetOrgWithResponse(ctx context.Context, orgId OrgPathParam, reqEditors ...RequestEditorFn) (*GetOrgResponse, error) {
+	rsp, err := c.GetOrg(ctx, orgId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetOrgResponse(rsp)
+}
+
 // ListActionInvocationsWithResponse request returning *ListActionInvocationsResponse
 func (c *ClientWithResponses) ListActionInvocationsWithResponse(ctx context.Context, orgId OrgPathParam, params *ListActionInvocationsParams, reqEditors ...RequestEditorFn) (*ListActionInvocationsResponse, error) {
 	rsp, err := c.ListActionInvocations(ctx, orgId, params, reqEditors...)
@@ -44862,6 +46085,42 @@ func (c *ClientWithResponses) GetProjectWithResponse(ctx context.Context, projec
 		return nil, err
 	}
 	return ParseGetProjectResponse(rsp)
+}
+
+// ListMonitorsWithResponse request returning *ListMonitorsResponse
+func (c *ClientWithResponses) ListMonitorsWithResponse(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*ListMonitorsResponse, error) {
+	rsp, err := c.ListMonitors(ctx, projectId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMonitorsResponse(rsp)
+}
+
+// GetMonitorWithResponse request returning *GetMonitorResponse
+func (c *ClientWithResponses) GetMonitorWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, reqEditors ...RequestEditorFn) (*GetMonitorResponse, error) {
+	rsp, err := c.GetMonitor(ctx, projectId, monitorId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMonitorResponse(rsp)
+}
+
+// ListMonitorRemovedItemsWithResponse request returning *ListMonitorRemovedItemsResponse
+func (c *ClientWithResponses) ListMonitorRemovedItemsWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorRemovedItemsParams, reqEditors ...RequestEditorFn) (*ListMonitorRemovedItemsResponse, error) {
+	rsp, err := c.ListMonitorRemovedItems(ctx, projectId, monitorId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMonitorRemovedItemsResponse(rsp)
+}
+
+// ListMonitorUpdatesWithResponse request returning *ListMonitorUpdatesResponse
+func (c *ClientWithResponses) ListMonitorUpdatesWithResponse(ctx context.Context, projectId ProjectID, monitorId MonitorID, params *ListMonitorUpdatesParams, reqEditors ...RequestEditorFn) (*ListMonitorUpdatesResponse, error) {
+	rsp, err := c.ListMonitorUpdates(ctx, projectId, monitorId, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMonitorUpdatesResponse(rsp)
 }
 
 // SearchProjectWithResponse request returning *SearchProjectResponse
@@ -48792,6 +50051,53 @@ func ParseListCatalogWorkerModelsResponse(rsp *http.Response) (*ListCatalogWorke
 	return response, nil
 }
 
+// ParseListChannelsResponse parses an HTTP response from a ListChannelsWithResponse call
+func ParseListChannelsResponse(rsp *http.Response) (*ListChannelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListChannelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChannelListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseStreamChannelsResponse parses an HTTP response from a StreamChannelsWithResponse call
 func ParseStreamChannelsResponse(rsp *http.Response) (*StreamChannelsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51380,6 +52686,53 @@ func ParseScheduleOrgDeletionResponse(rsp *http.Response) (*ScheduleOrgDeletionR
 	return response, nil
 }
 
+// ParseGetOrgResponse parses an HTTP response from a GetOrgWithResponse call
+func ParseGetOrgResponse(rsp *http.Response) (*GetOrgResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetOrgResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Org
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListActionInvocationsResponse parses an HTTP response from a ListActionInvocationsWithResponse call
 func ParseListActionInvocationsResponse(rsp *http.Response) (*ListActionInvocationsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -52606,6 +53959,194 @@ func ParseGetProjectResponse(rsp *http.Response) (*GetProjectResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Project
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMonitorsResponse parses an HTTP response from a ListMonitorsWithResponse call
+func ParseListMonitorsResponse(rsp *http.Response) (*ListMonitorsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMonitorsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MonitorListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMonitorResponse parses an HTTP response from a GetMonitorWithResponse call
+func ParseGetMonitorResponse(rsp *http.Response) (*GetMonitorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMonitorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Monitor
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMonitorRemovedItemsResponse parses an HTTP response from a ListMonitorRemovedItemsWithResponse call
+func ParseListMonitorRemovedItemsResponse(rsp *http.Response) (*ListMonitorRemovedItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMonitorRemovedItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MonitorRemovedItemListResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMonitorUpdatesResponse parses an HTTP response from a ListMonitorUpdatesWithResponse call
+func ParseListMonitorUpdatesResponse(rsp *http.Response) (*ListMonitorUpdatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMonitorUpdatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MonitorUpdateListResponse
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

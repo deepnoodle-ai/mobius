@@ -25,6 +25,9 @@ package main
 //   - PathFlags turns path parameters, by wire name, into optional flags and
 //     gives the value sent when the flag is absent. Use it when the API takes
 //     a wildcard in the path, so the common call stays short.
+//   - ArgDefaults makes a path parameter, by wire name, an optional argument
+//     and gives the value sent when the user leaves it out. Only the last
+//     argument can be optional.
 type Override struct {
 	Skip                bool
 	Group               string
@@ -34,6 +37,7 @@ type Override struct {
 	EmptyStringFields   []string
 	ServerCheckedFields []string
 	PathFlags           map[string]string
+	ArgDefaults         map[string]string
 }
 
 // overrides is the generator's override table, keyed by operationId.
@@ -102,6 +106,10 @@ var overrides = map[string]Override{
 	"deleteAPIKey": {Command: "delete"},
 
 	// --- organizations ------------------------------------------------------
+	// Reads default to the caller's own organization, so `organizations get`
+	// says which one a credential is signed in to. Writes name theirs.
+	"getOrg":        {ArgDefaults: map[string]string{"org_id": "current"}},
+	"getOrgContext": {ArgDefaults: map[string]string{"org_id": "current"}},
 	// Pairs with `get-context`, which derives cleanly.
 	"replaceOrgContext": {Command: "replace-context"},
 	// Pairs with `get-deletion` / `cancel-deletion`, which derive cleanly.
@@ -122,6 +130,8 @@ var overrides = map[string]Override{
 	"openWorkerSocket": {Skip: true},
 
 	// --- library ----------------------------------------------------------
+	// Hand-written so the command writes the file, not a link to it.
+	"getLibraryFileContent": {Skip: true},
 	// `moveLibraryFile` would derive to `move-library-file`. `updateLibraryFile`
 	// only renames a file within its place, so it reads as `rename`; moving
 	// between places (sharing a file or taking it back) is `move`.
@@ -176,6 +186,9 @@ var overrides = map[string]Override{
 	"searchTableRows":     {Command: "search-rows"},
 	"bulkCreateTableRows": {Command: "bulk-create-rows"},
 
+	// --- monitors -----------------------------------------------------------
+	"listMonitorUpdates": {Description: "List what a monitor found: new items and changed values"},
+
 	// --- projects -----------------------------------------------------------
 	// `search` is not an auto-derived verb, so the leaf would repeat the
 	// group (projects search-project).
@@ -225,12 +238,16 @@ var groupDescriptions = map[string]string{
 	"channels":        "Shared channels, messages, and members",
 	"external-agents": "Agents outside Mobius that join channels",
 	"interactions":    "Information, approval, and review requests between users and agents",
+	"library":         "The company's, people's, and projects' files",
+	"monitors":        "What a project's monitors follow, and what changed",
 	"organizations":   "Organization settings and control plane",
 	"permissions":     "Assignable org permission catalog",
 	"principals":      "Machine identities and their roles",
+	"projects":        "Projects and searches of their files",
 	"roles":           "Org roles and assignments",
 	"routines":        "Scheduled routines, occurrences, and rosters",
 	"sessions":        "Conversation sessions, transcripts, and turns",
 	"skills":          "Skill templates that shape agent behavior and tool access",
+	"streams":         "Live data sent to Mobius",
 	"tables":          "Org-scoped tables and rows",
 }

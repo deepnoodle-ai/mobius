@@ -10,6 +10,33 @@ the minor version.
 
 ## [Unreleased]
 
+Breaking: `mobius library get-file-content` now writes the file.
+
+### Added
+
+- `mobius monitors` lists a project's monitors, their sources, schedule, and
+  status, and what each one found. It is read only for now.
+- `mobius channels list` finds the channels you are in, or every public one with
+  `--scope public`.
+- `--projects all` on `tables list`, `routines list`, and `channels list` covers
+  every project you can reach. Each item then carries `project_name`.
+- `mobius organizations get` shows the organization you are signed in to. The ID
+  is optional there and on `organizations get-context`.
+
+### Changed
+
+- `library get-file-content` writes the file to stdout, not a link to it. Pass
+  `--url` for the link and the file's type and size.
+- Tables fit the terminal by leaving out columns. IDs, links, and the next
+  cursor are never cut short, and `access_version` is hidden.
+
+### Fixed
+
+- `auth login`, `auth list`, and `auth status` name the organization. Profiles
+  saved earlier get theirs the first time you run `auth list` or `auth status`.
+- `auth status` no longer says that a coding agent's own token is rejected
+  (#277).
+
 ## [0.17.0] - 2026-12-30
 
 Breaking: the server changed how it answers several operations on 2026-12-30.

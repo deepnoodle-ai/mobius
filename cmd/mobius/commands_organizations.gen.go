@@ -37,9 +37,9 @@ func registerOrganizationsCommands(app *cli.App) {
 			return printResponse(ctx, "cancelOrgDeletion", resp.StatusCode(), resp.Body)
 		})
 
-	organizationsGrp.Command("get-context").
-		Description("Get the organization's shared context").
-		AddArg(&cli.Arg{Name: "org-id", Description: "Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404.", Required: true}).
+	organizationsGrp.Command("get").
+		Description("Get organization").
+		AddArg(&cli.Arg{Name: "org-id", Description: "Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. Default `current`."}).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
 			mc, err := clientFromContext(ctx)
@@ -47,7 +47,31 @@ func registerOrganizationsCommands(app *cli.App) {
 				return err
 			}
 			client := mc.RawClient()
-			p0 := api.OrgPathParam(ctx.Arg(0))
+			p0 := api.OrgPathParam("current")
+			if v := ctx.Arg(0); v != "" {
+				p0 = api.OrgPathParam(v)
+			}
+			resp, err := client.GetOrgWithResponse(ctx.Context(), p0)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "getOrg", resp.StatusCode(), resp.Body)
+		})
+
+	organizationsGrp.Command("get-context").
+		Description("Get the organization's shared context").
+		AddArg(&cli.Arg{Name: "org-id", Description: "Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. Default `current`."}).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			p0 := api.OrgPathParam("current")
+			if v := ctx.Arg(0); v != "" {
+				p0 = api.OrgPathParam(v)
+			}
 			resp, err := client.GetOrgContextWithResponse(ctx.Context(), p0)
 			if err != nil {
 				return err

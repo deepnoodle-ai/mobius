@@ -496,7 +496,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Get organization
+         * @description Returns the organization's top-level metadata. Pass `current` for the caller's active organization.
+         */
+        get: operations["getOrg"];
         put?: never;
         post?: never;
         /**
@@ -2582,6 +2586,26 @@ export interface paths {
         patch: operations["updateTableView"];
         trace?: never;
     };
+    "/v1/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List channels
+         * @description With `scope=member` (the default), returns the unarchived channels the caller is in, with unread and mention counts. With `scope=public`, returns every unarchived public channel in the organization, joined or not. With `scope=archived`, returns the archived channels the caller administers and can unarchive, without counts; it cannot be combined with `projects=all`. Private channels never appear to non-members.
+         */
+        get: operations["listChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/channels/stream": {
         parameters: {
             query?: never;
@@ -3458,6 +3482,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/monitors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List monitors
+         * @description Returns the project's monitors, each with its sources, schedule, status and latest change.
+         */
+        get: operations["listMonitors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/monitors/{monitor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Get a monitor
+         * @description Returns one monitor with its sources.
+         */
+        get: operations["getMonitor"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/monitors/{monitor_id}/removed-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List removed items
+         * @description Items whose row a person deleted. The monitor no longer follows them.
+         */
+        get: operations["listMonitorRemovedItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/projects/{project_id}/monitors/{monitor_id}/updates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List what changed
+         * @description Returns what the monitor's checks found, newest first.
+         */
+        get: operations["listMonitorUpdates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/ingest/data-streams/{stream_id}": {
         parameters: {
             query?: never;
@@ -3631,6 +3747,42 @@ export interface components {
          * @enum {string}
          */
         IfExists: "error" | "adopt";
+        /**
+         * @description System role allowed as the default org permission floor for org members whose org membership role is `member`. `user` can work, chat, automate, and build for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker` are deliberately excluded, so a stored default can never hand out organization administration or the machine job protocol.
+         * @enum {string}
+         */
+        DefaultMembershipLevelName: "user" | "viewer";
+        /** @description Top-level account boundary for users, billing, roles, and shared settings. Use the org to understand default access policy and the name shown across the workspace. */
+        Org: {
+            /** @description Unique identifier for this organization. */
+            id: string;
+            /** @description Human-readable org name. */
+            name: string;
+            /** @description Whether Mobius itself runs this org, for testing or demos. Always false for a customer's org. */
+            is_internal: boolean;
+            /** @description Arbitrary key-value metadata stored alongside the org. */
+            metadata?: {
+                [key: string]: unknown;
+            };
+            /** @description System-role name used as the org permission floor for org members whose org membership role is `member`. Defaults to `user`. */
+            default_membership_level?: components["schemas"]["DefaultMembershipLevelName"];
+            /** @description System-role floor used for parent-organization Members while acting in a direct managed organization. Defaults to `viewer`. */
+            child_member_role?: components["schemas"]["DefaultMembershipLevelName"];
+            /** @description Name of the organization that manages this one. */
+            managed_by_name?: string;
+            /** @description ID of the organization that manages this one. Absent for an organization with no managing organization. A caller who is also a member of this parent is provider staff in this organization. */
+            parent_org_id?: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when this organization was created.
+             */
+            created_at: string;
+            /**
+             * Format: date-time
+             * @description Timestamp when this organization was last updated.
+             */
+            updated_at: string;
+        };
         /**
          * @description Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
          * @enum {string}
@@ -7757,6 +7909,8 @@ export interface components {
             created_at: string;
             /** @description Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps ignore it safely. */
             widgets?: components["schemas"]["AssistantWidget"][];
+            /** @description Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message. */
+            next_steps?: string[];
         };
         SessionTranscriptTurn: {
             id: string;
@@ -8007,6 +8161,8 @@ export interface components {
             voice_call_id: string;
             /** @description Why the call ended. Known values are hangup, time_limit, funding, provider_error, client_gone, server_shutdown, disabled, server_error, lost, and access_revoked. */
             end_reason: string;
+            /** @description Optional detail distinguishing why the call ended, such as `call_spend_limit` when `end_reason` is `funding`. */
+            end_detail?: string;
             /** Format: date-time */
             ended_at?: string;
         };
@@ -8138,6 +8294,8 @@ export interface components {
             created_at: string;
             /** @description Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps that do not decode it continue reading content blocks without breaking. */
             widgets?: components["schemas"]["AssistantWidget"][];
+            /** @description Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message. */
+            next_steps?: string[];
         };
         /** @description The principal that wrote a message, resolved from the authenticated sender at read time so the transcript can render a name and avatar without a lookup per message. Never accepted on write. A message that arrived through a chat app has an `external` author: the person in that app, named as the app reported them. */
         SessionMessageAuthor: {
@@ -8962,6 +9120,8 @@ export interface components {
             created_by?: string;
             /** @description The project the routine works in. Absent outside a project. */
             project_id?: string;
+            /** @description The project's name. Set on lists. */
+            project_name?: string;
             managed_by: components["schemas"]["RoutineManagedBy"];
             /** @description The people this routine waits on. Non-empty under team custody, except on a routine installed from a blueprint that still waits for setup. */
             responsible?: components["schemas"]["RoutinePrincipal"][];
@@ -9536,6 +9696,8 @@ export interface components {
             viewer_actions?: components["schemas"]["ViewerActions"];
             /** @description Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it. */
             project_id?: string;
+            /** @description The project's name. Set on lists. */
+            project_name?: string;
             /** @description Lowercase snake_case table name, unique within its project, or within the org for a table in no project. */
             name: string;
             /** @description Human-readable table description. */
@@ -9940,6 +10102,11 @@ export interface components {
          */
         ProjectColor: "blue" | "cyan" | "grape" | "green" | "indigo" | "lime" | "orange" | "pink" | "red" | "teal" | "violet";
         /**
+         * @description `member`: channels the caller is in. `public`: every public channel. `archived`: archived channels the caller administers and can unarchive.
+         * @enum {string}
+         */
+        ChannelListScope: "member" | "public" | "archived";
+        /**
          * @description Chosen at creation and never changed.
          * @enum {string}
          */
@@ -9980,6 +10147,8 @@ export interface components {
             id: string;
             /** @description The project this channel belongs to. Absent for organization channels. */
             project_id?: string;
+            /** @description The project's name. Set on lists. */
+            project_name?: string;
             /** @description True when the channel's project is closed and read-only. Absent otherwise. */
             project_closed?: boolean;
             /** @description Lowercase slug, unique in the organization (or within its project). Never changes. */
@@ -10038,6 +10207,11 @@ export interface components {
              */
             joined_at: string;
         } | null;
+        ChannelListResponse: {
+            items: components["schemas"]["Channel"][];
+            has_more: boolean;
+            next_cursor: string | null;
+        };
         ChannelMember: {
             /** @description The member's principal ID. */
             principal_id: string;
@@ -11333,6 +11507,122 @@ export interface components {
             /** @description Whether another page follows. */
             has_more: boolean;
         };
+        /** @enum {string} */
+        MonitorSourceKind: "page" | "feed" | "search" | "action";
+        /** @description Where to look. `url` for a page or feed, `query` for a search, `action` and `args` for a connected service. */
+        MonitorSourceConfig: {
+            url?: string;
+            query?: string;
+            action?: string;
+            args?: {
+                [key: string]: unknown;
+            };
+        };
+        MonitorSource: {
+            id: string;
+            name: string;
+            kind: components["schemas"]["MonitorSourceKind"];
+            config: components["schemas"]["MonitorSourceConfig"];
+            schedule?: string;
+            /** Format: date-time */
+            next_check_at: string;
+            /** Format: date-time */
+            last_success_at?: string;
+            /** @description Why the last check failed. */
+            problem?: string;
+            /** Format: date-time */
+            problem_since?: string;
+            /** @description Why it is checked less often than the schedule says. */
+            slowed?: string;
+        };
+        Monitor: {
+            id: string;
+            project_id: string;
+            name: string;
+            instructions: string;
+            table_id: string;
+            responsible_id: string;
+            schedule: string;
+            timezone: string;
+            /** @enum {string} */
+            status: "active" | "paused";
+            pause_reason?: string;
+            /** Format: int64 */
+            monthly_limit_milli: number;
+            /**
+             * Format: int64
+             * @description Everything the monitor cost this month: reading changes, web searches and browser reads.
+             */
+            spent_this_month_milli: number;
+            sources: components["schemas"]["MonitorSource"][];
+            /** @description An update waits for a person to apply or dismiss it. */
+            has_waiting: boolean;
+            latest_update?: components["schemas"]["MonitorUpdate"];
+            /** @description Whether the caller follows the monitor. */
+            following: boolean;
+            /** Format: date-time */
+            created_at: string;
+        };
+        MonitorListResponse: {
+            items: components["schemas"]["Monitor"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
+        MonitorFieldChange: {
+            field: string;
+            /** @description The value before: a string, number or boolean. */
+            old?: unknown;
+            /** @description The value found: a string, number or boolean. */
+            new?: unknown;
+        };
+        /**
+         * @description `applied`: written to the table. `unsure`: waits for a person to apply or dismiss it. `dismissed`: a person turned it down.
+         * @enum {string}
+         */
+        MonitorUpdateState: "applied" | "unsure" | "dismissed";
+        MonitorUpdate: {
+            id: string;
+            source_id: string;
+            item_key: string;
+            /** @description Empty while an unmatched item waits for a person. */
+            row_id?: string;
+            /** @enum {string} */
+            kind: "added" | "changed";
+            state: components["schemas"]["MonitorUpdateState"];
+            changes: components["schemas"]["MonitorFieldChange"][];
+            /** @description The words on the source that say so. */
+            passage: string;
+            link?: string;
+            /** Format: date-time */
+            noticed_at: string;
+            notify: boolean;
+            /** @description What the monitor holds for the item, by column. */
+            values?: {
+                [key: string]: unknown;
+            };
+        };
+        MonitorUpdateListResponse: {
+            items: components["schemas"]["MonitorUpdate"][];
+            next_cursor: string | null;
+            /** @description Whether another page follows. */
+            has_more: boolean;
+        };
+        MonitorRemovedItem: {
+            item: string;
+            /** @description What was last found, by column. */
+            values: {
+                [key: string]: unknown;
+            };
+        };
+        MonitorRemovedItemListResponse: {
+            items: components["schemas"]["MonitorRemovedItem"][];
+            /** @description Whether another page follows. */
+            has_more: boolean;
+            /** @description Send this as `cursor` to get the next page. Null on the last page. */
+            next_cursor: string | null;
+        };
         /**
          * @description How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
          * @default merge
@@ -11505,6 +11795,8 @@ export interface components {
         /** @description Routine ID, or `-` for any routine the caller can reach. */
         RoutineIDOrAny: string;
         RoutineProposalID: string;
+        /** @description `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`. */
+        ProjectsParam: "all";
         /** @description Table ID. */
         TableIDParam: string;
         /** @description Saved table view ID. */
@@ -11527,6 +11819,8 @@ export interface components {
         LibraryFolderPlaceIdParam: string;
         /** @description The project's ID. */
         ProjectID: string;
+        /** @description Monitor ID. */
+        MonitorID: string;
         /** @description Live stream identifier (`lstr_...`). */
         LiveStreamID: string;
     };
@@ -12501,6 +12795,32 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getOrg: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Organization ID, or `current` for the caller's active organization. Any organization the caller may not act in answers 404. */
+                org_id: components["parameters"]["OrgPathParam"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Org"];
+                };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
@@ -15435,8 +15755,10 @@ export interface operations {
                 origin_session_id?: string;
                 /** @description Filter to persistent account-repair work assigned to the authenticated human. */
                 attention?: "account_repair";
-                /** @description List one project's routines, after the member check. Without it the list holds only routines in no project; no value mixes projects. A project the caller does not reach answers 404. */
+                /** @description List one project's routines, after the member check. Without it (and without `projects=all`) the list holds only routines in no project. A project the caller does not reach answers 404. Cannot be combined with `projects`. */
                 project_id?: string;
+                /** @description `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`. */
+                projects?: components["parameters"]["ProjectsParam"];
                 /** @description Narrow to these routine statuses. Omit for routines that can still run (active and paused); finished (completed) and stopped (cancelled) routines are listed only when named. */
                 status?: components["schemas"]["RoutineStatus"][];
                 /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
@@ -16409,8 +16731,10 @@ export interface operations {
                 limit?: components["parameters"]["LimitParam"];
                 /** @description Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations. */
                 name?: components["parameters"]["TableNameQueryParam"];
-                /** @description List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature. */
+                /** @description List the tables in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only tables in no project. Requires the projects feature. Cannot be combined with `projects`. */
                 project_id?: string;
+                /** @description `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`. */
+                projects?: components["parameters"]["ProjectsParam"];
             };
             header?: never;
             path?: never;
@@ -17446,6 +17770,40 @@ export interface operations {
             429: components["responses"]["TooManyRequests"];
         };
     };
+    listChannels: {
+        parameters: {
+            query?: {
+                /** @description Which channels to list. */
+                scope?: components["schemas"]["ChannelListScope"];
+                /** @description List the channels in this project, after checking that the caller reaches it. Without it (and without `projects=all`), only organization channels (outside any project) are returned. Requires the projects feature. Cannot be combined with `projects`. */
+                project_id?: string;
+                /** @description `all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`. */
+                projects?: components["parameters"]["ProjectsParam"];
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     streamChannels: {
         parameters: {
             query?: {
@@ -18432,7 +18790,7 @@ export interface operations {
     listLibraryFiles: {
         parameters: {
             query?: {
-                /** @description Narrow to one place. Omit for every place the caller can read. */
+                /** @description Narrow to one place. Omit for the company's files and the caller's own. A project's or a channel's files need `place` and `place_id`. */
                 place?: components["schemas"]["LibraryPlaceSection"];
                 /** @description The project ID, when `place` is `project`, or the channel ID, when it is `channel`. */
                 place_id?: string;
@@ -18992,6 +19350,133 @@ export interface operations {
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    listMonitors: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitors. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMonitor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+                /** @description Monitor ID. */
+                monitor_id: components["parameters"]["MonitorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The monitor. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Monitor"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMonitorRemovedItems: {
+        parameters: {
+            query?: {
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+                /** @description Monitor ID. */
+                monitor_id: components["parameters"]["MonitorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The removed items, by name. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorRemovedItemListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    listMonitorUpdates: {
+        parameters: {
+            query?: {
+                /** @description Only updates in these states. Repeat it for more than one. */
+                state?: components["schemas"]["MonitorUpdateState"][];
+                /** @description The `next_cursor` of the previous page. Leave it out for the first page. */
+                cursor?: components["parameters"]["CursorParam"];
+                /** @description The most items to return in one page. A value above 100 gives 100. */
+                limit?: components["parameters"]["LimitParam"];
+            };
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+                /** @description Monitor ID. */
+                monitor_id: components["parameters"]["MonitorID"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The updates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MonitorUpdateListResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     ingestLiveStreamEvent: {
