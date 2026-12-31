@@ -134,6 +134,13 @@ func TestPrettyListReadsColumnsFromEveryRow(t *testing.T) {
 	}
 }
 
+func TestPickColumnsShowsHiddenFieldsWhenThereIsNothingElse(t *testing.T) {
+	cols := pickColumns([]any{map[string]any{"org_id": "org_1", "tags": []any{}}})
+	if got := strings.Join(cols, ","); got != "org_id" {
+		t.Fatalf("columns = %s", got)
+	}
+}
+
 func TestFormatFieldKeepsLinksWhole(t *testing.T) {
 	link := "https://storage.example.com/" + strings.Repeat("x", 500)
 	for _, name := range []string{"url", "download_url"} {

@@ -226,14 +226,22 @@ func printView(ctx *cli.Context, view tui.View, minWidth int) error {
 // absent from the first one. Non-scalar fields (objects/arrays) are excluded —
 // they render badly in a fixed-width table.
 func pickColumns(items []any) []string {
-	scalars := map[string]bool{}
+	scalars, hidden := map[string]bool{}, map[string]bool{}
 	for _, item := range items {
 		obj, _ := item.(map[string]any)
 		for k, v := range obj {
-			if isScalar(v) && !hiddenColumns[k] {
+			if !isScalar(v) {
+				continue
+			}
+			if hiddenColumns[k] {
+				hidden[k] = true
+			} else {
 				scalars[k] = true
 			}
 		}
+	}
+	if len(scalars) == 0 {
+		scalars = hidden
 	}
 	picked := []string{}
 	seen := map[string]bool{}

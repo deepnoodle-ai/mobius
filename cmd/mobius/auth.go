@@ -150,7 +150,7 @@ func runAuthLogin(ctx *cli.Context) error {
 		return err
 	}
 
-	profileName := ctx.String("profile")
+	profileName := strings.TrimSpace(ctx.String("profile"))
 	if profileName == "" {
 		profileName = "default"
 	}

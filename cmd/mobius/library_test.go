@@ -17,6 +17,9 @@ func TestLibraryGetFileContent(t *testing.T) {
 		if got := r.Header.Get("Authorization"); got != "" {
 			t.Errorf("file storage got Authorization %q", got)
 		}
+		if r.URL.Path == "/drop" {
+			panic(http.ErrAbortHandler)
+		}
 		if r.URL.Path != "/ok" {
 			w.WriteHeader(http.StatusForbidden)
 			return
@@ -57,6 +60,10 @@ func TestLibraryGetFileContent(t *testing.T) {
 	}
 	if got := run("file_2"); got.Success() || got.Stdout != "" {
 		t.Fatalf("a missing file wrote %q", got.Stdout)
+	}
+	link = "/drop?X-Signature=secret"
+	if got := run("file_1"); got.Success() || strings.Contains(got.Err.Error()+got.Stderr, "secret") {
+		t.Fatalf("a dropped download succeeded or printed its link: %v\n%s", got.Err, got.Stderr)
 	}
 	link = "/expired"
 	if got := run("file_1"); got.Success() || got.Stdout != "" {

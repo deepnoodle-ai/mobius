@@ -2,9 +2,11 @@ package main
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 	"unicode"
@@ -76,6 +78,12 @@ func downloadFileContent(ctx *cli.Context, link string) error {
 	transport.ResponseHeaderTimeout = 60 * time.Second
 	resp, err := (&http.Client{Transport: transport}).Do(req)
 	if err != nil {
+		// The error names the link, and anyone who has the link can read the
+		// file, so keep only the cause.
+		var withLink *url.Error
+		if errors.As(err, &withLink) {
+			err = withLink.Err
+		}
 		return fmt.Errorf("download file: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
