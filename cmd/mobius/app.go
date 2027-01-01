@@ -63,6 +63,7 @@ func newApp() *cli.App {
 	registerScriptActionCommands(app)
 	registerSkillImportCommands(app)
 	registerSkillMoveCommand(app)
+	registerProjectAppPushCommand(app)
 	registerLibraryContentCommand(app)
 
 	return app

@@ -3482,6 +3482,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/projects/{project_id}/app/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a draft version of a project's app
+         * @description Push a locally built app without changing the live version. Send the source files including `app.json` and the single HTML screen built from them. The JSON body, including escapes and paths, may be at most 10,000,000 bytes. Mobius reads the mode and uses from the manifest and resolves them against this project. Embedded chat and its tools require a drafting assistant and cannot be pushed directly. Only a signed-in manager of the open project can push, including with a browser-authorized CLI token. API keys cannot. Both projects and apps must be enabled. Review and make the draft live in Mobius. For hosted apps Mobius builds the server from the saved source when a manager makes the version live.
+         */
+        post: operations["createProjectAppVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/projects/{project_id}/monitors": {
         parameters: {
             query?: never;
@@ -11507,6 +11527,149 @@ export interface components {
             /** @description Whether another page follows. */
             has_more: boolean;
         };
+        CreateProjectAppVersionRequest: {
+            /** @description UTF-8 source files including app.json, at most 4 MiB in total. */
+            files: components["schemas"]["ProjectAppSourceFile"][];
+            /** @description The built dist/index.html with scripts and styles inlined, up to 2 MiB. */
+            screen: string;
+        };
+        ProjectAppSourceFile: {
+            /** @description Unique relative path with forward slashes. Omit .git, node_modules and top-level dist. */
+            path: string;
+            /** @description UTF-8 text up to 512 KiB. */
+            content: string;
+        };
+        /** @description One saved state of a project's app. It never changes after it is saved, except that the first make live records `made_live_by` and `made_live_at`. */
+        ProjectAppVersion: {
+            id: string;
+            app_id: string;
+            /** @description The version's number within the app, from 1. */
+            version: number;
+            /** @description The built app: one HTML document, built from the version's files. Absent in lists. */
+            screen?: string;
+            uses: components["schemas"]["AppUses"];
+            /**
+             * @description How the version is served: `framed`, a page in a frame in the project's App area, or `hosted`, its own server at the app's own address.
+             * @enum {string}
+             */
+            mode?: "framed" | "hosted";
+            /** @description Whether this is the live version. */
+            live: boolean;
+            /** @description The assistant that drafted it; empty when none is known. */
+            drafted_by_agent_id: string;
+            /** @description The chat it was drafted in; empty when none is known. */
+            drafted_in_session_id: string;
+            /** @description The person who pushed it or whose chat drafted it. */
+            created_by?: string;
+            /** @description The person who first made it live. Absent until then. */
+            made_live_by?: string;
+            /**
+             * Format: date-time
+             * @description When it was first made live. Absent until then.
+             */
+            made_live_at?: string;
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description What a version of a project's app may do. The screen reads only the listed columns, sets only the `change` columns, adds rows only where `add` is true, and starts only the listed workflows. Saving a draft records each table's and workflow's id, so renaming a table later is safe. */
+        AppUses: {
+            tables: components["schemas"]["AppTableUse"][];
+            /** @description Whether the screen may fill in a message in the chat beside it. */
+            ask: boolean;
+            workflows: components["schemas"]["AppWorkflowUse"][];
+            /** @description Whether the screen may open links. */
+            links: boolean;
+            /** @description For a hosted version, the outside hosts its server may reach. */
+            hosts?: string[];
+            /** @description Folders of the project's files the screen reads, and writes where `write` is true. */
+            files?: components["schemas"]["AppFolderUse"][];
+            images?: components["schemas"]["AppGenerationUse"];
+            video?: components["schemas"]["AppGenerationUse"];
+            ai?: components["schemas"]["AppAIUse"];
+            /** @description Native diagrams in the project's files the screen shows live. Needs live_files. */
+            diagrams?: components["schemas"]["AppDiagramUse"][];
+            /** @description Whether the screen may list the organization's people, by id and name. */
+            people?: boolean;
+            /** @description Whether the screen may send people a question as the viewer, once the viewer confirms it. */
+            ask_people?: boolean;
+            /** @description Assistants the screen may run, each in a private chat of the viewer's. */
+            assistants?: components["schemas"]["AppAssistantUse"][];
+            /** @description Whether the screen shows the viewer's own chat with the assistant that drafted the version. */
+            chat?: boolean;
+            /** @description The assistant the chat talks to. */
+            chat_assistant_id?: string;
+            /** @description Tools the chat's assistant may call in the screen, on messages sent from it. */
+            tools?: components["schemas"]["AppTool"][];
+        };
+        AppTool: {
+            /** @description The tool's name. The assistant sees it as app_<name>. */
+            name: string;
+            description: string;
+            /** @description An object JSON Schema for the tool's input. */
+            input_schema: {
+                [key: string]: unknown;
+            };
+            /**
+             * @description `write` asks first under the assistant's `writes` approval mode; `read` never asks.
+             * @enum {string}
+             */
+            effect: "read" | "write";
+        };
+        AppFolderUse: {
+            /** @description A folder path in the project's files, such as `contracts`. Folders under it count too. */
+            folder: string;
+            /** @description Whether the screen may add files and new versions of files there. */
+            write: boolean;
+        };
+        /** @description One kind of generation the screen may ask for. Absent allows none. */
+        AppGenerationUse: {
+            /** @description The most the app makes in a day, across all its viewers. */
+            max_per_day: number;
+        };
+        AppAIUse: {
+            /** @description Whether the screen may ask a model for structured answers. */
+            generate: boolean;
+        };
+        AppDiagramUse: {
+            /** @description The diagram's path in the project's files when the version was saved. */
+            name: string;
+            file_id: string;
+            /** @description Whether the screen may change it, where the viewer may change it too. */
+            edit: boolean;
+        };
+        AppAssistantUse: {
+            /** @description The assistant's name when the version was saved. */
+            name: string;
+            assistant_id: string;
+        };
+        AppTableUse: {
+            /** @description The table's name when the version was saved. */
+            name: string;
+            table_id: string;
+            /** @description The columns the screen may read. */
+            columns: string[];
+            /** @description The columns the screen may set; a subset of `columns`. */
+            change: string[];
+            /** @description Whether the screen may add rows. */
+            add: boolean;
+            /** @description Whether the screen may delete rows. */
+            delete: boolean;
+            public?: components["schemas"]["AppPublicTableUse"];
+        };
+        /** @description What visitors who did not sign in may do with the table, through a hosted version at its own address. Absent means nothing. They never delete rows. */
+        AppPublicTableUse: {
+            /** @description The columns they may read; a subset of `columns`. */
+            read: string[];
+            /** @description The columns they may set on a new row; a subset of `change`. Empty means they add no rows. */
+            add: string[];
+            /** @description The columns they may set on a row that exists; a subset of `change`. */
+            change: string[];
+        };
+        AppWorkflowUse: {
+            /** @description The workflow's name when the version was saved. */
+            name: string;
+            workflow_id: string;
+        };
         /** @enum {string} */
         MonitorSourceKind: "page" | "feed" | "search" | "action";
         /** @description Where to look. `url` for a page or feed, `query` for a search, `action` and `args` for a connected service. */
@@ -19350,6 +19513,49 @@ export interface operations {
             404: components["responses"]["NotFound"];
             429: components["responses"]["TooManyRequests"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    createProjectAppVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description The project's ID. */
+                project_id: components["parameters"]["ProjectID"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateProjectAppVersionRequest"];
+            };
+        };
+        responses: {
+            /** @description The new draft with its resolved uses, without the screen. */
+            201: {
+                headers: {
+                    /** @description URL of the saved version. */
+                    Location?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAppVersion"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The encoded request exceeds 10,000,000 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listMonitors: {

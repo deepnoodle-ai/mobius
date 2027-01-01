@@ -190,6 +190,7 @@ var overrides = map[string]Override{
 	"listMonitorUpdates": {Description: "List what a monitor found: new items and changed values"},
 
 	// --- projects -----------------------------------------------------------
+	"createProjectAppVersion": {Skip: true}, // projects push-app reads a local directory.
 	// `search` is not an auto-derived verb, so the leaf would repeat the
 	// group (projects search-project).
 	"searchProject": {Command: "search"},

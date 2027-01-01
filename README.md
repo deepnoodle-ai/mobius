@@ -107,6 +107,49 @@ replica, Render instance) and falls back to a per-boot UUID. Override with
 
 The stock worker registers built-in actions like `print`, `fail`, `json`, `time`, and `random`. Run `mobius worker --help` for the full worker flags. Global flags can also be provided via `MOBIUS_API_URL`, `MOBIUS_API_KEY` (or `MOBIUS_API_KEY_FILE`), and `MOBIUS_LOG_LEVEL`.
 
+## Push a project app
+
+Sign in as a manager of the open project. API keys cannot draft or publish.
+Check `mobius auth status` if an environment credential overrides your profile.
+
+```sh
+mobius auth login --profile work
+mobius projects push-app <project-id> ./app --profile work --dry-run
+mobius projects push-app <project-id> ./app --profile work
+```
+
+The CLI sends the source files, including `app.json`, and the self-contained
+screen from `dist/index.html`. Inline scripts and styles in that HTML file.
+The preview cannot load linked scripts or stylesheets.
+
+Check the dry run for secrets. The CLI skips
+dotfiles, hidden directories, `node_modules`, and top-level `dist`. A binary
+file, a non-UTF-8 file, or a source over 512 KiB stops the push. Move the
+file named in the error out of the app directory or fix it before retrying.
+The API applies the same per-file limit to `package-lock.json`. Keep the
+lockfile for `npm ci`. If it is too large, reduce the app's dependencies
+and regenerate it.
+
+You can send up to 300 source files totaling 4 MiB and a screen up to 2 MiB.
+The complete JSON request must fit in 10,000,000 bytes after escaping.
+
+Use `--build` on trusted code to build from the same source snapshot before
+uploading. The CLI runs `npm ci --ignore-scripts`, `npm run check` and
+`npm run build` locally in a temporary directory. This also runs with
+`--dry-run`. Without `--build`, rebuild the screen yourself after edits.
+
+The source bundle carries text only. Call scripts through their interpreter
+(for example, `sh build.sh`) because the bundle does not preserve executable
+bits. The temporary copy excludes the project's `.npmrc`. If your local
+build needs that file, build in your own directory and push the resulting
+screen without `--build`. Hosted builds must work from the uploaded files.
+
+Open **App** in the project to review the draft and make it live. For hosted
+apps, Mobius builds the server from the uploaded source when you publish.
+Mobius rejects direct pushes of apps that use embedded chat or its tools.
+Ask an assistant in a project chat to draft those apps. That assistant
+answers messages inside the app.
+
 ## Documentation
 
 - [Go API reference](https://pkg.go.dev/github.com/deepnoodle-ai/mobius/mobius)

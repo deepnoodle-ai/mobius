@@ -14,6 +14,9 @@ Breaking: `mobius library get-file-content` now writes the file.
 
 ### Added
 
+- [`mobius projects push-app`](README.md#push-a-project-app) pushes a local
+  build as a draft. Review it and make it live in Mobius.
+
 - `mobius monitors` lists a project's monitors, their sources, schedule, and
   status, and what each one found. It is read only for now.
 - `mobius channels list` finds the channels you are in, or every public one with

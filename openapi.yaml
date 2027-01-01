@@ -8325,6 +8325,57 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/projects/{project_id}/app/versions:
+    post:
+      operationId: createProjectAppVersion
+      tags:
+      - projects
+      summary: Create a draft version of a project's app
+      description: Push a locally built app without changing the live version. Send the source
+        files including `app.json` and the single HTML screen built from them. The JSON body,
+        including escapes and paths, may be at most 10,000,000 bytes. Mobius reads the mode
+        and uses from the manifest and resolves them against this project. Embedded chat and
+        its tools require a drafting assistant and cannot be pushed directly. Only a signed-in
+        manager of the open project can push, including with a browser-authorized CLI token.
+        API keys cannot. Both projects and apps must be enabled. Review and make the draft
+        live in Mobius. For hosted apps Mobius builds the server from the saved source when
+        a manager makes the version live.
+      parameters:
+      - $ref: '#/components/parameters/ProjectID'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateProjectAppVersionRequest'
+      responses:
+        '201':
+          description: The new draft with its resolved uses, without the screen.
+          headers:
+            Location:
+              description: URL of the saved version.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ProjectAppVersion'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: The encoded request exceeds 10,000,000 bytes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
   /v1/projects/{project_id}/monitors:
     parameters:
     - $ref: '#/components/parameters/ProjectID'
@@ -24260,6 +24311,331 @@ components:
         has_more:
           type: boolean
           description: Whether another page follows.
+    CreateProjectAppVersionRequest:
+      type: object
+      additionalProperties: false
+      required:
+      - files
+      - screen
+      properties:
+        files:
+          type: array
+          minItems: 1
+          maxItems: 300
+          description: UTF-8 source files including app.json, at most 4 MiB in total.
+          items:
+            $ref: '#/components/schemas/ProjectAppSourceFile'
+        screen:
+          type: string
+          description: The built dist/index.html with scripts and styles inlined, up to 2
+            MiB.
+    ProjectAppSourceFile:
+      type: object
+      additionalProperties: false
+      required:
+      - path
+      - content
+      properties:
+        path:
+          type: string
+          description: Unique relative path with forward slashes. Omit .git, node_modules
+            and top-level dist.
+        content:
+          type: string
+          description: UTF-8 text up to 512 KiB.
+    ProjectAppVersion:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - app_id
+      - version
+      - uses
+      - live
+      - drafted_by_agent_id
+      - drafted_in_session_id
+      - created_at
+      description: One saved state of a project's app. It never changes after it is saved,
+        except that the first make live records `made_live_by` and `made_live_at`.
+      properties:
+        id:
+          type: string
+        app_id:
+          type: string
+        version:
+          type: integer
+          description: The version's number within the app, from 1.
+        screen:
+          type: string
+          description: 'The built app: one HTML document, built from the version''s files.
+            Absent in lists.'
+        uses:
+          $ref: '#/components/schemas/AppUses'
+        mode:
+          type: string
+          x-open-enum: true
+          enum:
+          - framed
+          - hosted
+          description: 'How the version is served: `framed`, a page in a frame in the project''s
+            App area, or `hosted`, its own server at the app''s own address.'
+        live:
+          type: boolean
+          description: Whether this is the live version.
+        drafted_by_agent_id:
+          type: string
+          description: The assistant that drafted it; empty when none is known.
+        drafted_in_session_id:
+          type: string
+          description: The chat it was drafted in; empty when none is known.
+        created_by:
+          type: string
+          description: The person who pushed it or whose chat drafted it.
+        made_live_by:
+          type: string
+          description: The person who first made it live. Absent until then.
+        made_live_at:
+          type: string
+          format: date-time
+          description: When it was first made live. Absent until then.
+        created_at:
+          type: string
+          format: date-time
+    AppUses:
+      type: object
+      additionalProperties: false
+      required:
+      - tables
+      - ask
+      - workflows
+      - links
+      description: What a version of a project's app may do. The screen reads only the listed
+        columns, sets only the `change` columns, adds rows only where `add` is true, and starts
+        only the listed workflows. Saving a draft records each table's and workflow's id,
+        so renaming a table later is safe.
+      properties:
+        tables:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppTableUse'
+        ask:
+          type: boolean
+          description: Whether the screen may fill in a message in the chat beside it.
+        workflows:
+          type: array
+          items:
+            $ref: '#/components/schemas/AppWorkflowUse'
+        links:
+          type: boolean
+          description: Whether the screen may open links.
+        hosts:
+          type: array
+          description: For a hosted version, the outside hosts its server may reach.
+          items:
+            type: string
+        files:
+          type: array
+          description: Folders of the project's files the screen reads, and writes where `write`
+            is true.
+          items:
+            $ref: '#/components/schemas/AppFolderUse'
+        images:
+          $ref: '#/components/schemas/AppGenerationUse'
+        video:
+          $ref: '#/components/schemas/AppGenerationUse'
+        ai:
+          $ref: '#/components/schemas/AppAIUse'
+        diagrams:
+          type: array
+          description: Native diagrams in the project's files the screen shows live. Needs
+            live_files.
+          items:
+            $ref: '#/components/schemas/AppDiagramUse'
+        people:
+          type: boolean
+          description: Whether the screen may list the organization's people, by id and name.
+        ask_people:
+          type: boolean
+          description: Whether the screen may send people a question as the viewer, once the
+            viewer confirms it.
+        assistants:
+          type: array
+          description: Assistants the screen may run, each in a private chat of the viewer's.
+          items:
+            $ref: '#/components/schemas/AppAssistantUse'
+        chat:
+          type: boolean
+          description: Whether the screen shows the viewer's own chat with the assistant that
+            drafted the version.
+        chat_assistant_id:
+          type: string
+          description: The assistant the chat talks to.
+        tools:
+          type: array
+          description: Tools the chat's assistant may call in the screen, on messages sent
+            from it.
+          items:
+            $ref: '#/components/schemas/AppTool'
+    AppTool:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - description
+      - input_schema
+      - effect
+      properties:
+        name:
+          type: string
+          description: The tool's name. The assistant sees it as app_<name>.
+        description:
+          type: string
+        input_schema:
+          type: object
+          additionalProperties: true
+          description: An object JSON Schema for the tool's input.
+        effect:
+          type: string
+          enum:
+          - read
+          - write
+          x-open-enum: true
+          description: '`write` asks first under the assistant''s `writes` approval mode;
+            `read` never asks.'
+    AppFolderUse:
+      type: object
+      additionalProperties: false
+      required:
+      - folder
+      - write
+      properties:
+        folder:
+          type: string
+          description: A folder path in the project's files, such as `contracts`. Folders
+            under it count too.
+        write:
+          type: boolean
+          description: Whether the screen may add files and new versions of files there.
+    AppGenerationUse:
+      type: object
+      additionalProperties: false
+      required:
+      - max_per_day
+      description: One kind of generation the screen may ask for. Absent allows none.
+      properties:
+        max_per_day:
+          type: integer
+          minimum: 1
+          description: The most the app makes in a day, across all its viewers.
+    AppAIUse:
+      type: object
+      additionalProperties: false
+      required:
+      - generate
+      properties:
+        generate:
+          type: boolean
+          description: Whether the screen may ask a model for structured answers.
+    AppDiagramUse:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - file_id
+      - edit
+      properties:
+        name:
+          type: string
+          description: The diagram's path in the project's files when the version was saved.
+        file_id:
+          type: string
+        edit:
+          type: boolean
+          description: Whether the screen may change it, where the viewer may change it too.
+    AppAssistantUse:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - assistant_id
+      properties:
+        name:
+          type: string
+          description: The assistant's name when the version was saved.
+        assistant_id:
+          type: string
+    AppTableUse:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - table_id
+      - columns
+      - change
+      - add
+      - delete
+      properties:
+        name:
+          type: string
+          description: The table's name when the version was saved.
+        table_id:
+          type: string
+        columns:
+          type: array
+          description: The columns the screen may read.
+          items:
+            type: string
+        change:
+          type: array
+          description: The columns the screen may set; a subset of `columns`.
+          items:
+            type: string
+        add:
+          type: boolean
+          description: Whether the screen may add rows.
+        delete:
+          type: boolean
+          description: Whether the screen may delete rows.
+        public:
+          $ref: '#/components/schemas/AppPublicTableUse'
+    AppPublicTableUse:
+      type: object
+      additionalProperties: false
+      required:
+      - read
+      - add
+      - change
+      description: What visitors who did not sign in may do with the table, through a hosted
+        version at its own address. Absent means nothing. They never delete rows.
+      properties:
+        read:
+          type: array
+          description: The columns they may read; a subset of `columns`.
+          items:
+            type: string
+        add:
+          type: array
+          description: The columns they may set on a new row; a subset of `change`. Empty
+            means they add no rows.
+          items:
+            type: string
+        change:
+          type: array
+          description: The columns they may set on a row that exists; a subset of `change`.
+          items:
+            type: string
+    AppWorkflowUse:
+      type: object
+      additionalProperties: false
+      required:
+      - name
+      - workflow_id
+      properties:
+        name:
+          type: string
+          description: The workflow's name when the version was saved.
+        workflow_id:
+          type: string
     MonitorSourceKind:
       type: string
       enum:

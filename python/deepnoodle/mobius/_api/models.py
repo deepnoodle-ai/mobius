@@ -9678,6 +9678,146 @@ class ProjectSearchResponse(BaseModel):
     has_more: bool = Field(..., description='Whether another page follows.')
 
 
+class ProjectAppSourceFile(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    path: str = Field(
+        ...,
+        description='Unique relative path with forward slashes. Omit .git, node_modules and top-level dist.',
+    )
+    content: str = Field(..., description='UTF-8 text up to 512 KiB.')
+
+
+class Mode4(OpenStrEnum):
+    """
+    How the version is served: `framed`, a page in a frame in the project's App area, or `hosted`, its own server at the app's own address.
+    """
+
+    framed = 'framed'
+    hosted = 'hosted'
+
+
+class Effect1(OpenStrEnum):
+    """
+    `write` asks first under the assistant's `writes` approval mode; `read` never asks.
+    """
+
+    read = 'read'
+    write = 'write'
+
+
+class AppTool(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ..., description="The tool's name. The assistant sees it as app_<name>."
+    )
+    description: str
+    input_schema: dict[str, Any] = Field(
+        ..., description="An object JSON Schema for the tool's input."
+    )
+    effect: Effect1 = Field(
+        ...,
+        description="`write` asks first under the assistant's `writes` approval mode; `read` never asks.",
+    )
+
+
+class AppFolderUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    folder: str = Field(
+        ...,
+        description="A folder path in the project's files, such as `contracts`. Folders under it count too.",
+    )
+    write: bool = Field(
+        ...,
+        description='Whether the screen may add files and new versions of files there.',
+    )
+
+
+class AppGenerationUse(BaseModel):
+    """
+    One kind of generation the screen may ask for. Absent allows none.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    max_per_day: int = Field(
+        ...,
+        description='The most the app makes in a day, across all its viewers.',
+        ge=1,
+    )
+
+
+class AppAIUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    generate: bool = Field(
+        ..., description='Whether the screen may ask a model for structured answers.'
+    )
+
+
+class AppDiagramUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ...,
+        description="The diagram's path in the project's files when the version was saved.",
+    )
+    file_id: str
+    edit: bool = Field(
+        ...,
+        description='Whether the screen may change it, where the viewer may change it too.',
+    )
+
+
+class AppAssistantUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ..., description="The assistant's name when the version was saved."
+    )
+    assistant_id: str
+
+
+class AppPublicTableUse(BaseModel):
+    """
+    What visitors who did not sign in may do with the table, through a hosted version at its own address. Absent means nothing. They never delete rows.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    read: list[str] = Field(
+        ..., description='The columns they may read; a subset of `columns`.'
+    )
+    add: list[str] = Field(
+        ...,
+        description='The columns they may set on a new row; a subset of `change`. Empty means they add no rows.',
+    )
+    change: list[str] = Field(
+        ...,
+        description='The columns they may set on a row that exists; a subset of `change`.',
+    )
+
+
+class AppWorkflowUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(
+        ..., description="The workflow's name when the version was saved."
+    )
+    workflow_id: str
+
+
 class MonitorSourceKind(OpenStrEnum):
     page = 'page'
     feed = 'feed'
@@ -11803,6 +11943,37 @@ class ProjectListResponse(BaseModel):
     )
 
 
+class CreateProjectAppVersionRequest(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    files: list[ProjectAppSourceFile] = Field(
+        ...,
+        description='UTF-8 source files including app.json, at most 4 MiB in total.',
+        max_length=300,
+        min_length=1,
+    )
+    screen: str = Field(
+        ...,
+        description='The built dist/index.html with scripts and styles inlined, up to 2 MiB.',
+    )
+
+
+class AppTableUse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    name: str = Field(..., description="The table's name when the version was saved.")
+    table_id: str
+    columns: list[str] = Field(..., description='The columns the screen may read.')
+    change: list[str] = Field(
+        ..., description='The columns the screen may set; a subset of `columns`.'
+    )
+    add: bool = Field(..., description='Whether the screen may add rows.')
+    delete: bool = Field(..., description='Whether the screen may delete rows.')
+    public: AppPublicTableUse | None = None
+
+
 class Monitor(BaseModel):
     model_config = ConfigDict(
         extra='forbid',
@@ -12513,6 +12684,61 @@ class LibraryMadeFileLink(BaseModel):
     narration: LibraryMadeFileNarration | None = None
 
 
+class AppUses(BaseModel):
+    """
+    What a version of a project's app may do. The screen reads only the listed columns, sets only the `change` columns, adds rows only where `add` is true, and starts only the listed workflows. Saving a draft records each table's and workflow's id, so renaming a table later is safe.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    tables: list[AppTableUse]
+    ask: bool = Field(
+        ...,
+        description='Whether the screen may fill in a message in the chat beside it.',
+    )
+    workflows: list[AppWorkflowUse]
+    links: bool = Field(..., description='Whether the screen may open links.')
+    hosts: list[str] | None = Field(
+        None,
+        description='For a hosted version, the outside hosts its server may reach.',
+    )
+    files: list[AppFolderUse] | None = Field(
+        None,
+        description="Folders of the project's files the screen reads, and writes where `write` is true.",
+    )
+    images: AppGenerationUse | None = None
+    video: AppGenerationUse | None = None
+    ai: AppAIUse | None = None
+    diagrams: list[AppDiagramUse] | None = Field(
+        None,
+        description="Native diagrams in the project's files the screen shows live. Needs live_files.",
+    )
+    people: bool | None = Field(
+        None,
+        description="Whether the screen may list the organization's people, by id and name.",
+    )
+    ask_people: bool | None = Field(
+        None,
+        description='Whether the screen may send people a question as the viewer, once the viewer confirms it.',
+    )
+    assistants: list[AppAssistantUse] | None = Field(
+        None,
+        description="Assistants the screen may run, each in a private chat of the viewer's.",
+    )
+    chat: bool | None = Field(
+        None,
+        description="Whether the screen shows the viewer's own chat with the assistant that drafted the version.",
+    )
+    chat_assistant_id: str | None = Field(
+        None, description='The assistant the chat talks to.'
+    )
+    tools: list[AppTool] | None = Field(
+        None,
+        description="Tools the chat's assistant may call in the screen, on messages sent from it.",
+    )
+
+
 class EventCatalogResponse(BaseModel):
     """
     The triggerable event catalog available to an org.
@@ -12608,6 +12834,47 @@ class LibraryFileListResponse(BaseModel):
     items: list[LibraryFile]
     has_more: bool
     next_cursor: str | None = Field(...)
+
+
+class ProjectAppVersion(BaseModel):
+    """
+    One saved state of a project's app. It never changes after it is saved, except that the first make live records `made_live_by` and `made_live_at`.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    app_id: str
+    version: int = Field(
+        ..., description="The version's number within the app, from 1."
+    )
+    screen: str | None = Field(
+        None,
+        description="The built app: one HTML document, built from the version's files. Absent in lists.",
+    )
+    uses: AppUses
+    mode: Mode4 | None = Field(
+        None,
+        description="How the version is served: `framed`, a page in a frame in the project's App area, or `hosted`, its own server at the app's own address.",
+    )
+    live: bool = Field(..., description='Whether this is the live version.')
+    drafted_by_agent_id: str = Field(
+        ..., description='The assistant that drafted it; empty when none is known.'
+    )
+    drafted_in_session_id: str = Field(
+        ..., description='The chat it was drafted in; empty when none is known.'
+    )
+    created_by: str | None = Field(
+        None, description='The person who pushed it or whose chat drafted it.'
+    )
+    made_live_by: str | None = Field(
+        None, description='The person who first made it live. Absent until then.'
+    )
+    made_live_at: AwareDatetime | None = Field(
+        None, description='When it was first made live. Absent until then.'
+    )
+    created_at: AwareDatetime
 
 
 class DesktopTurnMessage(BaseModel):
