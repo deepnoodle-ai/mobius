@@ -3493,7 +3493,7 @@ export interface paths {
         put?: never;
         /**
          * Create a draft version of a project's app
-         * @description Push a locally built app without changing the live version. Send the source files including `app.json` and the single HTML screen built from them. Mobius reads the mode and uses from the manifest and resolves them against this project. Embedded chat and its tools require a drafting assistant and cannot be pushed directly. Only a signed-in manager of the open project can push, including with a browser-authorized CLI token. API keys cannot. Both projects and apps must be enabled. Review and make the draft live in Mobius. For hosted apps Mobius builds the server from the saved source when a manager makes the version live.
+         * @description Push a locally built app without changing the live version. Send the source files including `app.json` and the single HTML screen built from them. The JSON body, including escapes and paths, may be at most 10,000,000 bytes. Mobius reads the mode and uses from the manifest and resolves them against this project. Embedded chat and its tools require a drafting assistant and cannot be pushed directly. Only a signed-in manager of the open project can push, including with a browser-authorized CLI token. API keys cannot. Both projects and apps must be enabled. Review and make the draft live in Mobius. For hosted apps Mobius builds the server from the saved source when a manager makes the version live.
          */
         post: operations["createProjectAppVersion"];
         delete?: never;
@@ -19547,6 +19547,15 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            /** @description The encoded request exceeds 10,000,000 bytes. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     listMonitors: {

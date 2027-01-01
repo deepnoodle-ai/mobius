@@ -42223,6 +42223,7 @@ type CreateProjectAppVersionResponse struct {
 	JSON403      *Forbidden
 	JSON404      *NotFound
 	JSON409      *Conflict
+	JSON413      *ErrorResponse
 }
 
 // Status returns HTTPResponse.Status
@@ -54418,6 +54419,13 @@ func ParseCreateProjectAppVersionResponse(rsp *http.Response) (*CreateProjectApp
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 413:
+		var dest ErrorResponse
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON413 = &dest
 
 	}
 
