@@ -129,10 +129,17 @@ uploading. The CLI runs `npm ci --ignore-scripts`, `npm run check` and
 `npm run build` locally in a temporary directory. This also runs with
 `--dry-run`. Without `--build`, rebuild the screen yourself after edits.
 
+The source bundle carries text only. Call scripts through their interpreter
+(for example, `sh build.sh`) because the bundle does not preserve executable
+bits. The temporary copy excludes the project's `.npmrc`. If your local
+build needs that file, build in your own directory and push the resulting
+screen without `--build`. Hosted builds must work from the uploaded files.
+
 Open **App** in the project to review the draft and make it live. For hosted
 apps, Mobius builds the server from the uploaded source when you publish.
-Draft apps that use embedded chat or its tools in a project chat so the app
-has an assistant.
+Mobius rejects direct pushes of apps that use embedded chat or its tools.
+Ask an assistant in a project chat to draft those apps. That assistant
+answers messages inside the app.
 
 ## Documentation
 
