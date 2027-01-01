@@ -125,3 +125,19 @@ func TestProjectsPushAppChecksEncodedSizeBeforeUpload(t *testing.T) {
 		t.Fatalf("expected encoded size error, got %v", result.Err)
 	}
 }
+
+func TestProjectsPushAppNeedsInlineCode(t *testing.T) {
+	dir := localApp(t)
+	for _, screen := range []string{
+		`<script type="module" src="/assets/main.js"></script>`,
+		`<link href='style.css' rel="alternate StyleSheet">`,
+		`<SCRIPT SRC="https://example.com/app.js"></SCRIPT>`,
+	} {
+		assert.NoError(t, os.WriteFile(filepath.Join(dir, "dist/index.html"), []byte(screen), 0600))
+		_, err := projectAppBundle(t.Context(), dir, false, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "inlined") {
+			t.Fatalf("linked asset %s: %v", screen, err)
+		}
+	}
+	assert.NoError(t, checkAppScreen(`<link rel="icon" href="data:,"><style>p{}</style><!-- <script src="test.js"> --><script>const code='<script src="test.js">'</script>`))
+}

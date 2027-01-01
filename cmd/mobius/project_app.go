@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/wonton/cli"
+	"golang.org/x/net/html"
 
 	"github.com/deepnoodle-ai/mobius/mobius/api"
 )
@@ -133,7 +134,48 @@ func appScreen(root *os.Root) (string, error) {
 	if strings.TrimSpace(screen) == "" {
 		return "", fmt.Errorf("dist/index.html is empty")
 	}
+	if err := checkAppScreen(screen); err != nil {
+		return "", err
+	}
 	return screen, nil
+}
+
+// The preview runs only inline scripts and styles. Parse tags rather
+// than matching strings inside a bundled script or comment.
+func checkAppScreen(screen string) error {
+	z := html.NewTokenizer(strings.NewReader(screen))
+	for {
+		switch z.Next() {
+		case html.ErrorToken:
+			if z.Err() == io.EOF {
+				return nil
+			}
+			return z.Err()
+		case html.StartTagToken, html.SelfClosingTagToken:
+			tag := z.Token()
+			if tag.Data != "script" && tag.Data != "link" {
+				continue
+			}
+			var src, href, stylesheet bool
+			for _, attr := range tag.Attr {
+				switch attr.Key {
+				case "src":
+					src = true
+				case "href":
+					href = true
+				case "rel":
+					for _, rel := range strings.Fields(attr.Val) {
+						if strings.EqualFold(rel, "stylesheet") {
+							stylesheet = true
+						}
+					}
+				}
+			}
+			if (tag.Data == "script" && src) || (tag.Data == "link" && href && stylesheet) {
+				return fmt.Errorf("dist/index.html links a script or stylesheet. Build a single HTML file with scripts and styles inlined")
+			}
+		}
+	}
 }
 
 func appText(root *os.Root, path string, limit int64) (string, error) {

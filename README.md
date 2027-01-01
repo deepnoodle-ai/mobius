@@ -119,7 +119,10 @@ mobius projects push-app <project-id> ./app --profile work
 ```
 
 The CLI sends the source files, including `app.json`, and the self-contained
-screen from `dist/index.html`. Check the dry run for secrets. The CLI skips
+screen from `dist/index.html`. Inline scripts and styles in that HTML file.
+The preview cannot load linked scripts or stylesheets.
+
+Check the dry run for secrets. The CLI skips
 dotfiles, hidden directories, `node_modules`, and top-level `dist`. A binary
 file, a non-UTF-8 file, or a source over 512 KiB stops the push. Move the
 file named in the error out of the app directory or fix it before retrying.
