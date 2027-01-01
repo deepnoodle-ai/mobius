@@ -141,3 +141,23 @@ func TestProjectsPushAppNeedsInlineCode(t *testing.T) {
 	}
 	assert.NoError(t, checkAppScreen(`<link rel="icon" href="data:,"><style>p{}</style><!-- <script src="test.js"> --><script>const code='<script src="test.js">'</script>`))
 }
+
+func TestProjectsPushAppInlineStyles(t *testing.T) {
+	err := checkAppScreen(`<style>/* theme */ @IMPORT url('theme.css');</style>`)
+	if err == nil || !strings.Contains(err.Error(), "@import") {
+		t.Fatalf("expected linked CSS error, got %v", err)
+	}
+	assert.NoError(t, checkAppScreen(`<style>/* @import */ p::before{content:"@import"}</style>`))
+}
+
+func TestProjectsPushAppLockfileUsesSourceLimit(t *testing.T) {
+	dir := localApp(t)
+	file := filepath.Join(dir, "package-lock.json")
+	assert.NoError(t, os.WriteFile(file, []byte(strings.Repeat(" ", 512<<10+1)), 0600))
+	for _, build := range []bool{false, true} {
+		_, err := projectAppBundle(t.Context(), dir, build, io.Discard)
+		if err == nil || !strings.Contains(err.Error(), "package-lock.json exceeds 524288 bytes") {
+			t.Fatalf("build=%v: expected server file limit, got %v", build, err)
+		}
+	}
+}

@@ -126,6 +126,9 @@ Check the dry run for secrets. The CLI skips
 dotfiles, hidden directories, `node_modules`, and top-level `dist`. A binary
 file, a non-UTF-8 file, or a source over 512 KiB stops the push. Move the
 file named in the error out of the app directory or fix it before retrying.
+The API applies the same per-file limit to `package-lock.json`. Keep the
+lockfile for `npm ci`. If it is too large, reduce the app's dependencies
+and regenerate it.
 
 You can send up to 300 source files totaling 4 MiB and a screen up to 2 MiB.
 The complete JSON request must fit in 10,000,000 bytes after escaping.

@@ -14,6 +14,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/deepnoodle-ai/wonton/cli"
+	"github.com/tdewolff/parse/v2"
+	"github.com/tdewolff/parse/v2/css"
 	"golang.org/x/net/html"
 
 	"github.com/deepnoodle-ai/mobius/mobius/api"
@@ -144,6 +146,7 @@ func appScreen(root *os.Root) (string, error) {
 // than matching strings inside a bundled script or comment.
 func checkAppScreen(screen string) error {
 	z := html.NewTokenizer(strings.NewReader(screen))
+	var inStyle bool
 	for {
 		switch z.Next() {
 		case html.ErrorToken:
@@ -151,8 +154,15 @@ func checkAppScreen(screen string) error {
 				return nil
 			}
 			return z.Err()
+		case html.EndTagToken:
+			inStyle = false
+		case html.TextToken:
+			if inStyle && importsStylesheet(z.Text()) {
+				return fmt.Errorf("dist/index.html imports a stylesheet. Inline the CSS instead of using @import")
+			}
 		case html.StartTagToken, html.SelfClosingTagToken:
 			tag := z.Token()
+			inStyle = tag.Data == "style"
 			if tag.Data != "script" && tag.Data != "link" {
 				continue
 			}
@@ -174,6 +184,22 @@ func checkAppScreen(screen string) error {
 			if (tag.Data == "script" && src) || (tag.Data == "link" && href && stylesheet) {
 				return fmt.Errorf("dist/index.html links a script or stylesheet. Build a single HTML file with scripts and styles inlined")
 			}
+		}
+	}
+}
+
+// A CSS comment or a quoted string can mention @import without loading a file.
+func importsStylesheet(text []byte) bool {
+	input := parse.NewInputBytes(text)
+	defer input.Restore()
+	lexer := css.NewLexer(input)
+	for {
+		kind, token := lexer.Next()
+		if kind == css.ErrorToken {
+			return false
+		}
+		if kind == css.AtKeywordToken && bytes.EqualFold(token, []byte("@import")) {
+			return true
 		}
 	}
 }
