@@ -36,6 +36,9 @@ Breaking: `mobius library get-file-content` now writes the file.
   saved earlier get theirs the first time you run `auth list` or `auth status`.
 - `auth status` no longer says that a coding agent's own token is rejected
   (#277).
+- `actions invoke` waits as long as `--timeout-seconds` asks, up to 120 seconds.
+  It used to give up after 60 seconds and lose the result, while the action kept
+  running and could still be charged. The Go SDK's `InvokeAction` does the same.
 
 ## [0.17.0] - 2026-12-30
 

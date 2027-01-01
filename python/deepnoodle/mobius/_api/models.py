@@ -1640,7 +1640,7 @@ class InvokeActionRequest(BaseModel):
     )
     timeout_seconds: int | None = Field(
         None,
-        description='How long (in seconds) to wait for synchronous completion. Default 30, max 120.',
+        description='How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Do not invoke the action again to get it.',
         ge=1,
         le=120,
     )
