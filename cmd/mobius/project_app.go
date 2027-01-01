@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -20,7 +22,10 @@ func registerProjectAppPushCommand(app *cli.App) {
 	app.Group("projects").Command("push-app").
 		Description("Push an app draft for review. Sign in with mobius auth login as a project manager.").
 		AddArg(&cli.Arg{Name: "project-id", Description: "The project's ID.", Required: true}).
-		AddArg(&cli.Arg{Name: "dir", Description: "App directory with app.json and dist/index.html. Sends all text files except hidden entries, node_modules and top-level dist.", Required: true}).
+		AddArg(&cli.Arg{
+			Name: "dir", Required: true,
+			Description: "App directory with app.json and dist/index.html. Skips dotfiles, hidden directories, node_modules and top-level dist. A non-UTF-8 source or one over 512 KiB stops the push.",
+		}).
 		Flags(
 			cli.Bool("build", "").Help("Run npm ci, check and build locally in a temporary copy of the sources. Only use with trusted code."),
 			cli.Bool("dry-run", "").Help("Print the bundle without uploading it."),
@@ -31,6 +36,15 @@ func registerProjectAppPushCommand(app *cli.App) {
 			if err != nil {
 				return err
 			}
+			// Check the actual wire size. Escaping JSON can expand a valid
+			// set of source files beyond the server's request limit.
+			data, err := json.Marshal(body)
+			if err != nil {
+				return err
+			}
+			if len(data) > 10_000_000 {
+				return fmt.Errorf("encoded app is %d bytes. Reduce the bundle to 10,000,000 bytes or less", len(data))
+			}
 			if ctx.Bool("dry-run") {
 				return printDryRun(ctx, body)
 			}
@@ -38,7 +52,9 @@ func registerProjectAppPushCommand(app *cli.App) {
 			if err != nil {
 				return err
 			}
-			resp, err := mc.RawClient().CreateProjectAppVersionWithResponse(ctx.Context(), ctx.Arg(0), *body)
+			resp, err := mc.RawClient().CreateProjectAppVersionWithBodyWithResponse(
+				ctx.Context(), ctx.Arg(0), "application/json", bytes.NewReader(data),
+			)
 			if err != nil {
 				return err
 			}

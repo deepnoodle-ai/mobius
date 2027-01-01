@@ -110,3 +110,18 @@ func TestProjectsPushAppBuild(t *testing.T) {
 		t.Fatalf("failed check: %v", err)
 	}
 }
+
+func TestProjectsPushAppChecksEncodedSizeBeforeUpload(t *testing.T) {
+	dir := localApp(t)
+	// Each control character needs six bytes in the encoded request.
+	large := strings.Repeat("\x01", 2<<20)
+	assert.NoError(t, os.WriteFile(filepath.Join(dir, "dist/index.html"), []byte(large), 0600))
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) {
+		t.Error("oversized push reached the server")
+	}))
+	defer srv.Close()
+	result := newApp().Test(t, cli.TestArgs("projects", "push-app", "prj_1", dir, "--api-url", srv.URL, "--api-key", "mbc_test"))
+	if result.Err == nil || !strings.Contains(result.Err.Error(), "10,000,000") {
+		t.Fatalf("expected encoded size error, got %v", result.Err)
+	}
+}

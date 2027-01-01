@@ -119,10 +119,13 @@ mobius projects push-app <project-id> ./app --profile work
 ```
 
 The CLI sends the source files, including `app.json`, and the self-contained
-screen from `dist/index.html`. Check the dry run for secrets. It includes all
-UTF-8 files except dotfiles, hidden directories, `node_modules`, and top-level
-`dist`. Source limits are 300 files, 512 KiB each, 4 MiB total. The screen
-can be up to 2 MiB.
+screen from `dist/index.html`. Check the dry run for secrets. The CLI skips
+dotfiles, hidden directories, `node_modules`, and top-level `dist`. A binary
+file, a non-UTF-8 file, or a source over 512 KiB stops the push. Move the
+file named in the error out of the app directory or fix it before retrying.
+
+You can send up to 300 source files totaling 4 MiB and a screen up to 2 MiB.
+The complete JSON request must fit in 10,000,000 bytes after escaping.
 
 Use `--build` on trusted code to build from the same source snapshot before
 uploading. The CLI runs `npm ci --ignore-scripts`, `npm run check` and
