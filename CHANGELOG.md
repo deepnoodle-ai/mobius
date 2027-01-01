@@ -38,7 +38,8 @@ Breaking: `mobius library get-file-content` now writes the file.
   (#277).
 - `actions invoke` waits as long as `--timeout-seconds` asks, up to 120 seconds.
   It used to give up after 60 seconds and lose the result, while the action kept
-  running and could still be charged. The Go SDK's `InvokeAction` does the same.
+  running and could still be charged. In the Go SDK, so does
+  `RawClient().InvokeActionWithResponse`.
 
 ## [0.17.0] - 2026-12-30
 
