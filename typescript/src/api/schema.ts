@@ -4815,7 +4815,7 @@ export interface components {
             input?: {
                 [key: string]: unknown;
             };
-            /** @description How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Invoking it again runs it again, unless the call has the same `call_id`. */
+            /** @description How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Invoking it again runs it again. Only an external agent's token can safely repeat a call, with the same `call_id`. */
             timeout_seconds?: number;
             /** @description When true, validates the input but does not execute. Applies to read-only actions only. */
             dry_run?: boolean;

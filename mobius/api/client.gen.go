@@ -10662,7 +10662,7 @@ type InvokeActionRequest struct {
 	// Input Input values matching the action's input_schema.
 	Input *map[string]interface{} `json:"input,omitempty"`
 
-	// TimeoutSeconds How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Invoking it again runs it again, unless the call has the same `call_id`.
+	// TimeoutSeconds How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Invoking it again runs it again. Only an external agent's token can safely repeat a call, with the same `call_id`.
 	TimeoutSeconds *int `json:"timeout_seconds,omitempty"`
 }
 
