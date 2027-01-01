@@ -107,6 +107,33 @@ replica, Render instance) and falls back to a per-boot UUID. Override with
 
 The stock worker registers built-in actions like `print`, `fail`, `json`, `time`, and `random`. Run `mobius worker --help` for the full worker flags. Global flags can also be provided via `MOBIUS_API_URL`, `MOBIUS_API_KEY` (or `MOBIUS_API_KEY_FILE`), and `MOBIUS_LOG_LEVEL`.
 
+## Push a project app
+
+Sign in as a manager of the open project. API keys cannot draft or publish.
+Check `mobius auth status` if an environment credential overrides your profile.
+
+```sh
+mobius auth login --profile work
+mobius projects push-app <project-id> ./app --profile work --dry-run
+mobius projects push-app <project-id> ./app --profile work
+```
+
+The CLI sends the source files, including `app.json`, and the self-contained
+screen from `dist/index.html`. Check the dry run for secrets. It includes all
+UTF-8 files except dotfiles, hidden directories, `node_modules`, and top-level
+`dist`. Source limits are 300 files, 512 KiB each, 4 MiB total. The screen
+can be up to 2 MiB.
+
+Use `--build` on trusted code to build from the same source snapshot before
+uploading. The CLI runs `npm ci --ignore-scripts`, `npm run check` and
+`npm run build` locally in a temporary directory. This also runs with
+`--dry-run`. Without `--build`, rebuild the screen yourself after edits.
+
+Open **App** in the project to review the draft and make it live. For hosted
+apps, Mobius builds the server from the uploaded source when you publish.
+Draft apps that use embedded chat or its tools in a project chat so the app
+has an assistant.
+
 ## Documentation
 
 - [Go API reference](https://pkg.go.dev/github.com/deepnoodle-ai/mobius/mobius)

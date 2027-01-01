@@ -869,6 +869,24 @@ func (e AgentVisibility) Valid() bool {
 	}
 }
 
+// Defines values for AppToolEffect.
+const (
+	AppToolEffectRead  AppToolEffect = "read"
+	AppToolEffectWrite AppToolEffect = "write"
+)
+
+// Valid indicates whether the value is a known member of the AppToolEffect enum.
+func (e AppToolEffect) Valid() bool {
+	switch e {
+	case AppToolEffectRead:
+		return true
+	case AppToolEffectWrite:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ArtifactConversionSummaryState.
 const (
 	ArtifactConversionSummaryStateConverting ArtifactConversionSummaryState = "converting"
@@ -3479,6 +3497,24 @@ func (e PrincipalState) Valid() bool {
 	case PrincipalStateDeleted:
 		return true
 	case PrincipalStateDisabled:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProjectAppVersionMode.
+const (
+	ProjectAppVersionModeFramed ProjectAppVersionMode = "framed"
+	ProjectAppVersionModeHosted ProjectAppVersionMode = "hosted"
+)
+
+// Valid indicates whether the value is a known member of the ProjectAppVersionMode enum.
+func (e ProjectAppVersionMode) Valid() bool {
+	switch e {
+	case ProjectAppVersionModeFramed:
+		return true
+	case ProjectAppVersionModeHosted:
 		return true
 	default:
 		return false
@@ -7179,6 +7215,149 @@ type AgentTurnUsage struct {
 // Because agent memory is keyed by `(org, agent, user, key)` and every read is scoped to one agent, narrowing who can reach an agent narrows its shared memory layer by construction. Group memory needs no separate store.
 type AgentVisibility string
 
+// AppAIUse defines model for AppAIUse.
+type AppAIUse struct {
+	// Generate Whether the screen may ask a model for structured answers.
+	Generate bool `json:"generate"`
+}
+
+// AppAssistantUse defines model for AppAssistantUse.
+type AppAssistantUse struct {
+	AssistantId string `json:"assistant_id"`
+
+	// Name The assistant's name when the version was saved.
+	Name string `json:"name"`
+}
+
+// AppDiagramUse defines model for AppDiagramUse.
+type AppDiagramUse struct {
+	// Edit Whether the screen may change it, where the viewer may change it too.
+	Edit   bool   `json:"edit"`
+	FileId string `json:"file_id"`
+
+	// Name The diagram's path in the project's files when the version was saved.
+	Name string `json:"name"`
+}
+
+// AppFolderUse defines model for AppFolderUse.
+type AppFolderUse struct {
+	// Folder A folder path in the project's files, such as `contracts`. Folders under it count too.
+	Folder string `json:"folder"`
+
+	// Write Whether the screen may add files and new versions of files there.
+	Write bool `json:"write"`
+}
+
+// AppGenerationUse One kind of generation the screen may ask for. Absent allows none.
+type AppGenerationUse struct {
+	// MaxPerDay The most the app makes in a day, across all its viewers.
+	MaxPerDay int `json:"max_per_day"`
+}
+
+// AppPublicTableUse What visitors who did not sign in may do with the table, through a hosted version at its own address. Absent means nothing. They never delete rows.
+type AppPublicTableUse struct {
+	// Add The columns they may set on a new row; a subset of `change`. Empty means they add no rows.
+	Add []string `json:"add"`
+
+	// Change The columns they may set on a row that exists; a subset of `change`.
+	Change []string `json:"change"`
+
+	// Read The columns they may read; a subset of `columns`.
+	Read []string `json:"read"`
+}
+
+// AppTableUse defines model for AppTableUse.
+type AppTableUse struct {
+	// Add Whether the screen may add rows.
+	Add bool `json:"add"`
+
+	// Change The columns the screen may set; a subset of `columns`.
+	Change []string `json:"change"`
+
+	// Columns The columns the screen may read.
+	Columns []string `json:"columns"`
+
+	// Delete Whether the screen may delete rows.
+	Delete bool `json:"delete"`
+
+	// Name The table's name when the version was saved.
+	Name string `json:"name"`
+
+	// Public What visitors who did not sign in may do with the table, through a hosted version at its own address. Absent means nothing. They never delete rows.
+	Public  *AppPublicTableUse `json:"public,omitempty"`
+	TableId string             `json:"table_id"`
+}
+
+// AppTool defines model for AppTool.
+type AppTool struct {
+	Description string `json:"description"`
+
+	// Effect `write` asks first under the assistant's `writes` approval mode; `read` never asks.
+	Effect AppToolEffect `json:"effect"`
+
+	// InputSchema An object JSON Schema for the tool's input.
+	InputSchema map[string]interface{} `json:"input_schema"`
+
+	// Name The tool's name. The assistant sees it as app_<name>.
+	Name string `json:"name"`
+}
+
+// AppToolEffect `write` asks first under the assistant's `writes` approval mode; `read` never asks.
+type AppToolEffect string
+
+// AppUses What a version of a project's app may do. The screen reads only the listed columns, sets only the `change` columns, adds rows only where `add` is true, and starts only the listed workflows. Saving a draft records each table's and workflow's id, so renaming a table later is safe.
+type AppUses struct {
+	Ai *AppAIUse `json:"ai,omitempty"`
+
+	// Ask Whether the screen may fill in a message in the chat beside it.
+	Ask bool `json:"ask"`
+
+	// AskPeople Whether the screen may send people a question as the viewer, once the viewer confirms it.
+	AskPeople *bool `json:"ask_people,omitempty"`
+
+	// Assistants Assistants the screen may run, each in a private chat of the viewer's.
+	Assistants *[]AppAssistantUse `json:"assistants,omitempty"`
+
+	// Chat Whether the screen shows the viewer's own chat with the assistant that drafted the version.
+	Chat *bool `json:"chat,omitempty"`
+
+	// ChatAssistantId The assistant the chat talks to.
+	ChatAssistantId *string `json:"chat_assistant_id,omitempty"`
+
+	// Diagrams Native diagrams in the project's files the screen shows live. Needs live_files.
+	Diagrams *[]AppDiagramUse `json:"diagrams,omitempty"`
+
+	// Files Folders of the project's files the screen reads, and writes where `write` is true.
+	Files *[]AppFolderUse `json:"files,omitempty"`
+
+	// Hosts For a hosted version, the outside hosts its server may reach.
+	Hosts *[]string `json:"hosts,omitempty"`
+
+	// Images One kind of generation the screen may ask for. Absent allows none.
+	Images *AppGenerationUse `json:"images,omitempty"`
+
+	// Links Whether the screen may open links.
+	Links bool `json:"links"`
+
+	// People Whether the screen may list the organization's people, by id and name.
+	People *bool         `json:"people,omitempty"`
+	Tables []AppTableUse `json:"tables"`
+
+	// Tools Tools the chat's assistant may call in the screen, on messages sent from it.
+	Tools *[]AppTool `json:"tools,omitempty"`
+
+	// Video One kind of generation the screen may ask for. Absent allows none.
+	Video     *AppGenerationUse `json:"video,omitempty"`
+	Workflows []AppWorkflowUse  `json:"workflows"`
+}
+
+// AppWorkflowUse defines model for AppWorkflowUse.
+type AppWorkflowUse struct {
+	// Name The workflow's name when the version was saved.
+	Name       string `json:"name"`
+	WorkflowId string `json:"workflow_id"`
+}
+
 // Artifact Stored file or generated artifact metadata. Lineage fields are included by artifact-versions, explicit latest_only=true listings, and uploads declaring previous_artifact_id. Ordinary calls omit the new fields for existing SDKs with strict response decoders.
 type Artifact struct {
 	// AgentId The assistant whose turn wrote this version, when one did. Absent for uploads and system writes.
@@ -8833,6 +9012,15 @@ type CreatePrincipalRequest struct {
 
 	// Tags Key/value tags for organizing and filtering resources. Up to 8 per resource; keys 1–128 characters, values up to 256. Keys prefixed `mobius:` are system-managed and cannot be set by callers.
 	Tags *TagMap `json:"tags,omitempty"`
+}
+
+// CreateProjectAppVersionRequest defines model for CreateProjectAppVersionRequest.
+type CreateProjectAppVersionRequest struct {
+	// Files UTF-8 source files including app.json, at most 4 MiB in total.
+	Files []ProjectAppSourceFile `json:"files"`
+
+	// Screen The built dist/index.html with scripts and styles inlined, up to 2 MiB.
+	Screen string `json:"screen"`
 }
 
 // CreateRoleAssignmentRequest defines model for CreateRoleAssignmentRequest.
@@ -11692,6 +11880,55 @@ type Project struct {
 	// ViewerActions The four access levels the current caller holds on this resource, answered by the shared access function. Clients show or enable actions from these fields rather than re-deriving them from ownership, visibility, or role.
 	ViewerActions ViewerActions `json:"viewer_actions"`
 }
+
+// ProjectAppSourceFile defines model for ProjectAppSourceFile.
+type ProjectAppSourceFile struct {
+	// Content UTF-8 text up to 512 KiB.
+	Content string `json:"content"`
+
+	// Path Unique relative path with forward slashes. Omit .git, node_modules and top-level dist.
+	Path string `json:"path"`
+}
+
+// ProjectAppVersion One saved state of a project's app. It never changes after it is saved, except that the first make live records `made_live_by` and `made_live_at`.
+type ProjectAppVersion struct {
+	AppId     string    `json:"app_id"`
+	CreatedAt time.Time `json:"created_at"`
+
+	// CreatedBy The person who pushed it or whose chat drafted it.
+	CreatedBy *string `json:"created_by,omitempty"`
+
+	// DraftedByAgentId The assistant that drafted it; empty when none is known.
+	DraftedByAgentId string `json:"drafted_by_agent_id"`
+
+	// DraftedInSessionId The chat it was drafted in; empty when none is known.
+	DraftedInSessionId string `json:"drafted_in_session_id"`
+	Id                 string `json:"id"`
+
+	// Live Whether this is the live version.
+	Live bool `json:"live"`
+
+	// MadeLiveAt When it was first made live. Absent until then.
+	MadeLiveAt *time.Time `json:"made_live_at,omitempty"`
+
+	// MadeLiveBy The person who first made it live. Absent until then.
+	MadeLiveBy *string `json:"made_live_by,omitempty"`
+
+	// Mode How the version is served: `framed`, a page in a frame in the project's App area, or `hosted`, its own server at the app's own address.
+	Mode *ProjectAppVersionMode `json:"mode,omitempty"`
+
+	// Screen The built app: one HTML document, built from the version's files. Absent in lists.
+	Screen *string `json:"screen,omitempty"`
+
+	// Uses What a version of a project's app may do. The screen reads only the listed columns, sets only the `change` columns, adds rows only where `add` is true, and starts only the listed workflows. Saving a draft records each table's and workflow's id, so renaming a table later is safe.
+	Uses AppUses `json:"uses"`
+
+	// Version The version's number within the app, from 1.
+	Version int `json:"version"`
+}
+
+// ProjectAppVersionMode How the version is served: `framed`, a page in a frame in the project's App area, or `hosted`, its own server at the app's own address.
+type ProjectAppVersionMode string
 
 // ProjectColor The hue of the project's mark, one of the Mantine palette colors the mark is drawn in. It is stored, so renaming a project keeps it. A project made without one gets the color its name hashes to (Mantine's initials color), and a project made before colors were stored kept that color. The list is open: more hues may be added, so a client must show an unknown value in a neutral color rather than fail.
 type ProjectColor string
@@ -16438,6 +16675,9 @@ type CreateRoleJSONRequestBody = CreateRoleRequest
 // UpdateRoleJSONRequestBody defines body for UpdateRole for application/json ContentType.
 type UpdateRoleJSONRequestBody = UpdateRoleRequest
 
+// CreateProjectAppVersionJSONRequestBody defines body for CreateProjectAppVersion for application/json ContentType.
+type CreateProjectAppVersionJSONRequestBody = CreateProjectAppVersionRequest
+
 // CreateRoutineJSONRequestBody defines body for CreateRoutine for application/json ContentType.
 type CreateRoutineJSONRequestBody = RoutineCreateRequest
 
@@ -20963,6 +21203,11 @@ type ClientInterface interface {
 	// GetProject request
 	GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateProjectAppVersionWithBody request with any body
+	CreateProjectAppVersionWithBody(ctx context.Context, projectId ProjectID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	CreateProjectAppVersion(ctx context.Context, projectId ProjectID, body CreateProjectAppVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListMonitors request
 	ListMonitors(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
@@ -23403,6 +23648,30 @@ func (c *Client) ListProjects(ctx context.Context, params *ListProjectsParams, r
 
 func (c *Client) GetProject(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetProjectRequest(c.Server, projectId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateProjectAppVersionWithBody(ctx context.Context, projectId ProjectID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectAppVersionRequestWithBody(c.Server, projectId, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+func (c *Client) CreateProjectAppVersion(ctx context.Context, projectId ProjectID, body CreateProjectAppVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProjectAppVersionRequest(c.Server, projectId, body)
 	if err != nil {
 		return nil, err
 	}
@@ -32255,6 +32524,53 @@ func NewGetProjectRequest(server string, projectId ProjectID) (*http.Request, er
 	return req, nil
 }
 
+// NewCreateProjectAppVersionRequest calls the generic CreateProjectAppVersion builder with application/json body
+func NewCreateProjectAppVersionRequest(server string, projectId ProjectID, body CreateProjectAppVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProjectAppVersionRequestWithBody(server, projectId, "application/json", bodyReader)
+}
+
+// NewCreateProjectAppVersionRequestWithBody generates requests for CreateProjectAppVersion with any type of body
+func NewCreateProjectAppVersionRequestWithBody(server string, projectId ProjectID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "project_id", projectId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/projects/%s/app/versions", pathParam0)
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListMonitorsRequest generates requests for ListMonitors
 func NewListMonitorsRequest(server string, projectId ProjectID, params *ListMonitorsParams) (*http.Request, error) {
 	var err error
@@ -37142,6 +37458,11 @@ type ClientWithResponsesInterface interface {
 	// GetProjectWithResponse request
 	GetProjectWithResponse(ctx context.Context, projectId ProjectID, reqEditors ...RequestEditorFn) (*GetProjectResponse, error)
 
+	// CreateProjectAppVersionWithBodyWithResponse request with any body
+	CreateProjectAppVersionWithBodyWithResponse(ctx context.Context, projectId ProjectID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectAppVersionResponse, error)
+
+	CreateProjectAppVersionWithResponse(ctx context.Context, projectId ProjectID, body CreateProjectAppVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectAppVersionResponse, error)
+
 	// ListMonitorsWithResponse request
 	ListMonitorsWithResponse(ctx context.Context, projectId ProjectID, params *ListMonitorsParams, reqEditors ...RequestEditorFn) (*ListMonitorsResponse, error)
 
@@ -41893,6 +42214,41 @@ func (r GetProjectResponse) ContentType() string {
 	return ""
 }
 
+type CreateProjectAppVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	JSON201      *ProjectAppVersion
+	JSON400      *BadRequest
+	JSON401      *Unauthorized
+	JSON403      *Forbidden
+	JSON404      *NotFound
+	JSON409      *Conflict
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProjectAppVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProjectAppVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProjectAppVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListMonitorsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -46085,6 +46441,23 @@ func (c *ClientWithResponses) GetProjectWithResponse(ctx context.Context, projec
 		return nil, err
 	}
 	return ParseGetProjectResponse(rsp)
+}
+
+// CreateProjectAppVersionWithBodyWithResponse request with arbitrary body returning *CreateProjectAppVersionResponse
+func (c *ClientWithResponses) CreateProjectAppVersionWithBodyWithResponse(ctx context.Context, projectId ProjectID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProjectAppVersionResponse, error) {
+	rsp, err := c.CreateProjectAppVersionWithBody(ctx, projectId, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectAppVersionResponse(rsp)
+}
+
+func (c *ClientWithResponses) CreateProjectAppVersionWithResponse(ctx context.Context, projectId ProjectID, body CreateProjectAppVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProjectAppVersionResponse, error) {
+	rsp, err := c.CreateProjectAppVersion(ctx, projectId, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProjectAppVersionResponse(rsp)
 }
 
 // ListMonitorsWithResponse request returning *ListMonitorsResponse
@@ -53984,6 +54357,67 @@ func ParseGetProjectResponse(rsp *http.Response) (*GetProjectResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateProjectAppVersionResponse parses an HTTP response from a CreateProjectAppVersionWithResponse call
+func ParseCreateProjectAppVersionResponse(rsp *http.Response) (*CreateProjectAppVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProjectAppVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProjectAppVersion
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 
