@@ -298,6 +298,55 @@ class IfExists(OpenStrEnum):
     adopt = 'adopt'
 
 
+class DefaultMembershipLevelName(OpenStrEnum):
+    """
+    System role allowed as the default org permission floor for org members whose org membership role is `member`. `user` can work, chat, automate, and build for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker` are deliberately excluded, so a stored default can never hand out organization administration or the machine job protocol.
+    """
+
+    user = 'user'
+    viewer = 'viewer'
+
+
+class Org(BaseModel):
+    """
+    Top-level account boundary for users, billing, roles, and shared settings. Use the org to understand default access policy and the name shown across the workspace.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str = Field(..., description='Unique identifier for this organization.')
+    name: str = Field(..., description='Human-readable org name.')
+    is_internal: bool = Field(
+        ...,
+        description='Whether Mobius marked this org as its own, for testing or demos. Only Mobius staff can set it.',
+    )
+    metadata: dict[str, Any] | None = Field(
+        None, description='Arbitrary key-value metadata stored alongside the org.'
+    )
+    default_membership_level: DefaultMembershipLevelName | None = Field(
+        None,
+        description='System-role name used as the org permission floor for org members whose org membership role is `member`. Defaults to `user`.',
+    )
+    child_member_role: DefaultMembershipLevelName | None = Field(
+        None,
+        description='System-role floor used for parent-organization Members while acting in a direct managed organization. Defaults to `viewer`.',
+    )
+    managed_by_name: str | None = Field(
+        None, description='Name of the organization that manages this one.'
+    )
+    parent_org_id: str | None = Field(
+        None,
+        description='ID of the organization that manages this one. Absent for an organization with no managing organization. A caller who is also a member of this parent is provider staff in this organization.',
+    )
+    created_at: AwareDatetime = Field(
+        ..., description='Timestamp when this organization was created.'
+    )
+    updated_at: AwareDatetime = Field(
+        ..., description='Timestamp when this organization was last updated.'
+    )
+
+
 class AgentStatus(OpenStrEnum):
     """
     Administrative status. Inactive agents cannot claim new jobs. Deleted agents are excluded from normal reads.
@@ -5834,6 +5883,10 @@ class UpdateSessionRequest(BaseModel):
     )
 
 
+class NextStep(RootModel[str]):
+    root: str = Field(..., max_length=60)
+
+
 class Status5(OpenStrEnum):
     running = 'running'
     done = 'done'
@@ -6061,6 +6114,10 @@ class VoiceCallEndedFrame(BaseModel):
     end_reason: str = Field(
         ...,
         description='Why the call ended. Known values are hangup, time_limit, funding, provider_error, client_gone, server_shutdown, disabled, server_error, lost, and access_revoked.',
+    )
+    end_detail: str | None = Field(
+        None,
+        description='Optional detail distinguishing why the call ended, such as `call_spend_limit` when `end_reason` is `funding`.',
     )
     ended_at: AwareDatetime | None = None
 
@@ -8217,6 +8274,16 @@ class ProjectColor(OpenStrEnum):
     violet = 'violet'
 
 
+class ChannelListScope(OpenStrEnum):
+    """
+    `member`: channels the caller is in. `public`: every public channel. `archived`: archived channels the caller administers and can unarchive.
+    """
+
+    member = 'member'
+    public = 'public'
+    archived = 'archived'
+
+
 class ChannelVisibility(OpenStrEnum):
     """
     Chosen at creation and never changed.
@@ -9611,6 +9678,129 @@ class ProjectSearchResponse(BaseModel):
     has_more: bool = Field(..., description='Whether another page follows.')
 
 
+class MonitorSourceKind(OpenStrEnum):
+    page = 'page'
+    feed = 'feed'
+    search = 'search'
+    action = 'action'
+
+
+class MonitorSourceConfig(BaseModel):
+    """
+    Where to look. `url` for a page or feed, `query` for a search, `action` and `args` for a connected service.
+    """
+
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    url: str | None = None
+    query: str | None = None
+    action: str | None = None
+    args: dict[str, Any] | None = None
+
+
+class MonitorSource(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    name: str
+    kind: MonitorSourceKind
+    config: MonitorSourceConfig
+    schedule: str | None = None
+    next_check_at: AwareDatetime
+    last_success_at: AwareDatetime | None = None
+    problem: str | None = Field(None, description='Why the last check failed.')
+    problem_since: AwareDatetime | None = None
+    slowed: str | None = Field(
+        None, description='Why it is checked less often than the schedule says.'
+    )
+
+
+class Status10(OpenStrEnum):
+    active = 'active'
+    paused = 'paused'
+
+
+class MonitorFieldChange(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    field: str
+    old: Any | None = Field(
+        None, description='The value before: a string, number or boolean.'
+    )
+    new: Any | None = Field(
+        None, description='The value found: a string, number or boolean.'
+    )
+
+
+class MonitorUpdateState(OpenStrEnum):
+    """
+    `applied`: written to the table. `unsure`: waits for a person to apply or dismiss it. `dismissed`: a person turned it down.
+    """
+
+    applied = 'applied'
+    unsure = 'unsure'
+    dismissed = 'dismissed'
+
+
+class Kind20(OpenStrEnum):
+    added = 'added'
+    changed = 'changed'
+
+
+class MonitorUpdate(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    source_id: str
+    item_key: str
+    row_id: str | None = Field(
+        None, description='Empty while an unmatched item waits for a person.'
+    )
+    kind: Kind20
+    state: MonitorUpdateState
+    changes: list[MonitorFieldChange]
+    passage: str = Field(..., description='The words on the source that say so.')
+    link: str | None = None
+    noticed_at: AwareDatetime
+    notify: bool
+    values: dict[str, Any] | None = Field(
+        None, description='What the monitor holds for the item, by column.'
+    )
+
+
+class MonitorUpdateListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[MonitorUpdate]
+    next_cursor: str | None = Field(...)
+    has_more: bool = Field(..., description='Whether another page follows.')
+
+
+class MonitorRemovedItem(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    item: str
+    values: dict[str, Any] = Field(..., description='What was last found, by column.')
+
+
+class MonitorRemovedItemListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[MonitorRemovedItem]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
+
+
 class LiveStreamUpdateMode(OpenStrEnum):
     """
     How `data` is applied at `path`. `merge` merges top-level keys into an existing JSON object at `path`; `replace` replaces the value at `path`.
@@ -10707,6 +10897,10 @@ class Routine(BaseModel):
     project_id: str | None = Field(
         None, description='The project the routine works in. Absent outside a project.'
     )
+    project_name: str | None = Field(
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
+    )
     managed_by: RoutineManagedBy
     responsible: list[RoutinePrincipal] | None = Field(
         None,
@@ -10933,6 +11127,10 @@ class Channel(BaseModel):
         None,
         description='The project this channel belongs to. Absent for organization channels.',
     )
+    project_name: str | None = Field(
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
+    )
     project_closed: bool | None = Field(
         None,
         description="True when the channel's project is closed and read-only. Absent otherwise.",
@@ -10986,6 +11184,15 @@ class Channel(BaseModel):
         None, description='When the channel was archived. Null while it is active.'
     )
     created_at: AwareDatetime = Field(..., description='When the channel was created.')
+
+
+class ChannelListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Channel]
+    has_more: bool
+    next_cursor: str | None = Field(...)
 
 
 class ChannelMember(BaseModel):
@@ -11596,6 +11803,46 @@ class ProjectListResponse(BaseModel):
     )
 
 
+class Monitor(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    id: str
+    project_id: str
+    name: str
+    instructions: str
+    table_id: str
+    responsible_id: str
+    schedule: str
+    timezone: str
+    status: Status10
+    pause_reason: str | None = None
+    monthly_limit_milli: int
+    spent_this_month_milli: int = Field(
+        ...,
+        description='Everything the monitor cost this month: reading changes, web searches and browser reads.',
+    )
+    sources: list[MonitorSource]
+    has_waiting: bool = Field(
+        ..., description='An update waits for a person to apply or dismiss it.'
+    )
+    latest_update: MonitorUpdate | None = None
+    following: bool = Field(..., description='Whether the caller follows the monitor.')
+    created_at: AwareDatetime
+
+
+class MonitorListResponse(BaseModel):
+    model_config = ConfigDict(
+        extra='forbid',
+    )
+    items: list[Monitor]
+    has_more: bool = Field(..., description='Whether another page follows.')
+    next_cursor: str | None = Field(
+        ...,
+        description='Send this as `cursor` to get the next page. Null on the last page.',
+    )
+
+
 class ActionInvocationV1(BaseModel):
     """
     Signed HTTP action request body for `signed_context_v1`. Receivers must verify the HMAC over the exact raw body before parsing this envelope. Unknown fields are permitted for forward compatibility.
@@ -12084,6 +12331,10 @@ class Table(BaseModel):
         None,
         description="Project the table belongs to. Absent for a table in no project. A project's table is held by the project: only people who reach the project see it.",
     )
+    project_name: str | None = Field(
+        None,
+        description="The project's name. Lists set it; if it cannot be read, only `project_id` is present.",
+    )
     name: str = Field(
         ...,
         description='Lowercase snake_case table name, unique within its project, or within the org for a table in no project.',
@@ -12460,6 +12711,11 @@ class SessionTranscriptMessage(BaseModel):
         None,
         description='Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps ignore it safely.',
     )
+    next_steps: list[NextStep] | None = Field(
+        None,
+        description="Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message.",
+        max_length=3,
+    )
 
 
 class SessionTranscriptSnapshot(BaseModel):
@@ -12557,6 +12813,11 @@ class SessionMessage(BaseModel):
     widgets: list[AssistantWidget] | None = Field(
         None,
         description='Optional server-validated visual widgets attached to an assistant reply. Additive field so installed Apple apps that do not decode it continue reading content blocks without breaking.',
+    )
+    next_steps: list[NextStep] | None = Field(
+        None,
+        description="Up to three messages the assistant suggests sending next, on a finished reply. Show them as buttons under the newest reply. A press sends the exact text as the person's own message.",
+        max_length=3,
     )
 
 

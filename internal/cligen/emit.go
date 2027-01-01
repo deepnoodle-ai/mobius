@@ -44,6 +44,9 @@ type PathArg struct {
 	// FlagDefault makes the parameter an optional flag that sends this value
 	// when the flag is absent or empty.
 	FlagDefault string
+	// ArgDefault makes the parameter an optional argument that sends this
+	// value when the user leaves it out.
+	ArgDefault string
 }
 
 // positional reports whether the user types the parameter as an argument.
@@ -213,12 +216,15 @@ func buildPlan(client *ClientInfo, spec map[string]*SpecOp, overrides map[string
 					p.Fixed = currentOrgValue
 				}
 				p.FlagDefault = ov.PathFlags[paramName]
+				p.ArgDefault = ov.ArgDefaults[paramName]
 			}
-			for name := range ov.PathFlags {
-				if !slices.ContainsFunc(pc.PathParams, func(p PathArg) bool {
-					return strings.ReplaceAll(p.FlagName, "-", "_") == name
-				}) {
-					warns = append(warns, fmt.Sprintf("override %s: no path parameter %q", opID, name))
+			for _, names := range []map[string]string{ov.PathFlags, ov.ArgDefaults} {
+				for name := range names {
+					if !slices.ContainsFunc(pc.PathParams, func(p PathArg) bool {
+						return strings.ReplaceAll(p.FlagName, "-", "_") == name
+					}) {
+						warns = append(warns, fmt.Sprintf("override %s: no path parameter %q", opID, name))
+					}
 				}
 			}
 		}
@@ -809,7 +815,7 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 			continue
 		}
 		positional = append(positional, p)
-		if summarizeHelp(p.Description) != "" {
+		if summarizeHelp(p.Description) != "" || p.ArgDefault != "" {
 			hasDesc = true
 		}
 	}
@@ -825,7 +831,11 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 		fmt.Fprintf(b, "\t\tArgs(%s).\n", strings.Join(names, ", "))
 	default:
 		for _, p := range positional {
-			if desc := summarizeHelp(p.Description); desc != "" {
+			desc := summarizeHelp(p.Description)
+			if p.ArgDefault != "" {
+				fmt.Fprintf(b, "\t\tAddArg(&cli.Arg{Name: %q, Description: %q}).\n", p.FlagName,
+					strings.TrimSpace(fmt.Sprintf("%s Default `%s`.", desc, p.ArgDefault)))
+			} else if desc != "" {
 				fmt.Fprintf(b, "\t\tAddArg(&cli.Arg{Name: %q, Description: %q, Required: true}).\n", p.FlagName, desc)
 			} else {
 				fmt.Fprintf(b, "\t\tAddArg(&cli.Arg{Name: %q, Required: true}).\n", p.FlagName)
@@ -936,6 +946,10 @@ func renderCommand(b *bytes.Buffer, group string, c PlannedCommand) error {
 		case p.FlagDefault != "":
 			fmt.Fprintf(b, "\t\t\tp%d := %s\n", i, castPathParam(p, fmt.Sprintf("%q", p.FlagDefault)))
 			fmt.Fprintf(b, "\t\t\tif v := ctx.String(%q); v != \"\" { p%d = %s }\n", p.FlagName, i, castPathParam(p, "v"))
+		case p.ArgDefault != "":
+			fmt.Fprintf(b, "\t\t\tp%d := %s\n", i, castPathParam(p, fmt.Sprintf("%q", p.ArgDefault)))
+			fmt.Fprintf(b, "\t\t\tif v := ctx.Arg(%d); v != \"\" { p%d = %s }\n", argIdx, i, castPathParam(p, "v"))
+			argIdx++
 		case p.IsInt:
 			fmt.Fprintf(b, "\t\t\tp%d, err := parseIntArg(ctx.Arg(%d), %q)\n", i, argIdx, p.FlagName)
 			fmt.Fprintf(b, "\t\t\tif err != nil { return err }\n")

@@ -365,7 +365,8 @@ func registerTablesCommands(app *cli.App) {
 			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
 			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
 			cli.String("name", "").Help("Filter tables by name. Table names are unique within an org; use this as a discovery filter and use the returned table `id` for follow-up operations."),
-			cli.String("project-id", "").Help("List the tables in this project, after a check that the caller is a member or invited. Without it the list holds only tables in no project. No value mixes projects. Requires the projects feature."),
+			cli.String("project-id", "").Help("List the tables in this project, after a check that the caller is a member or invited. Without it (and without `projects=all`) the list holds only tables in no project. Requires the projects feature. Cannot be combined with `projects`."),
+			cli.String("projects", "").Help("`all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`."),
 		).
 		Use(requireAuth()).
 		Run(func(ctx *cli.Context) error {
@@ -390,6 +391,10 @@ func registerTablesCommands(app *cli.App) {
 			if ctx.IsSet("project-id") {
 				v := ctx.String("project-id")
 				params.ProjectId = &v
+			}
+			if ctx.IsSet("projects") {
+				v := api.ListTablesParamsProjects(ctx.String("projects"))
+				params.Projects = &v
 			}
 			resp, err := client.ListTablesWithResponse(ctx.Context(), params)
 			if err != nil {

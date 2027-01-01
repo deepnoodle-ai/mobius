@@ -309,6 +309,50 @@ func registerChannelsCommands(app *cli.App) {
 			return printResponse(ctx, "getChannelFileContent", resp.StatusCode(), resp.Body)
 		})
 
+	channelsGrp.Command("list").
+		Description("List channels").
+		Flags(
+			cli.String("scope", "").Help("Which channels to list."),
+			cli.String("project-id", "").Help("List the channels in this project, after checking that the caller reaches it. Without it (and without `projects=all`), only organization channels (outside any project) are returned. Requires the projects feature. Cannot be combined with `projects`."),
+			cli.String("projects", "").Help("`all` lists what is in no project together with what is in every project the caller is a member of or invited to, closed projects included. Projects the caller cannot reach are never listed, org admins included. Each item in a project carries `project_id` and `project_name`. Cannot be combined with `project_id`."),
+			cli.String("cursor", "").Help("The `next_cursor` of the previous page. Leave it out for the first page."),
+			cli.Int("limit", "").Help("The most items to return in one page. A value above 100 gives 100."),
+		).
+		Use(requireAuth()).
+		Run(func(ctx *cli.Context) error {
+			mc, err := clientFromContext(ctx)
+			if err != nil {
+				return err
+			}
+			client := mc.RawClient()
+			params := &api.ListChannelsParams{}
+			if ctx.IsSet("scope") {
+				v := api.ChannelListScope(ctx.String("scope"))
+				params.Scope = &v
+			}
+			if ctx.IsSet("project-id") {
+				v := ctx.String("project-id")
+				params.ProjectId = &v
+			}
+			if ctx.IsSet("projects") {
+				v := api.ListChannelsParamsProjects(ctx.String("projects"))
+				params.Projects = &v
+			}
+			if ctx.IsSet("cursor") {
+				v := api.CursorParam(ctx.String("cursor"))
+				params.Cursor = &v
+			}
+			if ctx.IsSet("limit") {
+				v := api.LimitParam(ctx.Int("limit"))
+				params.Limit = &v
+			}
+			resp, err := client.ListChannelsWithResponse(ctx.Context(), params)
+			if err != nil {
+				return err
+			}
+			return printResponse(ctx, "listChannels", resp.StatusCode(), resp.Body)
+		})
+
 	channelsGrp.Command("list-members").
 		Description("List channel members").
 		AddArg(&cli.Arg{Name: "channel-id", Description: "Channel ID.", Required: true}).

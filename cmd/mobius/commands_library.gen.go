@@ -17,7 +17,7 @@ import (
 
 // registerLibraryCommands registers every generated subcommand in the "library" group.
 func registerLibraryCommands(app *cli.App) {
-	libraryGrp := app.Group("library")
+	libraryGrp := app.Group("library").Description("The company's, people's, and projects' files")
 	libraryGrp.Command("copy").
 		Description("Copy a file to another place").
 		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
@@ -291,37 +291,6 @@ func registerLibraryCommands(app *cli.App) {
 			return printResponse(ctx, "getLibraryFile", resp.StatusCode(), resp.Body)
 		})
 
-	libraryGrp.Command("get-file-content").
-		Description("Get library file content").
-		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
-		Flags(
-			cli.String("artifact-id", "").Help("A version of this file's lineage. Omit for the current one."),
-			cli.Bool("inline", "").Help("Stream the bytes through the API instead of returning a signed URL."),
-		).
-		Use(requireAuth()).
-		Run(func(ctx *cli.Context) error {
-			mc, err := clientFromContext(ctx)
-			if err != nil {
-				return err
-			}
-			client := mc.RawClient()
-			p0 := api.LibraryFileIdParam(ctx.Arg(0))
-			params := &api.GetLibraryFileContentParams{}
-			if ctx.IsSet("artifact-id") {
-				v := ctx.String("artifact-id")
-				params.ArtifactId = &v
-			}
-			if ctx.IsSet("inline") {
-				v := ctx.Bool("inline")
-				params.Inline = &v
-			}
-			resp, err := client.GetLibraryFileContentWithResponse(ctx.Context(), p0, params)
-			if err != nil {
-				return err
-			}
-			return printResponse(ctx, "getLibraryFileContent", resp.StatusCode(), resp.Body)
-		})
-
 	libraryGrp.Command("list-file-versions").
 		Description("List library file versions").
 		AddArg(&cli.Arg{Name: "file-id", Description: "Library file ID (`file_...`), which is not an artifact ID.", Required: true}).
@@ -356,7 +325,7 @@ func registerLibraryCommands(app *cli.App) {
 	libraryGrp.Command("list-files").
 		Description("List library files").
 		Flags(
-			cli.String("place", "").Help("Narrow to one place. Omit for every place the caller can read."),
+			cli.String("place", "").Help("Narrow to one place. Omit for the company's files and the caller's own. A project's or a channel's files need `place` and `place_id`."),
 			cli.String("place-id", "").Help("The project ID, when `place` is `project`, or the channel ID, when it is `channel`."),
 			cli.String("sort", "").Help("`path` (the default) lists alphabetically by path. `newest` lists the most recently added file first. `modified` lists the most recently changed file first (a new version, a rename, or a move). A cursor works only with the sort that made it."),
 			cli.String("folder", "").Help("Folder to list, as a relative path with no leading or trailing slash. A file's folder is the directory part of its path. Omit it or send an empty value for the root."),

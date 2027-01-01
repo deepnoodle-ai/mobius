@@ -347,6 +347,11 @@ func TestPathParametersFilledForTheUser(t *testing.T) {
 	assert.Contains(t, got, `p2 := ctx.Arg(0)`)
 	assert.NotContains(t, got, `"org-id"`)
 
+	got = plan("getOrg", "organizations", params[:1], Override{ArgDefaults: map[string]string{"org_id": "current"}})
+	assert.Contains(t, got, `p0 := api.OrgPathParam("current")`)
+	assert.Contains(t, got, `if v := ctx.Arg(0); v != "" { p0 = api.OrgPathParam(v) }`)
+	assert.NotContains(t, got, `Required: true`)
+
 	got = plan("getOrgContext", "organizations", params[:1], Override{})
 	assert.Contains(t, got, `Args("org-id")`)
 	assert.Contains(t, got, `p0 := api.OrgPathParam(ctx.Arg(0))`)

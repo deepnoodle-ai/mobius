@@ -49,7 +49,8 @@ saved profile. To replace the file safely, write a temporary file in the same
 directory and rename it over the old one.
 
 `mobius auth status` shows which credential the next command uses, for example
-`Auth source: MOBIUS_API_KEY_FILE (/path/to/token)`. It never prints the key.
+`Auth source: MOBIUS_API_KEY_FILE (/path/to/token)`, and the organization it is
+for. It never prints the key.
 
 Check the CLI is working:
 
@@ -64,6 +65,13 @@ Inspect the resources available in your org:
 mobius agents list
 mobius sessions list
 mobius routines list
+```
+
+A list holds what is outside projects. Add `--projects all` to include every
+project you can reach:
+
+```bash
+mobius tables list --projects all
 ```
 
 Start the stock worker:

@@ -17,8 +17,9 @@ All customization goes through the `overrides` map in [`overrides.go`](./overrid
 | `Command` | Override the leaf command name. Defaults to a name derived from the `operationId` (e.g. `listLoops` -> `list`, `getLoop` -> `get`). |
 | `Description` | Override the short help text. Defaults to the OpenAPI operation summary. |
 | `PathFlags` | Turn path parameters into optional flags, each with the value to send when the flag is absent. |
+| `ArgDefaults` | Make the last path parameter an optional argument, with the value to send when it is left out. |
 
-An `org_id` path parameter is not an argument: the command sends `current`, the caller's active organization. Commands in the `organizations` group are the exception and take the ID.
+An `org_id` path parameter is not an argument: the command sends `current`, the caller's active organization. Commands in the `organizations` group are the exception and take the ID; the reads there default to `current`.
 
 Example:
 

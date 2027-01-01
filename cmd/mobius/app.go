@@ -17,7 +17,7 @@ import (
 // declared here so every subcommand inherits them.
 func newApp() *cli.App {
 	app := cli.New("mobius").
-		Description("CLI for the Mobius agent loop platform").
+		Description("CLI for Mobius, which automates business operations with AI").
 		Version(cliVersion()).
 		AddCompletionCommand()
 
@@ -63,6 +63,7 @@ func newApp() *cli.App {
 	registerScriptActionCommands(app)
 	registerSkillImportCommands(app)
 	registerSkillMoveCommand(app)
+	registerLibraryContentCommand(app)
 
 	return app
 }

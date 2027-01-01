@@ -16,7 +16,6 @@ import (
 	"time"
 
 	"github.com/deepnoodle-ai/wonton/cli"
-	"github.com/deepnoodle-ai/wonton/tui"
 
 	"github.com/deepnoodle-ai/mobius/internal/authstore"
 	"github.com/deepnoodle-ai/mobius/mobius"
@@ -151,7 +150,7 @@ func runAuthLogin(ctx *cli.Context) error {
 		return err
 	}
 
-	profileName := ctx.String("profile")
+	profileName := strings.TrimSpace(ctx.String("profile"))
 	if profileName == "" {
 		profileName = "default"
 	}
@@ -166,9 +165,20 @@ func runAuthLogin(ctx *cli.Context) error {
 	if err := authstore.PutProfile(profileName, cred, ctx.Bool("default")); err != nil {
 		return fmt.Errorf("save credential: %w", err)
 	}
+	// The browser decides the organization, so ask the server which one it is.
+	// The login is saved already and stands without the answer: `auth list`
+	// asks again.
+	if probe, err := probeCurrentOrg(ctx.Context(), apiURL, token, 3*time.Second); err == nil && probe.OrgID != "" {
+		cred.OrgName = probe.OrgName
+		_ = authstore.SetProfileOrg(profileName, token, probe.OrgID, probe.OrgName)
+	}
 
 	path, _ := authstore.Path()
-	ctx.Success("Logged in. Profile %q saved to %s", profileName, path)
+	if cred.OrgName != "" {
+		ctx.Success("Logged in to %s. Profile %q saved to %s", cred.OrgName, profileName, path)
+	} else {
+		ctx.Success("Logged in. Profile %q saved to %s", profileName, path)
+	}
 
 	// PutProfile adopts the default only when no other profile already claims
 	// it, so a login alongside an existing default is saved but inert. Say
@@ -444,15 +454,15 @@ func runAuthStatus(ctx *cli.Context) error {
 		// No "Scope:" line: the file usually holds a coding agent's own
 		// token, which is not org-scoped, and the CLI cannot tell the scope
 		// from the key alone.
-		printAuthVerification(ctx, "API key file")
+		printAuthVerification(ctx, "API key file", nil)
 	case authSourceEnv:
 		ctx.Println("Auth source: MOBIUS_API_KEY environment variable")
 		printAPIKeyScope(ctx, auth.APIKey)
-		printAuthVerification(ctx, "raw API key")
+		printAuthVerification(ctx, "raw API key", nil)
 	case authSourceFlag:
 		ctx.Println("Auth source: --api-key flag")
 		printAPIKeyScope(ctx, auth.APIKey)
-		printAuthVerification(ctx, "raw API key")
+		printAuthVerification(ctx, "raw API key", nil)
 	default:
 		ctx.Println("Auth source: none")
 		ctx.Println("Authenticated: no")
@@ -461,9 +471,8 @@ func runAuthStatus(ctx *cli.Context) error {
 	return nil
 }
 
-// printAPIKeyScope surfaces what a raw API key carries. Today the server
-// doesn't expose a whoami endpoint, so SA name and agent binding can't be
-// resolved from the key alone; that gap is tracked as a follow-up.
+// printAPIKeyScope surfaces what a raw API key carries. The name of its
+// machine identity cannot be read from the key alone.
 func printAPIKeyScope(ctx *cli.Context, apiKey string) {
 	if apiKey != "" {
 		ctx.Println("Scope: org")
@@ -493,33 +502,50 @@ func printSavedCredentialStatus(ctx *cli.Context, cred *authstore.Profile) {
 	default:
 		ctx.Println("Scope: org")
 	}
-	if cred.OrgName != "" || cred.OrgID != "" {
-		ctx.Printf("Org: %s\n", firstNonEmpty(cred.OrgName, cred.OrgID))
-	}
 	if cred.UserEmail != "" || cred.UserName != "" || cred.UserID != "" {
 		ctx.Printf("User: %s\n", firstNonEmpty(cred.UserEmail, cred.UserName, cred.UserID))
 	}
-	printAuthVerification(ctx, "browser-based CLI credential")
+	printAuthVerification(ctx, "browser-based CLI credential", cred)
 }
 
-func printAuthVerification(ctx *cli.Context, credentialKind string) {
-	probe, err := verifyAuthenticatedRequest(ctx)
+// printAuthVerification asks the server which organization the credential is
+// for, and prints it with whether the credential works. saved is the profile
+// the credential came from, if any: it names the organization when the server
+// does not, and is updated when the server does.
+func printAuthVerification(ctx *cli.Context, credentialKind string, saved *authstore.Profile) {
+	auth := authFor(ctx)
+	if saved != nil && strings.TrimRight(saved.APIURL, "/") != strings.TrimRight(auth.APIURL, "/") {
+		// --api-url points at another server, whose answer is not about the
+		// profile's organization.
+		saved = nil
+	}
+	probe, err := probeCurrentOrg(ctx.Context(), auth.APIURL, auth.APIKey, 15*time.Second)
+	org := orgLabel(probe.OrgName, probe.OrgID)
+	if saved != nil {
+		if org == "" {
+			org = orgLabel(saved.OrgName, saved.OrgID)
+		} else {
+			// The name still prints if it cannot be saved.
+			_ = authstore.SetProfileOrg(saved.Name, saved.Token, probe.OrgID, probe.OrgName)
+		}
+	}
+	if org != "" {
+		ctx.Printf("Org: %s\n", org)
+	}
 	if err != nil {
-		ctx.Printf("Auth check: GET %s failed: %v\n", probe.Path, err)
+		ctx.Printf("Auth check: GET %s failed: %v\n", currentOrgPath, err)
 		ctx.Printf("Authenticated: no (%s verification failed)\n", credentialKind)
 		return
 	}
-	ctx.Printf("Auth check: GET %s -> HTTP %d\n", probe.Path, probe.Status)
-	if probe.Status == http.StatusOK {
+	ctx.Printf("Auth check: GET %s -> HTTP %d\n", currentOrgPath, probe.Status)
+	switch {
+	case probe.Status == http.StatusOK:
 		ctx.Printf("Authenticated: yes (%s verified)\n", credentialKind)
-		return
+	case probe.Limited:
+		ctx.Printf("Authenticated: yes (%s verified; it may not read its organization)\n", credentialKind)
+	default:
+		ctx.Printf("Authenticated: no (%s rejected)\n", credentialKind)
 	}
-	ctx.Printf("Authenticated: no (%s rejected)\n", credentialKind)
-}
-
-type authProbeResult struct {
-	Path   string
-	Status int
 }
 
 type cliCredential struct {
@@ -559,20 +585,12 @@ func printCLICredentials(ctx *cli.Context, creds []cliCredential) error {
 		}
 		rows = append(rows, []string{c.Id, c.Status, c.Label, lastUsed})
 	}
-	// Non-interactive print: -1 means "no row selected" so the table
-	// doesn't reverse-video the first row.
-	sel := -1
-	view := tui.Table([]tui.TableColumn{
-		{Title: "ID"},
+	return printTable(ctx, []tableColumn{
+		{Title: "ID", Whole: true},
 		{Title: "STATUS"},
 		{Title: "LABEL"},
 		{Title: "LAST USED"},
-	}, &sel).Rows(rows)
-	if err := tui.Fprint(ctx.Stdout(), view); err != nil {
-		return err
-	}
-	ctx.Println("")
-	return nil
+	}, rows)
 }
 
 func printProfiles(ctx *cli.Context, store *authstore.Store) error {
@@ -588,25 +606,24 @@ func printProfiles(ctx *cli.Context, store *authstore.Store) error {
 		if p.Default {
 			def = "*"
 		}
-		lastUsed := firstNonEmpty(p.LastUsedAt, "never")
+		lastUsed := "never"
+		if p.LastUsedAt != "" {
+			// The day is enough here, and leaves room for the organization.
+			lastUsed, _, _ = strings.Cut(p.LastUsedAt, "T")
+		}
 		rows = append(rows, []string{def, name, firstNonEmpty(p.OrgName, p.OrgID), p.APIURL, lastUsed})
 	}
-	sel := -1
-	view := tui.Table([]tui.TableColumn{
+	return printTable(ctx, []tableColumn{
 		{Title: "DEFAULT"},
-		{Title: "PROFILE"},
-		{Title: "ORG"},
-		{Title: "ENDPOINT"},
+		{Title: "PROFILE", Whole: true},
+		{Title: "ORG", Whole: true},
+		{Title: "ENDPOINT", Whole: true},
 		{Title: "LAST USED"},
-	}, &sel).Rows(rows)
-	if err := tui.Fprint(ctx.Stdout(), view); err != nil {
-		return err
-	}
-	ctx.Println("")
-	return nil
+	}, rows)
 }
 
-// runAuthList lists local CLI profiles.
+// runAuthList lists local CLI profiles and the organization each one is
+// signed in to.
 func runAuthList(ctx *cli.Context) error {
 	store, err := authstore.LoadStore()
 	if err != nil {
@@ -616,6 +633,7 @@ func runAuthList(ctx *cli.Context) error {
 		ctx.Println("No credential profiles.")
 		return nil
 	}
+	fillProfileOrgs(ctx.Context(), store)
 	return printProfiles(ctx, store)
 }
 
@@ -676,37 +694,12 @@ func authAPISetHeaders(ctx *cli.Context, req *http.Request) {
 }
 
 func authAPIGet(ctx *cli.Context, path string) (*http.Response, error) {
-	return authAPIGetWithClient(ctx, path, http.DefaultClient)
-}
-
-func authAPIGetWithClient(ctx *cli.Context, path string, client *http.Client) (*http.Response, error) {
 	req, err := http.NewRequestWithContext(ctx.Context(), http.MethodGet, authAPIURL(ctx, path), nil)
 	if err != nil {
 		return nil, err
 	}
 	authAPISetHeaders(ctx, req)
-	return client.Do(req)
-}
-
-func verifyAuthenticatedRequest(ctx *cli.Context) (authProbeResult, error) {
-	path := authProbePath()
-	result := authProbeResult{Path: path}
-	client := &http.Client{Timeout: 15 * time.Second}
-	resp, err := authAPIGetWithClient(ctx, path, client)
-	if err != nil {
-		return result, err
-	}
-	defer func() { _ = resp.Body.Close() }()
-	_, _ = io.Copy(io.Discard, resp.Body)
-	result.Status = resp.StatusCode
-	return result, nil
-}
-
-// authProbePath is the endpoint a credential check calls. Listing agents is
-// the cheapest read every role can perform, so a 200 means the key both
-// authenticated and can see the organization.
-func authProbePath() string {
-	return "/v1/agents"
+	return http.DefaultClient.Do(req)
 }
 
 // openBrowser best-effort opens the URL in the user's browser. We return the

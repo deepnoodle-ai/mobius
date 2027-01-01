@@ -1,7 +1,7 @@
 // Command mobius is the general-purpose CLI for Mobius, built on the Go SDK.
 //
 // The root `mobius` command exposes subcommands for interacting with Mobius API
-// resources (loops, runs, agents, …) plus a `worker` subcommand that
+// resources (agents, routines, tables, …) plus a `worker` subcommand that
 // connects to Mobius Cloud and executes action or generation jobs.
 //
 // Global flags — `--api-url`, `--api-key`, `--log-level` — are
@@ -11,8 +11,8 @@
 // Example:
 //
 //	mobius worker --queues default
-//	mobius loops list
-//	mobius runs get run_abc123
+//	mobius routines list
+//	mobius sessions get ses_abc123
 package main
 
 import (

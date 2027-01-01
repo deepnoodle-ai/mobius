@@ -38,6 +38,7 @@ func registerGeneratedCommands(app *cli.App) {
 	registerExternalAgentsCommands(app)
 	registerInteractionsCommands(app)
 	registerLibraryCommands(app)
+	registerMonitorsCommands(app)
 	registerOrganizationsCommands(app)
 	registerPermissionsCommands(app)
 	registerPrincipalsCommands(app)

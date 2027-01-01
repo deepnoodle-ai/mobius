@@ -85,6 +85,9 @@ tags:
 - name: projects
   x-displayName: Projects
   description: Projects API operations.
+- name: monitors
+  x-displayName: Monitors
+  description: Monitors API operations.
 - name: streams
   x-displayName: Streams
   description: Streams API operations.
@@ -1123,6 +1126,30 @@ paths:
         '404':
           $ref: '#/components/responses/NotFound'
   /v1/orgs/{org_id}:
+    get:
+      operationId: getOrg
+      x-public: true
+      x-native-app: true
+      tags:
+      - organizations
+      summary: Get organization
+      description: Returns the organization's top-level metadata. Pass `current` for the caller's
+        active organization.
+      parameters:
+      - $ref: '#/components/parameters/OrgPathParam'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Org'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
     delete:
       operationId: scheduleOrgDeletion
       x-public: true
@@ -4262,11 +4289,12 @@ paths:
           - account_repair
       - name: project_id
         in: query
-        description: List one project's routines, after the member check. Without it the list
-          holds only routines in no project; no value mixes projects. A project the caller
-          does not reach answers 404.
+        description: List one project's routines, after the member check. Without it (and
+          without `projects=all`) the list holds only routines in no project. A project the
+          caller does not reach answers 404. Cannot be combined with `projects`.
         schema:
           type: string
+      - $ref: '#/components/parameters/ProjectsParam'
       - name: status
         in: query
         schema:
@@ -5312,10 +5340,11 @@ paths:
       - name: project_id
         in: query
         description: List the tables in this project, after a check that the caller is a member
-          or invited. Without it the list holds only tables in no project. No value mixes
-          projects. Requires the projects feature.
+          or invited. Without it (and without `projects=all`) the list holds only tables in
+          no project. Requires the projects feature. Cannot be combined with `projects`.
         schema:
           type: string
+      - $ref: '#/components/parameters/ProjectsParam'
       responses:
         '200':
           description: OK
@@ -6243,6 +6272,51 @@ paths:
           $ref: '#/components/responses/NotFound'
         '429':
           $ref: '#/components/responses/TooManyRequests'
+  /v1/channels:
+    get:
+      operationId: listChannels
+      x-public: true
+      x-native-app: true
+      x-desktop-app: true
+      tags:
+      - channels
+      summary: List channels
+      description: With `scope=member` (the default), returns the unarchived channels the
+        caller is in, with unread and mention counts. With `scope=public`, returns every unarchived
+        public channel outside projects, joined or not; `project_id` and `projects=all` do
+        the same for the projects the caller reaches. With `scope=archived`, returns the archived
+        channels the caller administers and can unarchive, without counts; it cannot be combined
+        with `projects=all`. Private channels never appear to non-members.
+      parameters:
+      - name: scope
+        in: query
+        description: Which channels to list.
+        schema:
+          $ref: '#/components/schemas/ChannelListScope'
+      - name: project_id
+        in: query
+        description: List the channels in this project, after checking that the caller reaches
+          it. Without it (and without `projects=all`), only organization channels (outside
+          any project) are returned. Requires the projects feature. Cannot be combined with
+          `projects`.
+        schema:
+          type: string
+      - $ref: '#/components/parameters/ProjectsParam'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: The channels, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChannelListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/channels/stream:
     get:
       operationId: streamChannels
@@ -7538,7 +7612,8 @@ paths:
         required: false
         schema:
           $ref: '#/components/schemas/LibraryPlaceSection'
-        description: Narrow to one place. Omit for every place the caller can read.
+        description: Narrow to one place. Omit for the company's files and the caller's own.
+          A project's or a channel's files need `place` and `place_id`.
       - name: place_id
         in: query
         required: false
@@ -8250,6 +8325,115 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /v1/projects/{project_id}/monitors:
+    parameters:
+    - $ref: '#/components/parameters/ProjectID'
+    get:
+      operationId: listMonitors
+      tags:
+      - monitors
+      summary: List monitors
+      description: Returns the project's monitors, each with its sources, schedule, status
+        and latest change.
+      parameters:
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: The monitors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/projects/{project_id}/monitors/{monitor_id}:
+    parameters:
+    - $ref: '#/components/parameters/ProjectID'
+    get:
+      operationId: getMonitor
+      tags:
+      - monitors
+      summary: Get a monitor
+      description: Returns one monitor with its sources.
+      parameters:
+      - $ref: '#/components/parameters/MonitorID'
+      responses:
+        '200':
+          description: The monitor.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Monitor'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/projects/{project_id}/monitors/{monitor_id}/removed-items:
+    parameters:
+    - $ref: '#/components/parameters/ProjectID'
+    get:
+      operationId: listMonitorRemovedItems
+      tags:
+      - monitors
+      summary: List removed items
+      description: Items whose row a person deleted. The monitor no longer follows them.
+      parameters:
+      - $ref: '#/components/parameters/MonitorID'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: The removed items, by name.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorRemovedItemListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /v1/projects/{project_id}/monitors/{monitor_id}/updates:
+    parameters:
+    - $ref: '#/components/parameters/ProjectID'
+    get:
+      operationId: listMonitorUpdates
+      tags:
+      - monitors
+      summary: List what changed
+      description: Returns what the monitor's checks found, newest first.
+      parameters:
+      - $ref: '#/components/parameters/MonitorID'
+      - name: state
+        in: query
+        description: Only updates in these states. Repeat it for more than one.
+        schema:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorUpdateState'
+      - $ref: '#/components/parameters/CursorParam'
+      - $ref: '#/components/parameters/LimitParam'
+      responses:
+        '200':
+          description: The updates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MonitorUpdateListResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /v1/ingest/data-streams/{stream_id}:
     post:
       operationId: ingestLiveStreamEvent
@@ -8541,6 +8725,17 @@ components:
       required: true
       schema:
         type: string
+    ProjectsParam:
+      name: projects
+      in: query
+      description: '`all` lists what is in no project together with what is in every project
+        the caller is a member of or invited to, closed projects included. Projects the caller
+        cannot reach are never listed, org admins included. Each item in a project carries
+        `project_id` and `project_name`. Cannot be combined with `project_id`.'
+      schema:
+        type: string
+        enum:
+        - all
     TableIDParam:
       name: table_id
       in: path
@@ -8630,6 +8825,13 @@ components:
       in: path
       required: true
       description: The project's ID.
+      schema:
+        type: string
+    MonitorID:
+      name: monitor_id
+      in: path
+      required: true
+      description: Monitor ID.
       schema:
         type: string
     LiveStreamID:
@@ -9032,6 +9234,66 @@ components:
         resource. `error` (the default) rejects the request with 409. `adopt` returns the
         existing resource unchanged instead — mutable fields in the request are ignored, since
         no write happens — and requires `external_ref` to be set; omitting it returns 400.
+    DefaultMembershipLevelName:
+      type: string
+      enum:
+      - user
+      - viewer
+      description: System role allowed as the default org permission floor for org members
+        whose org membership role is `member`. `user` can work, chat, automate, and build
+        for themselves and the team; `viewer` is read-only. `owner`, `admin`, and `worker`
+        are deliberately excluded, so a stored default can never hand out organization administration
+        or the machine job protocol.
+    Org:
+      type: object
+      additionalProperties: false
+      description: Top-level account boundary for users, billing, roles, and shared settings.
+        Use the org to understand default access policy and the name shown across the workspace.
+      required:
+      - id
+      - name
+      - is_internal
+      - created_at
+      - updated_at
+      properties:
+        id:
+          type: string
+          description: Unique identifier for this organization.
+        name:
+          type: string
+          description: Human-readable org name.
+        is_internal:
+          type: boolean
+          description: Whether Mobius marked this org as its own, for testing or demos. Only
+            Mobius staff can set it.
+        metadata:
+          type: object
+          additionalProperties: true
+          description: Arbitrary key-value metadata stored alongside the org.
+        default_membership_level:
+          $ref: '#/components/schemas/DefaultMembershipLevelName'
+          description: System-role name used as the org permission floor for org members whose
+            org membership role is `member`. Defaults to `user`.
+        child_member_role:
+          $ref: '#/components/schemas/DefaultMembershipLevelName'
+          description: System-role floor used for parent-organization Members while acting
+            in a direct managed organization. Defaults to `viewer`.
+        managed_by_name:
+          type: string
+          description: Name of the organization that manages this one.
+        parent_org_id:
+          type: string
+          description: ID of the organization that manages this one. Absent for an organization
+            with no managing organization. A caller who is also a member of this parent is
+            provider staff in this organization.
+        created_at:
+          type: string
+          format: date-time
+          description: Timestamp when this organization was created.
+        updated_at:
+          type: string
+          format: date-time
+          description: Timestamp when this organization was last updated.
     AgentStatus:
       type: string
       enum:
@@ -17013,6 +17275,15 @@ components:
             Additive field so installed Apple apps ignore it safely.
           items:
             $ref: '#/components/schemas/AssistantWidget'
+        next_steps:
+          type: array
+          maxItems: 3
+          description: Up to three messages the assistant suggests sending next, on a finished
+            reply. Show them as buttons under the newest reply. A press sends the exact text
+            as the person's own message.
+          items:
+            type: string
+            maxLength: 60
     SessionTranscriptTurn:
       type: object
       additionalProperties: false
@@ -17501,6 +17772,10 @@ components:
           type: string
           description: Why the call ended. Known values are hangup, time_limit, funding, provider_error,
             client_gone, server_shutdown, disabled, server_error, lost, and access_revoked.
+        end_detail:
+          type: string
+          description: Optional detail distinguishing why the call ended, such as `call_spend_limit`
+            when `end_reason` is `funding`.
         ended_at:
           type: string
           format: date-time
@@ -17773,6 +18048,15 @@ components:
             content blocks without breaking.
           items:
             $ref: '#/components/schemas/AssistantWidget'
+        next_steps:
+          type: array
+          maxItems: 3
+          description: Up to three messages the assistant suggests sending next, on a finished
+            reply. Show them as buttons under the newest reply. A press sends the exact text
+            as the person's own message.
+          items:
+            type: string
+            maxLength: 60
     SessionMessageAuthor:
       type: object
       additionalProperties: false
@@ -19460,6 +19744,10 @@ components:
         project_id:
           type: string
           description: The project the routine works in. Absent outside a project.
+        project_name:
+          type: string
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         managed_by:
           $ref: '#/components/schemas/RoutineManagedBy'
         responsible:
@@ -20577,6 +20865,10 @@ components:
           description: 'Project the table belongs to. Absent for a table in no project. A
             project''s table is held by the project: only people who reach the project see
             it.'
+        project_name:
+          type: string
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -21236,6 +21528,14 @@ components:
         one gets the color its name hashes to (Mantine''s initials color), and a project made
         before colors were stored kept that color. The list is open: more hues may be added,
         so a client must show an unknown value in a neutral color rather than fail.'
+    ChannelListScope:
+      type: string
+      enum:
+      - member
+      - public
+      - archived
+      description: '`member`: channels the caller is in. `public`: every public channel. `archived`:
+        archived channels the caller administers and can unarchive.'
     ChannelVisibility:
       type: string
       enum:
@@ -21316,6 +21616,10 @@ components:
         project_id:
           type: string
           description: The project this channel belongs to. Absent for organization channels.
+        project_name:
+          type: string
+          description: The project's name. Lists set it; if it cannot be read, only `project_id`
+            is present.
         project_closed:
           type: boolean
           description: True when the channel's project is closed and read-only. Absent otherwise.
@@ -21404,6 +21708,23 @@ components:
           type: string
           format: date-time
           description: When the caller joined.
+    ChannelListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - has_more
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Channel'
+        has_more:
+          type: boolean
+        next_cursor:
+          type: string
+          nullable: true
     ChannelMember:
       type: object
       additionalProperties: false
@@ -23939,6 +24260,266 @@ components:
         has_more:
           type: boolean
           description: Whether another page follows.
+    MonitorSourceKind:
+      type: string
+      enum:
+      - page
+      - feed
+      - search
+      - action
+    MonitorSourceConfig:
+      type: object
+      additionalProperties: false
+      description: Where to look. `url` for a page or feed, `query` for a search, `action`
+        and `args` for a connected service.
+      properties:
+        url:
+          type: string
+        query:
+          type: string
+        action:
+          type: string
+        args:
+          type: object
+          additionalProperties: true
+    MonitorSource:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - name
+      - kind
+      - config
+      - next_check_at
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        kind:
+          $ref: '#/components/schemas/MonitorSourceKind'
+        config:
+          $ref: '#/components/schemas/MonitorSourceConfig'
+        schedule:
+          type: string
+        next_check_at:
+          type: string
+          format: date-time
+        last_success_at:
+          type: string
+          format: date-time
+        problem:
+          type: string
+          description: Why the last check failed.
+        problem_since:
+          type: string
+          format: date-time
+        slowed:
+          type: string
+          description: Why it is checked less often than the schedule says.
+    Monitor:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - project_id
+      - name
+      - instructions
+      - table_id
+      - responsible_id
+      - schedule
+      - timezone
+      - status
+      - monthly_limit_milli
+      - spent_this_month_milli
+      - sources
+      - has_waiting
+      - following
+      - created_at
+      properties:
+        id:
+          type: string
+        project_id:
+          type: string
+        name:
+          type: string
+        instructions:
+          type: string
+        table_id:
+          type: string
+        responsible_id:
+          type: string
+        schedule:
+          type: string
+        timezone:
+          type: string
+        status:
+          type: string
+          enum:
+          - active
+          - paused
+        pause_reason:
+          type: string
+        monthly_limit_milli:
+          type: integer
+          format: int64
+        spent_this_month_milli:
+          type: integer
+          format: int64
+          description: 'Everything the monitor cost this month: reading changes, web searches
+            and browser reads.'
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorSource'
+        has_waiting:
+          type: boolean
+          description: An update waits for a person to apply or dismiss it.
+        latest_update:
+          $ref: '#/components/schemas/MonitorUpdate'
+        following:
+          type: boolean
+          description: Whether the caller follows the monitor.
+        created_at:
+          type: string
+          format: date-time
+    MonitorListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - has_more
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/Monitor'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
+    MonitorFieldChange:
+      type: object
+      additionalProperties: false
+      required:
+      - field
+      properties:
+        field:
+          type: string
+        old:
+          description: 'The value before: a string, number or boolean.'
+        new:
+          description: 'The value found: a string, number or boolean.'
+    MonitorUpdateState:
+      type: string
+      enum:
+      - applied
+      - unsure
+      - dismissed
+      description: '`applied`: written to the table. `unsure`: waits for a person to apply
+        or dismiss it. `dismissed`: a person turned it down.'
+    MonitorUpdate:
+      type: object
+      additionalProperties: false
+      required:
+      - id
+      - source_id
+      - item_key
+      - kind
+      - state
+      - changes
+      - passage
+      - noticed_at
+      - notify
+      properties:
+        id:
+          type: string
+        source_id:
+          type: string
+        item_key:
+          type: string
+        row_id:
+          type: string
+          description: Empty while an unmatched item waits for a person.
+        kind:
+          type: string
+          enum:
+          - added
+          - changed
+        state:
+          $ref: '#/components/schemas/MonitorUpdateState'
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorFieldChange'
+        passage:
+          type: string
+          description: The words on the source that say so.
+        link:
+          type: string
+        noticed_at:
+          type: string
+          format: date-time
+        notify:
+          type: boolean
+        values:
+          type: object
+          additionalProperties: true
+          description: What the monitor holds for the item, by column.
+    MonitorUpdateListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - has_more
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorUpdate'
+        next_cursor:
+          type: string
+          nullable: true
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+    MonitorRemovedItem:
+      type: object
+      additionalProperties: false
+      required:
+      - item
+      - values
+      properties:
+        item:
+          type: string
+        values:
+          type: object
+          additionalProperties: true
+          description: What was last found, by column.
+    MonitorRemovedItemListResponse:
+      type: object
+      additionalProperties: false
+      required:
+      - items
+      - has_more
+      - next_cursor
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/MonitorRemovedItem'
+        has_more:
+          type: boolean
+          description: Whether another page follows.
+        next_cursor:
+          type: string
+          nullable: true
+          description: Send this as `cursor` to get the next page. Null on the last page.
     LiveStreamUpdateMode:
       type: string
       enum:
@@ -24055,6 +24636,9 @@ x-tagGroups:
 - name: Mobius Projects API
   tags:
   - projects
+- name: Mobius Monitors API
+  tags:
+  - monitors
 - name: Mobius Live Streams API
   tags:
   - streams
