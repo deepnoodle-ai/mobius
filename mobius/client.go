@@ -15,6 +15,11 @@ import (
 )
 
 const defaultHTTPTimeout = 60 * time.Second
+
+// actionInvokeTimeout bounds one action invocation. Mobius holds the request
+// for up to its `timeout_seconds` (120 at most) before it answers, so this
+// leaves room for the round trip.
+const actionInvokeTimeout = 150 * time.Second
 const DefaultBaseURL = "https://api.mobiusops.com"
 
 // DefaultMaxRetries is the default number of retry attempts made by the
@@ -201,8 +206,14 @@ func NewClient(opts ...Option) (*Client, error) {
 		c.transferClient = c.httpClient
 		c.callClient = c.httpClient
 	}
+	var doer api.HttpRequestDoer = c.httpClient
+	if !c.customHTTP {
+		invoke := *c.httpClient
+		invoke.Timeout = actionInvokeTimeout
+		doer = &actionInvokeDoer{standard: c.httpClient, invoke: &invoke}
+	}
 	ac, err := api.NewClientWithResponses(c.baseURL,
-		api.WithHTTPClient(c.httpClient),
+		api.WithHTTPClient(doer),
 		api.WithRequestEditorFn(func(ctx context.Context, req *http.Request) error {
 			return c.setRequestHeaders(ctx, req.Header)
 		}),
@@ -212,6 +223,20 @@ func NewClient(opts ...Option) (*Client, error) {
 	}
 	c.ac = ac
 	return c, nil
+}
+
+// actionInvokeDoer gives action invocations their own, longer timeout. Giving
+// up first loses the result of an action that still runs, and may be charged.
+type actionInvokeDoer struct {
+	standard *http.Client
+	invoke   *http.Client
+}
+
+func (d *actionInvokeDoer) Do(req *http.Request) (*http.Response, error) {
+	if req.Method == http.MethodPost && strings.Contains(req.URL.Path, "/v1/actions/") && strings.HasSuffix(req.URL.Path, "/invoke") {
+		return d.invoke.Do(req)
+	}
+	return d.standard.Do(req)
 }
 
 // transferTransport clones the default transport and bounds the phases that

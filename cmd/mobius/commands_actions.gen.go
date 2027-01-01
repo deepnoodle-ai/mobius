@@ -62,7 +62,7 @@ func registerActionsCommands(app *cli.App) {
 		Flags(
 			cli.String("call-id", "").Help("The coding agent's own ID for this tool call, unique within its turn. Required with an external agent's token, and ignored otherwise. Send the same `call_id` and input again to read a call that is still waiting; a call is never run twice."),
 			cli.String("input", "").Help("Input values matching the action's input_schema. Accepts JSON, @file, or @-."),
-			cli.Int("timeout-seconds", "").Help("How long (in seconds) to wait for synchronous completion. Default 30, max 120."),
+			cli.Int("timeout-seconds", "").Help("How long (in seconds) to wait for the result. Default 30, max 120. An action that takes longer keeps running: the response is then 202 with its `job_id`, and the action invocation with that ID has the result. Invoking it again runs it again. Only an external agent's token can safely repeat a call, with the same `call_id`."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
