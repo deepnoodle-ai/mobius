@@ -121,6 +121,11 @@ func TestCreateArtifactValidatesOptions(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected error for oversized idempotency key")
 	}
+	if _, err := c.CreateArtifact(context.Background(), CreateArtifactOptions{
+		Reader: strings.NewReader("b"), Name: "x", ProjectID: " ",
+	}); err == nil {
+		t.Fatal("expected error for a blank ProjectID")
+	}
 }
 
 func TestCreateArtifactSurfacesStructuredAPIError(t *testing.T) {

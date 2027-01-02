@@ -114,6 +114,9 @@ func (c *Client) CreateArtifact(ctx context.Context, opts CreateArtifactOptions)
 	if len(opts.IdempotencyKey) > 255 {
 		return nil, fmt.Errorf("mobius: artifact IdempotencyKey must be at most 255 characters")
 	}
+	if opts.ProjectID != "" && strings.TrimSpace(opts.ProjectID) == "" {
+		return nil, fmt.Errorf("mobius: artifact ProjectID is blank")
+	}
 	upload, closeSource, err := newArtifactUpload("artifact", uploadSource{
 		Path:      opts.Path,
 		Reader:    opts.Reader,
