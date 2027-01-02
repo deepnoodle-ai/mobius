@@ -43,6 +43,10 @@ func runArtifactUpload(ctx *cli.Context) error {
 		Mime:           ctx.String("mime"),
 		IdempotencyKey: ctx.String("idempotency-key"),
 	}
+	// An unset shell variable must not send the file to the caller's own files.
+	if ctx.IsSet("project-id") && strings.TrimSpace(opts.ProjectID) == "" {
+		return fmt.Errorf("--project-id is empty")
+	}
 	if ctx.IsSet("metadata") {
 		if err := decodeFlagJSON(ctx, "metadata", ctx.String("metadata"), &opts.Metadata); err != nil {
 			return err

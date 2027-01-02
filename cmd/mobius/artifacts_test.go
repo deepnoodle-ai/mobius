@@ -140,6 +140,27 @@ func TestArtifactsUploadIntoProjectFolder(t *testing.T) {
 	assert.Contains(t, result.Stdout, `"file_id": "file_1"`)
 }
 
+func TestArtifactsUploadRefusesBlankProject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "latest.json")
+	assert.NoError(t, os.WriteFile(path, []byte("{}"), 0o644))
+	sent := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent = true
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"art_4","name":"latest.json"}`))
+	}))
+	defer srv.Close()
+
+	for _, blank := range []string{"", "  "} {
+		result := newApp().Test(t, cli.TestArgs(
+			"artifacts", "upload", path, "--project-id", blank,
+			"--api-url", srv.URL, "--api-key", "mbx_test",
+		))
+		assert.False(t, result.Success(), "project-id %q was accepted", blank)
+	}
+	assert.False(t, sent, "the file was uploaded")
+}
+
 func TestArtifactsUploadFromStdinRequiresName(t *testing.T) {
 	result := newApp().Test(t, cli.TestArgs(
 		"artifacts", "upload", "-",
