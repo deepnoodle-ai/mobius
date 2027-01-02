@@ -10,6 +10,14 @@ the minor version.
 
 ## [Unreleased]
 
+### Added
+
+- `mobius artifacts upload --project-id` puts a file straight into a project;
+  `--name` is its path, folder included. The output now carries `file_id`. In
+  Go, use `CreateArtifactOptions.ProjectID`.
+- `mobius library create-file` takes `--place` and `--place-id`, and moves a
+  file that is already in the Library there.
+
 ## [0.18.0] - 2027-01-01
 
 Breaking: `mobius library get-file-content` now writes the file.

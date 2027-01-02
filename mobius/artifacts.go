@@ -17,10 +17,13 @@ import (
 )
 
 type Artifact struct {
-	RootID      string         `json:"root_id,omitempty"`
-	PreviousID  string         `json:"previous_id,omitempty"`
-	Version     int            `json:"version,omitempty"`
-	ID          string         `json:"id"`
+	RootID     string `json:"root_id,omitempty"`
+	PreviousID string `json:"previous_id,omitempty"`
+	Version    int    `json:"version,omitempty"`
+	ID         string `json:"id"`
+	// FileID is the Library file this artifact is filed as. Rename, move, and
+	// delete address that file. Empty when it is not in the Library.
+	FileID      string         `json:"file_id,omitempty"`
 	Name        string         `json:"name"`
 	Mime        string         `json:"mime,omitempty"`
 	MimeType    string         `json:"mime_type,omitempty"`
@@ -83,6 +86,10 @@ type CreateArtifactOptions struct {
 	// organize artifacts, e.g. "renders/report.html"). Defaults to the base
 	// name of Path.
 	Name string
+	// ProjectID uploads into this project's files, at the path in Name. A path
+	// that is taken gets a new version of its file. Empty uploads into the
+	// caller's own files.
+	ProjectID string
 	// Mime optionally overrides the MIME type recorded for the content.
 	Mime string
 	// SizeBytes declares the exact content length so the server can verify the
@@ -95,9 +102,10 @@ type CreateArtifactOptions struct {
 	IdempotencyKey string
 }
 
-// CreateArtifact uploads a private, principal-owned artifact using the
-// client's org authorization. Ownership and visibility are derived from
-// the authenticated principal; run/step lineage can only be attached by the
+// CreateArtifact uploads an artifact using the client's org authorization:
+// into a project's files with ProjectID, and otherwise as a private artifact
+// owned by the authenticated principal. The server derives ownership and
+// visibility; run/step lineage can only be attached by the
 // server from a worker lease (see [Client.CreateArtifactRefFromFileWithLease]).
 func (c *Client) CreateArtifact(ctx context.Context, opts CreateArtifactOptions) (*Artifact, error) {
 	if c == nil {
@@ -118,6 +126,7 @@ func (c *Client) CreateArtifact(ctx context.Context, opts CreateArtifactOptions)
 	}
 	defer closeSource()
 	upload.previousArtifactID = strings.TrimSpace(opts.PreviousArtifactID)
+	upload.projectID = strings.TrimSpace(opts.ProjectID)
 	upload.idempotencyKey = opts.IdempotencyKey
 	if opts.Metadata != nil {
 		raw, err := json.Marshal(opts.Metadata)
@@ -199,6 +208,7 @@ func (c *Client) CreateArtifactFromFile(ctx context.Context, path, name, mime, r
 // lineage and visibility are always server-derived.
 type artifactUpload struct {
 	previousArtifactID string
+	projectID          string
 	name               string
 	fileName           string
 	mime               string
@@ -317,6 +327,9 @@ func writeArtifactMultipart(writer *multipart.Writer, upload artifactUpload) err
 	_ = writer.WriteField("name", upload.name)
 	if upload.previousArtifactID != "" {
 		_ = writer.WriteField("previous_artifact_id", upload.previousArtifactID)
+	}
+	if upload.projectID != "" {
+		_ = writer.WriteField("project_id", upload.projectID)
 	}
 	if upload.mime != "" {
 		_ = writer.WriteField("mime", upload.mime)

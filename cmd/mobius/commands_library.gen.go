@@ -131,7 +131,9 @@ func registerLibraryCommands(app *cli.App) {
 		Description("Create library file").
 		Flags(
 			cli.String("artifact-id", "").Help("[required] Any version of the artifact to file. Its whole lineage is filed."),
-			cli.String("path", "").Help("[required] The address in the owner's own files, folder included."),
+			cli.String("path", "").Help("[required] The address in `place`, folder included. Without `place`, the address in the owner's own files."),
+			cli.String("place", "").Help("Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction."),
+			cli.String("place-id", "").Help("The project ID when `place` is `project`. Only with `place`."),
 			cli.String("file", "f").Help("Request body from a file (JSON or YAML, '-' for stdin). Flags override file contents."),
 			cli.Bool("dry-run", "").Help("Print the assembled request body and exit without sending it."),
 		).
@@ -151,6 +153,14 @@ func registerLibraryCommands(app *cli.App) {
 			}
 			if ctx.IsSet("path") {
 				body.Path = ctx.String("path")
+			}
+			if ctx.IsSet("place") {
+				v := api.LibraryPlaceKind(ctx.String("place"))
+				body.Place = &v
+			}
+			if ctx.IsSet("place-id") {
+				v := ctx.String("place-id")
+				body.PlaceId = &v
 			}
 			if body.ArtifactId == "" {
 				return fmt.Errorf("--artifact-id is required (or supply it via --file)")
