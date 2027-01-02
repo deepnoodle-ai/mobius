@@ -6702,7 +6702,7 @@ class Artifact(BaseModel):
     )
     file_id: str | None = Field(
         None,
-        description="The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by artifact reads and listings; absent when the lineage is not filed, such as a file attached to a chat message.",
+        description="The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by uploads, artifact reads, and listings; absent when the lineage is not filed, such as a file attached to a chat message.",
     )
     previous_id: str | None = Field(
         None,
@@ -9370,8 +9370,12 @@ class CreateLibraryFileRequest(BaseModel):
     )
     path: str = Field(
         ...,
-        description="The address in the owner's own files, folder included.",
+        description="The address in `place`, folder included. Without `place`, the address in the owner's own files.",
         max_length=256,
+    )
+    place: LibraryPlaceKind | None = None
+    place_id: str | None = Field(
+        None, description='The project ID when `place` is `project`. Only with `place`.'
     )
 
 
@@ -11735,7 +11739,7 @@ class CreateArtifactRequest(BaseModel):
     )
     previous_artifact_id: str | None = Field(
         None,
-        description='Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.',
+        description='Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references. A chat attachment, or an upload that waits for its channel message, takes no new version and is refused with 409.',
     )
     expected_base_artifact_id: str | None = Field(
         None,
@@ -11780,7 +11784,7 @@ class CreateArtifactRequest(BaseModel):
     )
     project_id: str | None = Field(
         None,
-        description="Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.",
+        description="Upload into this project's files, at the path in `name`, folder included. The caller must be able to put work into the project, and it must be open; otherwise the upload is refused and nothing is stored. At a path that is taken, the upload becomes the file's next version. With `If-None-Match: *` it is refused with 409 instead, and an upload from Mobius Developer or the browser extension is saved beside the file under a free name. `owner` and `visibility` must be omitted.",
     )
     convert: Convert | None = Field(
         None,
@@ -12736,6 +12740,10 @@ class AppUses(BaseModel):
     tools: list[AppTool] | None = Field(
         None,
         description="Tools the chat's assistant may call in the screen, on messages sent from it.",
+    )
+    project_api: bool | None = Field(
+        None,
+        description='For a hosted version, whether signed-in members of this project give the app access to their view of this project through `/v1/*`.',
     )
 
 

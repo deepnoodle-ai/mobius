@@ -7340,8 +7340,11 @@ type AppUses struct {
 	Links bool `json:"links"`
 
 	// People Whether the screen may list the organization's people, by id and name.
-	People *bool         `json:"people,omitempty"`
-	Tables []AppTableUse `json:"tables"`
+	People *bool `json:"people,omitempty"`
+
+	// ProjectApi For a hosted version, whether signed-in members of this project give the app access to their view of this project through `/v1/*`.
+	ProjectApi *bool         `json:"project_api,omitempty"`
+	Tables     []AppTableUse `json:"tables"`
 
 	// Tools Tools the chat's assistant may call in the screen, on messages sent from it.
 	Tools *[]AppTool `json:"tools,omitempty"`
@@ -7378,7 +7381,7 @@ type Artifact struct {
 	// DeliveredTo The newest successful publish destinations, in chronological order.
 	DeliveredTo *[]ArtifactDelivery `json:"delivered_to,omitempty"`
 
-	// FileId The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by artifact reads and listings; absent when the lineage is not filed, such as a file attached to a chat message.
+	// FileId The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by uploads, artifact reads, and listings; absent when the lineage is not filed, such as a file attached to a chat message.
 	FileId *string `json:"file_id,omitempty"`
 
 	// FrontMatter Properties read from the YAML front matter at the top of a text file, such as Markdown, as written. Rebuilt from the content on every write, so a rename never changes it. Absent when the file is not text or has no front matter.
@@ -8823,10 +8826,10 @@ type CreateArtifactRequest struct {
 	// Owner The human or team responsible for this resource.
 	Owner *ResourceOwner `json:"owner,omitempty"`
 
-	// PreviousArtifactId Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references.
+	// PreviousArtifactId Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references. A chat attachment, or an upload that waits for its channel message, takes no new version and is refused with 409.
 	PreviousArtifactId *string `json:"previous_artifact_id,omitempty"`
 
-	// ProjectId Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted.
+	// ProjectId Upload into this project's files, at the path in `name`, folder included. The caller must be able to put work into the project, and it must be open; otherwise the upload is refused and nothing is stored. At a path that is taken, the upload becomes the file's next version. With `If-None-Match: *` it is refused with 409 instead, and an upload from Mobius Developer or the browser extension is saved beside the file under a free name. `owner` and `visibility` must be omitted.
 	ProjectId *string `json:"project_id,omitempty"`
 
 	// SizeBytes Optional declared file size. When supplied, Mobius verifies the streamed byte count exactly matches this value.
@@ -8959,8 +8962,16 @@ type CreateLibraryFileRequest struct {
 	// ArtifactId Any version of the artifact to file. Its whole lineage is filed.
 	ArtifactId string `json:"artifact_id"`
 
-	// Path The address in the owner's own files, folder included.
+	// Path The address in `place`, folder included. Without `place`, the address in the owner's own files.
 	Path string `json:"path"`
+
+	// Place Which place a file is in. `team` is the company's files, identical for every member; `person` is one person's own; `project` is a project's files, which only the people who reach the project can see. A listing or search names a project to reach its files. It is the same vocabulary as resource ownership, because it is the same distinction.
+	//
+	// `space` appears only on a channel's file, for installed apps that read `kind` as a closed list without `channel`; read `section` instead. No request may name it.
+	Place *LibraryPlaceKind `json:"place,omitempty"`
+
+	// PlaceId The project ID when `place` is `project`. Only with `place`.
+	PlaceId *string `json:"place_id,omitempty"`
 }
 
 // CreateLibraryFolderRequest defines model for CreateLibraryFolderRequest.
@@ -40717,6 +40728,7 @@ func (r ListLibraryFilesResponse) ContentType() string {
 type CreateLibraryFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	JSON200      *LibraryFile
 	JSON201      *LibraryFile
 	JSON400      *BadRequest
 	JSON403      *Forbidden
@@ -52155,6 +52167,13 @@ func ParseCreateLibraryFileResponse(rsp *http.Response) (*CreateLibraryFileRespo
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest LibraryFile
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
 		var dest LibraryFile
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {

@@ -19,10 +19,11 @@ import (
 func registerArtifactUploadCommand(app *cli.App) {
 	grp := app.Group("artifacts")
 	grp.Command("upload").
-		Description("Upload a file as a private org artifact").
+		Description("Upload a file to your own files, or to a project").
 		AddArg(&cli.Arg{Name: "path", Description: "File to upload ('-' for stdin).", Required: true}).
 		Flags(
-			cli.String("name", "").Help("Display name or relative virtual path (e.g. renders/report.html). Defaults to the file's base name."),
+			cli.String("name", "").Help("Path to save the file at, folder included (e.g. renders/report.html). Defaults to the file's base name."),
+			cli.String("project-id", "").Help("Upload into this project's files. If --name is taken there, the upload becomes that file's next version."),
 			cli.String("mime", "").Help("MIME type override. Defaults to a type inferred from the file extension."),
 			cli.String("metadata", "").Help("Caller metadata JSON object. Accepts JSON, @file, or @-."),
 			cli.String("idempotency-key", "").Help("Durable retry key for this one artifact (255 chars max)."),
@@ -38,8 +39,13 @@ func runArtifactUpload(ctx *cli.Context) error {
 	}
 	opts := mobius.CreateArtifactOptions{
 		Name:           ctx.String("name"),
+		ProjectID:      ctx.String("project-id"),
 		Mime:           ctx.String("mime"),
 		IdempotencyKey: ctx.String("idempotency-key"),
+	}
+	// An unset shell variable must not send the file to the caller's own files.
+	if ctx.IsSet("project-id") && strings.TrimSpace(opts.ProjectID) == "" {
+		return fmt.Errorf("--project-id is empty")
 	}
 	if ctx.IsSet("metadata") {
 		if err := decodeFlagJSON(ctx, "metadata", ctx.String("metadata"), &opts.Metadata); err != nil {

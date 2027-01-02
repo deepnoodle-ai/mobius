@@ -1327,6 +1327,8 @@ export interface paths {
         /**
          * Delete session
          * @description Deletes a session from normal product views. The transcript row is retained as a tombstone for audit and retention.
+         *
+         *     While coding sessions are enabled, deleting a coding-origin session returns `409 Conflict` (`code: "coding_session"`); use `DELETE /v1/coding/sessions/{id}` instead so its turns, tool calls, prompts, and search rows are erased together. When coding sessions are disabled, the owner may delete an old coding-origin session here and Mobius runs the coding-session erase path.
          */
         delete: operations["deleteSession"];
         options?: never;
@@ -3207,7 +3209,9 @@ export interface paths {
         put?: never;
         /**
          * Create library file
-         * @description Files an artifact that is not in the Library yet, such as a file attached to a chat, at a path in its owner's own files. Every version of its lineage comes with it, and it stops expiring with its chat; the chat keeps a reference so its later turns can still read it. Only the file's owner can file it. A path that is already taken is refused, naming the file that holds it, and so is an artifact that is already filed: that one moves through its file's routes.
+         * @description Files an artifact that is not in the Library yet, such as a file attached to a chat, at a path in its owner's own files. Every version of its lineage comes with it, and it stops expiring with its chat; the chat keeps a reference so its later turns can still read it. Only the file's owner can file it. A path that is already taken is refused, naming the file that holds it, and so is an artifact that is already filed: the 409 names its file. A file uploaded for a channel message is refused too, because sending the message files it.
+         *
+         *     Send `place` to choose where the file goes, such as a project. Then an artifact that is already filed, as every ordinary upload is, moves to that place and path and answers 200. The rules are those of `moveLibraryFile`. A refusal changes nothing: the artifact stays where it was, and one that was not filed stays unfiled. An unfiled upload on a task is refused: upload it again to put it in a place.
          */
         post: operations["createLibraryFile"];
         delete?: never;
@@ -8671,7 +8675,7 @@ export interface components {
             id: string;
             /** @description First artifact ID in this version chain. Always returned by current servers. */
             root_id?: string;
-            /** @description The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by artifact reads and listings; absent when the lineage is not filed, such as a file attached to a chat message. */
+            /** @description The Library file (`file_...`) this version's lineage is filed as. Rename, move, and whole-file deletion address that file, not a version. Returned by uploads, artifact reads, and listings; absent when the lineage is not filed, such as a file attached to a chat message. */
             readonly file_id?: string;
             /** @description Exact parent artifact ID; empty for version one. May point to a deleted version. */
             previous_id?: string;
@@ -10881,7 +10885,7 @@ export interface components {
             file: string;
             /** @description Display name or relative virtual path. Forward slash may be used to organize artifacts inside private or organization-visible space. */
             name: string;
-            /** @description Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references. */
+            /** @description Optional exact parent artifact ID. Requires edit access and inherits its custody and visibility. Creates new bytes and a new ID; never changes existing references. A chat attachment, or an upload that waits for its channel message, takes no new version and is refused with 409. */
             previous_artifact_id?: string;
             /** @description Optional optimistic-concurrency guard naming the current head artifact ID the caller edited. When another version has already become head, Mobius refuses the upload with 409 `library_stale_base`. */
             expected_base_artifact_id?: string;
@@ -10908,7 +10912,7 @@ export interface components {
             visibility?: components["schemas"]["ResourceVisibility"];
             /** @description Refused when set. It stays listed for installed apps built when Library spaces existed. */
             space_id?: string;
-            /** @description Upload into this project's files. The caller must be able to put work into the project, and it must be open. `owner` and `visibility` must then be omitted. */
+            /** @description Upload into this project's files, at the path in `name`, folder included. The caller must be able to put work into the project, and it must be open; otherwise the upload is refused and nothing is stored. At a path that is taken, the upload becomes the file's next version. With `If-None-Match: *` it is refused with 409 instead, and an upload from Mobius Developer or the browser extension is saved beside the file under a free name. `owner` and `visibility` must be omitted. */
             project_id?: string;
             /**
              * @description When "true" and the uploaded file is DOCX, XLSX, or PPTX, extract a Markdown rendition asynchronously for model delivery. Ignored for other file types.
@@ -11213,8 +11217,11 @@ export interface components {
         CreateLibraryFileRequest: {
             /** @description Any version of the artifact to file. Its whole lineage is filed. */
             artifact_id: string;
-            /** @description The address in the owner's own files, folder included. */
+            /** @description The address in `place`, folder included. Without `place`, the address in the owner's own files. */
             path: string;
+            place?: components["schemas"]["LibraryPlaceKind"];
+            /** @description The project ID when `place` is `project`. Only with `place`. */
+            place_id?: string;
         };
         UpdateLibraryFileRequest: {
             /** @description The new address within the same place. */
@@ -11600,6 +11607,8 @@ export interface components {
             chat_assistant_id?: string;
             /** @description Tools the chat's assistant may call in the screen, on messages sent from it. */
             tools?: components["schemas"]["AppTool"][];
+            /** @description For a hosted version, whether signed-in members of this project give the app access to their view of this project through `/v1/*`. */
+            project_api?: boolean;
         };
         AppTool: {
             /** @description The tool's name. The assistant sees it as app_<name>. */
@@ -19004,6 +19013,15 @@ export interface operations {
             };
         };
         responses: {
+            /** @description The artifact was already filed, and its file is now at the requested `place` and `path`. Only with `place`. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LibraryFile"];
+                };
+            };
             /** @description Filed */
             201: {
                 headers: {

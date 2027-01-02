@@ -107,6 +107,58 @@ func TestArtifactsUploadDefaultsNameAndInfersMime(t *testing.T) {
 	assert.True(t, result.Success(), "upload failed: %v\nstderr: %s", result.Err, result.Stderr)
 	assert.Equal(t, "notes.txt", fields["name"])
 	assert.Equal(t, "text/plain", fields["mime"])
+	_, sent := fields["project_id"]
+	assert.False(t, sent, "project_id was sent without --project-id")
+}
+
+func TestArtifactsUploadIntoProjectFolder(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "latest.json")
+	assert.NoError(t, os.WriteFile(path, []byte("{}"), 0o644))
+
+	var name, project string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.NoError(t, r.ParseMultipartForm(1<<20))
+		name, project = r.FormValue("name"), r.FormValue("project_id")
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"art_3","file_id":"file_1","name":"gps-radar/latest.json","size_bytes":2,"created_at":"2027-01-02T00:00:00Z"}`))
+	}))
+	defer srv.Close()
+
+	result := newApp().Test(t,
+		cli.TestArgs(
+			"artifacts", "upload", path,
+			"--project-id", "prj_1",
+			"--name", "gps-radar/latest.json",
+			"--api-url", srv.URL,
+			"--api-key", "mbx_test",
+			"--output", "json",
+		),
+	)
+	assert.True(t, result.Success(), "upload failed: %v\nstderr: %s", result.Err, result.Stderr)
+	assert.Equal(t, "gps-radar/latest.json", name)
+	assert.Equal(t, "prj_1", project)
+	assert.Contains(t, result.Stdout, `"file_id": "file_1"`)
+}
+
+func TestArtifactsUploadRefusesBlankProject(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "latest.json")
+	assert.NoError(t, os.WriteFile(path, []byte("{}"), 0o644))
+	sent := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		sent = true
+		w.WriteHeader(http.StatusCreated)
+		_, _ = w.Write([]byte(`{"id":"art_4","name":"latest.json"}`))
+	}))
+	defer srv.Close()
+
+	for _, blank := range []string{"", "  "} {
+		result := newApp().Test(t, cli.TestArgs(
+			"artifacts", "upload", path, "--project-id", blank,
+			"--api-url", srv.URL, "--api-key", "mbx_test",
+		))
+		assert.False(t, result.Success(), "project-id %q was accepted", blank)
+	}
+	assert.False(t, sent, "the file was uploaded")
 }
 
 func TestArtifactsUploadFromStdinRequiresName(t *testing.T) {
