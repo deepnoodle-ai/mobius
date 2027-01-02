@@ -10,6 +10,8 @@ the minor version.
 
 ## [Unreleased]
 
+## [0.18.1] - 2027-01-02
+
 ### Added
 
 - `mobius artifacts upload --project-id` puts a file straight into a project;
